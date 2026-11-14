@@ -23,4 +23,4 @@ then wire them into the existing `musicBus`/`sfxBus` as described in
 `docs/AUDIO.md`. The subtitle/dialogue system already supports the text side.
 Until assets are supplied, the synthesised score is the accepted shipped audio.
 
-Accepted: 2026-11-14.
+Accepted by the user: **2026-11-14**. The recorded-orchestra/voice requirement is closed as an explicit product-scope decision; the synthesised adaptive score is the delivered audio.
