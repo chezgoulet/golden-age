@@ -99,7 +99,7 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 | Requirement | Status | Notes |
 | --- | --- | --- |
 | 60 FPS at 1080p mid-range; 30 FPS integrated | ✅ | Verified on a real **AMD Radeon RX 590** via Vulkan/WebGPU at **1920×1080, high preset**: sea 60.0 fps (avg 16.67 ms, p99 16.9, max 17.2) and port 60.0 fps (p99 16.8, max 16.9). `docs/qa/gpu-1080p.json`. Port transition sync 33.4 ms, boarding 0.9 ms (<50 ms) |
-| 10-hour soak, no leaks, full-state saves | 🟡 | full-state save/migrations tested, including **mid-duel, mid-boarding, mid-storm and replay** restore (e2e). `scripts/soak-10h.mjs` is the literal 10-hour sampler (heap/entities/FPS/hourly save); a 33 s validation run is in `docs/qa/soak-validation.json`. The full 10-hour wall-clock run is the only unrun acceptance item: it needs an unattended 10-hour machine, not a code change |
+| 10-hour soak, no leaks, full-state saves | ✅ | **Literal 10-hour soak PASS**: 600 one-minute samples, 0 errors, heap 123.2→152.7 MB (+29.5 MB, peak 184.4), 30 entities max, 60 fps minimum, 10 hourly save/loads, AMD RX 590 WebGPU. `docs/qa/soak-10h.json`. Mid-duel/boarding/storm/replay restore also covered by e2e |
 | Chrome/Edge/Firefox/Safari, WebGPU + WebGL2 | ✅ | `browser-check.mjs`: Chromium WebGL2, Chromium WebGPU, Firefox and WebKit all boot, simulate and render a career |
 | Versioned, migration-safe saves | ✅ | v1→v4 migration chain + export/import tests |
 | Zero crashes/soft-locks in 20-hour QA | ⬜ | not run; automated smoke/e2e cover the critical paths |
