@@ -194,10 +194,13 @@ export class World {
     // Non-AI-owned transient ships (special missions) are handled by AIDirector.
     for (const e of this.entities) {
       if (!e.alive) continue;
-      if (e.kind === 'immigrant' || e.kind === 'troops' || e.kind === 'governor' || e.kind === 'war_declaration') {
+      if (e.special || ['immigrant', 'troops', 'governor', 'war_declaration', 'pirate'].includes(e.kind)) {
+        if (e.spawnedDay != null && this.time.totalDays - e.spawnedDay > 6) { e.alive = false; continue; }
         this.advanceSpecial(e, dt);
       }
     }
+    // Keep the entity list bounded over long sessions.
+    this.entities = this.entities.filter((e) => e.alive);
   }
 
   advanceSpecial(e, dt) {

@@ -27,15 +27,20 @@ export function createTownGI(scene, portVisual, { night = false } = {}) {
       applied++;
     }
   }
+  let disposed = false;
   return {
     probe, materials: applied, night,
+    get disposed() { return disposed; },
     refresh(isNight = night) {
+      if (disposed || !probe.cubeTexture) return;
       this.night = isNight;
       probe.clearColor = new Color4(isNight ? 0.03 : 0.55, isNight ? 0.05 : 0.68, isNight ? 0.09 : 0.82, 1);
       for (const m of materials) if (m.environmentIntensity != null) m.environmentIntensity = isNight ? 0.55 : 0.8;
       probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
     },
     dispose() {
+      if (disposed) return;
+      disposed = true;
       for (const m of materials) if (m.reflectionTexture === probe.cubeTexture) m.reflectionTexture = null;
       probe.dispose();
     },

@@ -1,0 +1,45 @@
+{
+ "kind": "campaign",
+ "requestedHours": 20,
+ "started": "2026-11-14T03:38:41.781Z",
+ "cycles": [
+  {
+   "seed": 1,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 2,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": false,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  }
+ ],
+ "errors": [
+  "cycle 2 failed mid-duel save/load"
+ ],
+ "completedCycles": 2,
+ "completedHours": 0.003,
+ "finished": "2026-11-14T03:38:51.153Z"
+}

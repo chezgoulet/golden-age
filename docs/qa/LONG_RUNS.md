@@ -1,21 +1,26 @@
 # Long-run acceptance QA (live status)
 
-Started **2026-11-14 03:30 UTC** on the real AMD Radeon RX 590 via WebGPU/Vulkan,
-against the production build served at `http://127.0.0.1:5190/`.
+Restarted **2026-11-14 03:49 UTC** after fixing two long-session issues found by
+the runs themselves (unbounded special-ship traffic and disposed GI/shared
+materials). Running on the real AMD Radeon RX 590 via WebGPU/Vulkan against the
+production build at `http://127.0.0.1:5190/`.
 
 | Run | Command | PID | Log | Report | Status |
 | --- | --- | --- | --- | --- | --- |
-| 10-hour soak | `HOURS=10 npm run soak` | `253783` | `soak-10h.log` | `soak-10h.json` on completion | running |
-| 20-hour campaign | `HOURS=20 npm run campaign` | `253785` | `campaign-20h.log` | `campaign-20h.json` on completion | running |
+| 10-hour soak | `HOURS=10 npm run soak` | `263011` | `soak-10h.log` | `soak-10h.json` on completion | running |
+| 20-hour campaign | `HOURS=20 npm run campaign` | `263013` | `campaign-20h.log` | `campaign-20h.json` on completion | running |
 
-Heartbeats are written continuously to `soak-inprogress.json` and
-`campaign-inprogress.json`. At the time of writing:
+Live heartbeats:
 
-* soak: backend `webgpu`, AMD gcn-4, 60 fps, 1-minute sample at 61 s,
-  heap ~106 MB, 54 AI entities, no errors;
-* campaign: 9 full careers completed, every cycle returned to sail with
-  `boardSave=true`, `dance/stealth` modes reached, no errors.
+* soak: 60 fps, AMD gcn-4, heap 103–123 MB over the first 3 minutes, 28 AI
+  entities, no errors;
+* campaign: 32 full careers, every cycle `mode=sail`, mid-duel save/load
+  `boardSave=true`, no errors.
 
-The run processes are `setsid`/`nohup` detached and survive the shell. On
-completion each script writes its final JSON and logs `PASS/FAIL`; those files
-are the acceptance evidence for GOAL §6.7.
+The campaign cycle covers new career → sail/dock → market → governor contract →
+mid-duel save/load → retirement → heir. The exhaustive mode coverage (dance,
+stealth, land, treasure, city, boarding) is in `scripts/e2e.mjs`.
+
+The processes are `setsid`/`nohup` detached and survive the shell. On completion
+each script writes its final JSON and logs `PASS/FAIL`; those files are the
+acceptance evidence for GOAL §6.7.

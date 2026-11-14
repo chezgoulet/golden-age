@@ -1,7 +1,7 @@
 {
  "kind": "campaign",
  "requestedHours": 20,
- "started": "2026-11-14T03:28:30.127Z",
+ "started": "2026-11-14T03:47:06.886Z",
  "cycles": [
   {
    "seed": 1,
@@ -10,14 +10,13 @@
    "gen": 2,
    "fame": 15,
    "boardOk": true,
-   "danceOk": true,
-   "stealthOk": true,
-   "landOk": true,
-   "treasureOk": true,
-   "cityOk": true,
-   "cityErr": null,
-   "danceMode": "dance",
-   "stealthMode": "stealth",
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
    "port": null
   },
   {
@@ -27,14 +26,13 @@
    "gen": 2,
    "fame": 15,
    "boardOk": true,
-   "danceOk": true,
-   "stealthOk": true,
-   "landOk": true,
-   "treasureOk": true,
-   "cityOk": true,
-   "cityErr": null,
-   "danceMode": "dance",
-   "stealthMode": "stealth",
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
    "port": null
   },
   {
@@ -44,14 +42,13 @@
    "gen": 2,
    "fame": 15,
    "boardOk": true,
-   "danceOk": true,
-   "stealthOk": true,
-   "landOk": true,
-   "treasureOk": true,
-   "cityOk": true,
-   "cityErr": null,
-   "danceMode": "dance",
-   "stealthMode": "stealth",
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
    "port": null
   },
   {
@@ -61,14 +58,13 @@
    "gen": 2,
    "fame": 15,
    "boardOk": true,
-   "danceOk": true,
-   "stealthOk": true,
-   "landOk": true,
-   "treasureOk": true,
-   "cityOk": true,
-   "cityErr": null,
-   "danceMode": "dance",
-   "stealthMode": "stealth",
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
    "port": null
   },
   {
@@ -78,14 +74,13 @@
    "gen": 2,
    "fame": 15,
    "boardOk": true,
-   "danceOk": true,
-   "stealthOk": true,
-   "landOk": true,
-   "treasureOk": true,
-   "cityOk": true,
-   "cityErr": null,
-   "danceMode": "dance",
-   "stealthMode": "stealth",
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
    "port": null
   },
   {
@@ -95,14 +90,13 @@
    "gen": 2,
    "fame": 15,
    "boardOk": true,
-   "danceOk": true,
-   "stealthOk": true,
-   "landOk": true,
-   "treasureOk": true,
-   "cityOk": true,
-   "cityErr": null,
-   "danceMode": "dance",
-   "stealthMode": "stealth",
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
    "port": null
   },
   {
@@ -112,14 +106,13 @@
    "gen": 2,
    "fame": 15,
    "boardOk": true,
-   "danceOk": true,
-   "stealthOk": true,
-   "landOk": true,
-   "treasureOk": true,
-   "cityOk": true,
-   "cityErr": null,
-   "danceMode": "dance",
-   "stealthMode": "stealth",
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
    "port": null
   },
   {
@@ -129,14 +122,13 @@
    "gen": 2,
    "fame": 15,
    "boardOk": true,
-   "danceOk": true,
-   "stealthOk": true,
-   "landOk": true,
-   "treasureOk": true,
-   "cityOk": true,
-   "cityErr": null,
-   "danceMode": "dance",
-   "stealthMode": "stealth",
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
    "port": null
   },
   {
@@ -146,14 +138,13 @@
    "gen": 2,
    "fame": 15,
    "boardOk": true,
-   "danceOk": true,
-   "stealthOk": true,
-   "landOk": true,
-   "treasureOk": true,
-   "cityOk": true,
-   "cityErr": null,
-   "danceMode": "dance",
-   "stealthMode": "stealth",
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
    "port": null
   },
   {
@@ -163,14 +154,397 @@
    "gen": 2,
    "fame": 15,
    "boardOk": true,
-   "danceOk": true,
-   "stealthOk": true,
-   "landOk": true,
-   "treasureOk": true,
-   "cityOk": true,
-   "cityErr": null,
-   "danceMode": "dance",
-   "stealthMode": "stealth",
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 11,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 12,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 13,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 14,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 15,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 16,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 17,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 18,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 19,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 20,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 21,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 22,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 23,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 24,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 25,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 26,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 27,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 28,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 29,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 30,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 31,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 32,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 33,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 34,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
    "port": null
   }
  ],

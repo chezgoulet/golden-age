@@ -436,6 +436,7 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
   const layout = generateTownLayout(port);
   layout.nation = port.owner || port.nation;
   const root = new TransformNode(`port_${port.id}`, scene);
+  let disposedFlag = false;
   const style = layout.style;
   const key = layout.style;
   const mats = {
@@ -661,7 +662,7 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
       for (const l of lights) l.intensity = portVisualNight ? 1.4 : 0;
       mats.window.emissiveColor = new Color3(0.95, 0.66, 0.28).scale(portVisualNight ? 1.4 : 0.18);
     });
-    const run = () => { const task = tasks.shift(); if (task) { task(); setTimeout(run, 0); } };
+    const run = () => { if (disposedFlag) return; const task = tasks.shift(); if (task) { task(); setTimeout(run, 0); } };
     if (deferPeople) setTimeout(run, 5000); else run();
   };
 
@@ -700,8 +701,10 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
       for (const c of guards) c.update(dt, 0.2);
       if (night != null) api.setNight(night);
     },
+    get isDisposed() { return disposedFlag; },
     dispose() {
-      root.dispose(false, true);
+      disposedFlag = true;
+      root.dispose(false, false);
       for (const l of lights) l.dispose();
     },
   };

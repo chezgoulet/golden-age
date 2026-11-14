@@ -3,7 +3,7 @@
 ## Commands
 
 ```bash
-npm test                 # Vitest: 55 tests, simulation/content/saves/replay/playstyles
+npm test                 # Vitest: 56 tests, simulation/content/saves/replay/playstyles
 npm run build            # production bundle (Vite/Rolldown)
 npm run dev              # dev server
 GAME_URL=http://localhost:5173/ node scripts/smoke.mjs
@@ -28,7 +28,7 @@ state transitions rather than just "mode entered".
 ```
 $ npx vitest run
 Test Files  5 passed (5)
-     Tests  55 passed (55)
+     Tests  56 passed (56)
 
 $ node scripts/smoke.mjs
 PASS — 0 failure(s); 1 console error(s)

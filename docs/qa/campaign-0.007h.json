@@ -1,0 +1,109 @@
+{
+ "kind": "campaign",
+ "requestedHours": 20,
+ "started": "2026-11-14T03:46:28.201Z",
+ "cycles": [
+  {
+   "seed": 1,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 2,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 3,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 4,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 5,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  },
+  {
+   "seed": 6,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "boardGuard": {
+    "mode": "duel",
+    "duel": true,
+    "before": 63,
+    "restored": 63,
+    "afterMode": "sail"
+   },
+   "port": null
+  }
+ ],
+ "errors": [
+  "TypeError: Cannot set properties of null (setting '_sphericalPolynomial')\n    at http://127.0.0.1:5190/assets/index-ltKzBxzv.js:2464:1061"
+ ],
+ "completedCycles": 6,
+ "completedHours": 0.007,
+ "finished": "2026-11-14T03:46:54.787Z"
+}

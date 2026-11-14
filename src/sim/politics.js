@@ -104,6 +104,8 @@ export function politicsTick(world, days = 1) {
 }
 
 export function spawnSpecial(world, kind, nation = null, from = null) {
+  const specials = world.entities.filter((e) => e.alive && e.special);
+  if (specials.length >= 12) return null;
   const rng = world.rng;
   const origin = from || randomPort(world, nation || EMPIRES[Math.floor(rng.next() * EMPIRES.length)]);
   if (!origin) return null;
@@ -134,7 +136,7 @@ export function spawnSpecial(world, kind, nation = null, from = null) {
       governor: 'A new governor is travelling to take office.',
       war_declaration: 'A dispatch rider carries a declaration of war.',
     }[kind],
-    target: null, ai: { mode: 'travel', timer: 0 },
+    target: null, ai: { mode: 'travel', timer: 0 }, spawnedDay: world.time.totalDays,
   });
   world.events.emit('specialShip', { id: e.id, kind, name: e.name, goal: goal.name, message: e.message });
   return e;

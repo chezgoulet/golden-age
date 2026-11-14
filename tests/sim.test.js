@@ -392,3 +392,14 @@ describe('progression, aging and legacy', () => {
     expect(s.narrative).toMatch(/Montalban|family/i);
   });
 });
+
+describe('long-session entity bounds', () => {
+  it('caps special traffic and expires stale special ships', () => {
+    for (let i = 0; i < 18; i++) spawnSpecial(world, ['immigrant', 'troops', 'pirate', 'governor'][i % 4]);
+    const specials = world.entities.filter((e) => e.special || ['immigrant', 'troops', 'pirate', 'governor', 'war_declaration'].includes(e.kind));
+    expect(specials.length).toBeLessThanOrEqual(12);
+    for (const e of world.entities) e.spawnedDay = world.time.totalDays - 10;
+    world.updateShips(0.1);
+    expect(world.entities.length).toBe(0);
+  });
+});

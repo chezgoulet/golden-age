@@ -36,7 +36,7 @@ export function createCharacter(scene, { kind = 'captain', name = 'figure', colo
       setPosition(x, y, z) { root.position.set(x, y, z); },
       setRotation(y) { root.rotation.y = y; },
       update(dt, moving = 0) { t += dt; root.position.y += Math.sin(t * 2 + moving * 6) * 0.004 * (moving > 0.1 ? 1 : 0.15); },
-      dispose() { root.dispose(false, true); },
+      dispose() { root.dispose(false, false); },
     };
   }
   const pal = { ...(PALETTES[kind] || PALETTES.captain) };
@@ -147,7 +147,7 @@ export function createCharacter(scene, { kind = 'captain', name = 'figure', colo
       if (talking > 0) head.rotation.z = Math.sin(t * 16) * 0.05;
       else head.rotation.z = 0;
     },
-    dispose() { root.dispose(false, true); },
+    dispose() { root.dispose(false, false); },
   };
 }
 

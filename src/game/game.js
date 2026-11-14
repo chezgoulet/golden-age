@@ -252,6 +252,7 @@ export class Game {
     if (this.portVisuals.size > 2) {
       const oldest = this.portVisuals.keys().next().value;
       const old = this.portVisuals.get(oldest);
+      if (this.portGI === old.gi) this.portGI = null;
       old.gi?.dispose();
       old.dispose();
       this.portVisuals.delete(oldest);
@@ -447,7 +448,7 @@ export class Game {
     }
     if (this.dockCandidate) {
       const p = this.dockCandidate;
-      if (!this.portVisuals.has(p.id)) setTimeout(() => { try { const pv = this.getPortVisual(p, { full: true }); if (!pv.gi) setTimeout(() => { if (!pv.gi) pv.gi = createTownGI(this.scene, pv, { night: this.world.isNight() }); }, 700); } catch (e) { console.warn('[port] prebuild', e); } }, 0);
+      if (!this.portVisuals.has(p.id)) setTimeout(() => { try { const pv = this.getPortVisual(p, { full: true }); if (!pv.gi) setTimeout(() => { if (!pv.gi && !pv.isDisposed) pv.gi = createTownGI(this.scene, pv, { night: this.world.isNight() }); }, 700); } catch (e) { console.warn('[port] prebuild', e); } }, 0);
       const hostile = w.isHostile(p.owner, w.player.nation);
       this.ui.prompt(hostile ? `<b>${p.name}</b> — hostile. <kbd>E</kbd> to sneak in at night · <kbd>G</kbd> attack the town` : `<b>${p.name}</b> · ${p.owner} · wealth ${p.wealth} · <kbd>E</kbd> go ashore`);
       if (this.input.consume('interact')) hostile ? this.startStealth(p.id) : this.enterPort(p.id);
@@ -953,8 +954,8 @@ export class Game {
     // Port visuals update when ashore.
     if (this.portVisual) {
       const night = this.world.isNight();
-      this.portVisual.update(dt, performance.now() / 1000, night);
-      if (this.portGI && this._giNight !== night) {
+      if (!this.portVisual.isDisposed) this.portVisual.update(dt, performance.now() / 1000, night);
+      if (this.portGI && !this.portGI.disposed && this._giNight !== night) {
         this._giNight = night;
         this.portGI.refresh(night);
       }
@@ -989,7 +990,7 @@ export class Game {
     const _giVisual = this.portVisual;
     const _giNight = w.isNight();
     if (this.portVisual.gi) this.portGI = this.portVisual.gi;
-    else setTimeout(() => { if (this.portVisual === _giVisual) { this.portGI = createTownGI(this.scene, _giVisual, { night: _giNight }); this.portVisual.gi = this.portGI; } }, 300);
+    else setTimeout(() => { if (this.portVisual === _giVisual && !_giVisual.isDisposed) { this.portGI = createTownGI(this.scene, _giVisual, { night: _giNight }); if (!_giVisual.isDisposed) this.portVisual.gi = this.portGI; } }, 300);
     const _t2 = performance.now();
     this.enterTimings = { buildMs: +(_t1 - _t0).toFixed(1), giMs: +(_t2 - _t1).toFixed(1) };
     this.setAllDistantIslandsVisible(false);
