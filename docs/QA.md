@@ -66,6 +66,10 @@ save/load    {"goldBefore":1229,"goldAfter":1229,"mode":"sea"}
 E2E OK — all modes exercised, 0 console errors
 ```
 
+`npm run test:ports` enters **all 53 locations** (40 ports, 6 villages, 4 missions,
+5 havens): every one builds its town, exposes at least two interactions and a
+dock, and returns to sea without errors (0 console errors).
+
 A separate UI pass (`npm run test:ui`) clicks **New Career**, enters a name,
 selects Swordfighting/Spain, starts the campaign, saves, reloads the page,
 clicks **Continue**, then opens the chart and selects Havana. Result: the career
