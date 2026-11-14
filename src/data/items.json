@@ -24,7 +24,7 @@
     {"id":"cutlass","name":"Sailor's Cutlass","type":"weapon","price":300,"desc":"Heavy, reliable, and cheap. +10% damage.","effect":{"damage":0.1}},
     {"id":"brace_pistols","name":"Brace of Pistols","type":"weapon","price":700,"desc":"Two shots before the blades cross. Unlocks a pistol attack each duel.","effect":{"pistolShots":2}},
     {"id":"fine_clothes","name":"Fine Clothes","type":"social","price":600,"desc":"Silk and lace enough to pass for a gentleman. +2 charm.","effect":{"charm":2}},
-    {"id":"disguise_moustache","name":"False Moustache","type":"disguise","price":150,"desc":"A false moustache disguise — absurd, but it works. Lowers suspicion in hostile ports.","effect":{"suspicion":0.15}},
+    {"id":"disguise_moustache","name":"False Moustache","type":"disguise","price":150,"desc":"Absurd, but it works. Lowers suspicion in hostile ports.","effect":{"suspicion":0.15}},
     {"id":"disguise_monk","name":"Monk's Habit","type":"disguise","price":400,"desc":"A cassock and a bowed head open most doors.","effect":{"suspicion":0.3}},
     {"id":"violin","name":"Violin","type":"instrument","price":500,"desc":"A sweet tune raises crew morale at sea.","effect":{"morale":4}},
     {"id":"lute","name":"Lute","type":"instrument","price":450,"desc":"Courtly and charming. Improves dance scores.","effect":{"dance":0.1}},

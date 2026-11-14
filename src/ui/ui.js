@@ -1,926 +1,810 @@
-// Modern HUD plus the game's menu/panel layer: title, character creation,
-// market, shipyard, tavern, governor, skills, logbook, map, codex, settings,
-// pause, retirement and hall of fame. All state lives in Game; this is view.
-import { SHIP_DEFS, SHIP_LIST, DAUGHTERS, ITEMS, ITEMS_BY_ID, GOODS, ERAS, SKILL_TREES, SPECIALISTS, LEGENDS, RANKS, DIFFICULTY, rankFor } from '../game/data.js';
-import { clamp, fmt } from '../core/rng.js';
-import { priceOf } from '../world/economy.js';
-import { STANCES } from '../gameplay/duel.js';
+// DOM UI: diegetic-leaning HUD, market/tavern/shipwright/governor panels,
+// dialogue, map table, logbook, dance/duel/battle/stealth/land overlays,
+// settings, save slots and the retirement hall of fame.
+import { t } from '../core/i18n.js';
+import { fmt } from '../core/rng.js';
+import { FAME, dateParts, fameTitle } from '../sim/config.js';
+import { PORTS, GOODS, ITEMS, ITEM_BY_ID, SHIP_BY_ID, SKILL_TREES, DAUGHTER_BY_ID, NEMESES, LEGENDS, CODEX, CITIES, TREASURES } from '../sim/content.js';
+import { priceFor, cargoFree, bestSellPorts, itemStock, availabilityForShipyard } from '../sim/economy.js';
+import { SPECIALISTS, crewReport, SPECIALIST_BY_ID } from '../sim/crew.js';
+import { repairCost, damageReport, SHOT_TYPES } from '../sim/combat.js';
+import { questSummary } from '../sim/quests.js';
+import { HALL_OF_FAME, hallOfFame } from '../sim/player.js';
+import { knownMaps } from '../sim/treasure.js';
 
-const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const $ = (sel) => document.querySelector(sel);
+const el = (tag, cls, html) => {
+  const n = document.createElement(tag);
+  if (cls) n.className = cls;
+  if (html != null) n.innerHTML = html;
+  return n;
+};
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export class UI {
   constructor(game) {
     this.game = game;
-    this.overlay = document.getElementById('overlay');
-    this.minimap = document.getElementById('minimap');
-    this.ctx = this.minimap.getContext('2d');
-    this.toastEl = document.getElementById('toasts');
-    this.promptEl = document.getElementById('hud-prompt');
-    this.bannerEl = document.getElementById('hud-banner');
-    this._bannerTimer = null;
-    this._promptText = '';
-    this.activeOverlay = null;
-    this._hudTick = 0;
-    this._duelEl = null;
-    this._danceEl = null;
-    this._stealthEl = null;
-    this._battleEl = null;
-    this._boardingEl = null;
-    this._targetEl = null;
-    document.querySelectorAll('#shot-selector button').forEach((b) => { b.onclick = () => this.game.naval?.setShot(b.dataset.shot); });
+    this.hud = $('#hud');
+    this.overlay = $('#overlay');
+    this.dialogueEl = $('#dialogue');
+    this.toasts = $('#toasts');
+    this.promptEl = $('#hud-prompt');
+    this.bannerEl = $('#hud-banner');
+    this.modeHud = $('#mode-hud');
+    this.screenStack = [];
+    this.currentPanel = null;
+    this._promptTimer = 0;
+    this._bannerTimer = 0;
+    this._minimap = $('#minimap');
+    this._mmCtx = this._minimap?.getContext('2d');
+    this._bindGlobal();
   }
-  // --------------------------------------------------------------- HUD
-  prompt(text) {
-    if (text === this._promptText) return;
-    this._promptText = text;
-    this.promptEl.textContent = text || '';
-    this.promptEl.classList.toggle('show', !!text);
-  }
-  banner(text, kind = 'info', duration = 2800) {
-    this.bannerEl.textContent = text;
-    this.bannerEl.style.color = kind === 'bad' ? '#e69a9a' : kind === 'good' ? '#cfe3b0' : 'var(--gold)';
-    this.bannerEl.classList.add('show');
-    clearTimeout(this._bannerTimer);
-    this._bannerTimer = setTimeout(() => this.bannerEl.classList.remove('show'), duration);
-  }
-  toast(text, kind = 'info', title = '') {
-    const div = document.createElement('div');
-    div.className = `toast ${kind}`;
-    div.innerHTML = title ? `<div class="t-title">${esc(title)}</div>${esc(text)}` : esc(text);
-    this.toastEl.appendChild(div);
-    setTimeout(() => { div.style.opacity = '0'; div.style.transform = 'translateX(24px)'; setTimeout(() => div.remove(), 350); }, 4400);
-    while (this.toastEl.children.length > 5) this.toastEl.firstChild.remove();
-  }
-  setControls(text) { document.getElementById('hud-controls').textContent = text || ''; }
-  updateHUD() {
-    const game = this.game;
-    if (!game.world) return;
-    const w = game.world, ps = game.playerShip;
-    if (!ps) return;
-    document.getElementById('hud-ship').textContent = ps.def.name;
-    document.getElementById('hud-flag').textContent = { England: '⚑', France: '⚜', Spain: '✠', Netherlands: '✳', Pirate: '☠' }[w.player.nation] || '⚑';
-    const hull = clamp(ps.state.hull / ps.def.hull, 0, 1);
-    const sail = clamp(ps.state.sails / 100, 0, 1);
-    document.getElementById('bar-hull').style.width = `${hull * 100}%`;
-    document.getElementById('hud-hull').textContent = `${Math.round(hull * 100)}%`;
-    document.getElementById('bar-sail').style.width = `${sail * 100}%`;
-    document.getElementById('hud-sail').textContent = `${Math.round(sail * 100)}%`;
-    document.getElementById('bar-crew').style.width = `${clamp(ps.state.crew / ps.crewCap, 0, 1) * 100}%`;
-    document.getElementById('hud-crew').textContent = `${ps.state.crew}/${ps.crewCap}`;
-    document.getElementById('bar-morale').style.width = `${clamp(w.crew.morale, 0, 100)}%`;
-    document.getElementById('hud-morale').textContent = `${Math.round(w.crew.morale)}`;
-    document.getElementById('bar-food').style.width = `${clamp(w.crew.food / 40, 0, 1) * 100}%`;
-    document.getElementById('hud-food').textContent = `${w.crew.food.toFixed(1)}t`;
-    const clock = w.clock;
-    document.getElementById('hud-date').textContent = `${clock.shortLabel} · ${clock.phase}`;
-    document.getElementById('hud-wind').innerHTML = `<span class="wind-arrow" style="transform:rotate(${w.climate.windDir}deg)">➤</span> <span>${w.climate.label}</span>`;
-    document.getElementById('hud-weather').textContent = w.climate.description;
-    document.getElementById('hud-gold').textContent = `${fmt(w.player.gold)} 🪙`;
-    document.getElementById('hud-fame').textContent = `Fame ${Math.round(w.player.fame)}`;
-    const rel = angleDiff(ps.heading, w.climate.windRad + Math.PI);
-    const deg = ((rel * 180) / Math.PI + 360) % 360;
-    document.getElementById('sail-needle').style.transform = `rotate(${deg - 180}deg)`;
-    const abs = Math.abs(rel);
-    document.getElementById('sail-point').textContent = abs < 0.5 ? 'Running' : abs < 1.1 ? 'Broad reach' : abs < 1.9 ? 'Beam reach' : abs < 2.5 ? 'Close hauled' : 'In irons';
-    this._hudTick++;
-    if (this._hudTick % 5 === 0) this.drawMinimap();
-    const q = w.quests.active[0];
-    const objEl = document.getElementById('hud-objective');
-    if (q) objEl.innerHTML = `<div class="obj-title">${esc(q.type === 'story' ? 'The Revenge' : q.title)}</div>${esc(q.objective || q.desc)}`;
-    else objEl.innerHTML = `<div class="obj-title">Captain's Orders</div>Visit a governor for work, or hunt a prize on the account.`;
-    const atSea = game.mode === 'sea';
-    document.getElementById('shot-selector').classList.toggle('hidden', !(atSea && game.combatNear));
-    document.getElementById('aiming-reticle').classList.toggle('hidden', !game.aiming);
-    document.getElementById('sail-gauge').style.display = atSea ? '' : 'none';
-    if (!atSea && this._targetEl) this._targetEl.style.opacity = '0';
-  }
-  drawMinimap() {
-    const game = this.game, w = game.world, ps = game.playerShip;
-    if (!ps) return;
-    const ctx = this.ctx, S = 150, scale = 150 / 12;
-    ctx.clearRect(0, 0, S, S);
-    const grad = ctx.createRadialGradient(S / 2, S / 2, 6, S / 2, S / 2, S / 2);
-    grad.addColorStop(0, '#123040'); grad.addColorStop(1, '#071520');
-    ctx.fillStyle = grad; ctx.fillRect(0, 0, S, S);
-    const toXY = (x, z) => [S / 2 + (x - ps.x) * scale, S / 2 + (z - ps.z) * scale];
-    ctx.strokeStyle = 'rgba(232,194,106,.06)';
-    for (let i = 1; i < 5; i++) {
-      ctx.beginPath(); ctx.moveTo(i * S / 5, 0); ctx.lineTo(i * S / 5, S); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, i * S / 5); ctx.lineTo(S, i * S / 5); ctx.stroke();
-    }
-    for (const p of Object.values(w.ports)) {
-      const [x, y] = toXY(p.coords.x, p.coords.z);
-      if (x < -10 || x > S + 10 || y < -10 || y > S + 10) continue;
-      ctx.fillStyle = p.nation === 'Pirate' ? '#8a8a8a' : p.nation === 'Native' ? '#6f9a55' : p.nation === 'Spain' ? '#d8b13c' : p.nation === 'France' ? '#5a7fd0' : p.nation === 'Netherlands' ? '#e08a3c' : '#d9534f';
-      ctx.beginPath(); ctx.arc(x, y, p.type === 'port' ? 3 : 2, 0, 7); ctx.fill();
-      if (p.discovered && p.type === 'port') {
-        ctx.fillStyle = 'rgba(234,217,183,.75)'; ctx.font = '7px Inter, sans-serif';
-        ctx.fillText(p.name.slice(0, 10), x + 4, y + 2);
+
+  _bindGlobal() {
+    this.overlay.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const action = btn.dataset.action;
+      const value = btn.dataset.value;
+      this.game.onUIAction(action, value, btn);
+    });
+    this.overlay.addEventListener('input', (e) => {
+      if (e.target.dataset.input) this.game.onUIInput(e.target.dataset.input, e.target.value);
+    });
+    this.dialogueEl.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-action]');
+      if (!btn) return;
+      this.game.onUIAction(btn.dataset.action, btn.dataset.value, btn);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.code === 'Escape' && this.overlay.classList.contains('hidden') === false) {
+        if (this.game.allowEscapeClose) this.game.closePanel();
       }
-    }
-    for (const s of w.aiShips) {
-      if (!s.alive) continue;
-      const [x, y] = toXY(s.x, s.z);
-      if (x < 0 || x > S || y < 0 || y > S) continue;
-      ctx.fillStyle = s.nation === 'Pirate' ? '#cf5b5b' : w.atWar(s.nation, w.player.nation) ? '#e08a3c' : '#7fc2d8';
-      ctx.fillRect(x - 1, y - 1, 2, 2);
-    }
-    for (const id of w.treasure.ownedMaps) {
-      const t = w.treasureDefs[id];
-      if (!t) continue;
-      const [x, y] = toXY(t.coords.x, t.coords.z);
-      if (x < 0 || x > S || y < 0 || y > S) continue;
-      ctx.strokeStyle = '#e8c26a';
-      ctx.beginPath(); ctx.moveTo(x - 2, y - 2); ctx.lineTo(x + 2, y + 2); ctx.moveTo(x + 2, y - 2); ctx.lineTo(x - 2, y + 2); ctx.stroke();
-    }
-    ctx.save(); ctx.translate(S / 2, S / 2); ctx.rotate(ps.heading);
-    ctx.fillStyle = '#f0e0b8'; ctx.beginPath(); ctx.moveTo(0, -6); ctx.lineTo(4, 5); ctx.lineTo(0, 2); ctx.lineTo(-4, 5); ctx.closePath(); ctx.fill();
-    ctx.restore();
-    ctx.save(); ctx.translate(S - 14, 14); ctx.rotate(w.climate.windRad);
-    ctx.strokeStyle = 'rgba(127,194,216,.7)'; ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, -6); ctx.lineTo(-3, -2); ctx.moveTo(0, -6); ctx.lineTo(3, -2); ctx.stroke(); ctx.restore();
-    document.getElementById('hud-heading').textContent = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(((ps.heading * 180 / Math.PI) + 360) % 360 / 45) % 8];
-  }
-  hitMarker(shot, dmg, killed) {
-    if (this._hitCool) return;
-    this._hitCool = true;
-    const t = document.createElement('div');
-    t.style.cssText = 'position:absolute;left:50%;top:38%;transform:translate(-50%,-50%);color:#e8c26a;font-family:Georgia,serif;font-size:18px;text-shadow:0 2px 10px #000;pointer-events:none;transition:all .7s';
-    t.textContent = `${Math.round(dmg)}${killed ? ` · ${killed} crew` : ''}`;
-    document.getElementById('hud').appendChild(t);
-    requestAnimationFrame(() => { t.style.opacity = '0'; t.style.top = '33%'; });
-    setTimeout(() => { t.remove(); this._hitCool = false; }, 700);
-  }
-  setTarget(ship, ps) {
-    if (!this._targetEl) {
-      this._targetEl = document.createElement('div');
-      this._targetEl.style.cssText = 'position:absolute;left:50%;top:82px;transform:translateX(-50%);width:300px;text-align:center;pointer-events:none;opacity:0;transition:opacity .25s';
-      document.getElementById('hud').appendChild(this._targetEl);
-    }
-    if (!ship || !ps) { this._targetEl.style.opacity = '0'; return; }
-    this._targetEl.style.opacity = '1';
-    const def = SHIP_DEFS[ship.shipId] || SHIP_DEFS.sloop;
-    const hull = clamp(ship.hull / (ship.hullMax || def.hull), 0, 1);
-    const dist = Math.round(Math.hypot(ship.x - ps.x, ship.z - ps.z) * 1000);
-    this._targetEl.innerHTML = `<div style="font-family:Georgia,serif;color:#e8c26a;font-size:12px;letter-spacing:.05em">${esc(ship.name)} <span style="color:#9aa9b2;font-size:10px">${esc(def.name)} · ${dist}m · ${esc(ship.nation)}</span></div>
-      <div style="height:5px;background:rgba(255,255,255,.1);border-radius:3px;margin-top:4px;overflow:hidden"><div style="height:100%;width:${hull * 100}%;background:linear-gradient(90deg,#a8323a,#cf5b5b)"></div></div>`;
-  }
-  setReload(reload) {
-    const el = document.getElementById('sail-gauge');
-    if (el) el.style.borderColor = reload && (reload.port <= 0 || reload.starboard <= 0) ? 'rgba(232,194,106,.6)' : 'rgba(232,194,106,.2)';
-  }
-  setShot(type) { document.querySelectorAll('#shot-selector button').forEach((b) => b.classList.toggle('active', b.dataset.shot === type)); }
-  setCombat(active) { this.game.combatNear = active; document.getElementById('shot-selector').classList.toggle('hidden', !(active && this.game.mode === 'sea')); }
-  // --------------------------------------------------------------- overlays
-  _open(html, { wide = false, name = '', onClose = null } = {}) {
-    this.activeOverlay = name;
-    this.overlay.classList.remove('hidden');
-    this.overlay.innerHTML = `<div class="sheet ${wide ? 'wide' : ''}"><button class="close" aria-label="Close">✕</button>${html}</div>`;
-    this.overlay.querySelector('.close').onclick = () => this.close();
-    this.overlay.onclick = (e) => { if (e.target === this.overlay) this.close(); };
-    this._onClose = onClose;
-    this.game.input.releaseLock();
-    this.game.inputEnabled = false;
-    this.game.paused = true;
-    this.prompt('');
-    return this.overlay.querySelector('.sheet');
-  }
-  close() {
-    this.overlay.classList.add('hidden');
-    this.overlay.innerHTML = '';
-    this.activeOverlay = null;
-    this.game.inputEnabled = true;
-    this.game.paused = false;
-    this._onClose?.();
-    this._onClose = null;
-    this.game.onOverlayClose?.();
-    if ((this.game.mode === 'sea' || this.game.mode === 'port') && !this.game.world?.player?.godMode) this.game.input.requestLock?.();
-  }
-  refresh() {
-    switch (this.activeOverlay) {
-      case 'market': this.openMarket(this._lastPort); break;
-      case 'shipyard': this.openShipyard(this._lastPort); break;
-      case 'tavern': this.openTavern(this._lastPort); break;
-      case 'governor': this.openGovernor(this._lastPort); break;
-      case 'skills': this.openSkills(); break;
-      case 'log': this.openLog(); break;
-      case 'fleet': this.openFleet(); break;
-      case 'quests': this.openQuests(); break;
-    }
-  }
-  title() {
-    const hasSave = !!localStorage.getItem('ga_save_meta');
-    const html = `
-      <div class="title-screen">
-        <div class="crest">⚓</div>
-        <h1>GOLDEN AGE</h1>
-        <div class="tagline">A Pirate's Tale of the Spanish Main</div>
-        <p class="sub" style="margin:0 auto 8px">A living Caribbean of 40 ports, four warring empires and one captain's revenge. Sail, trade, fight, love and retire a legend.</p>
-        <div class="btn-row" style="justify-content:center">
-          <button class="btn primary" id="btn-new">New Career</button>
-          <button class="btn" id="btn-continue" ${hasSave ? '' : 'disabled'}>Continue</button>
-          <button class="btn ghost" id="btn-codex">Codex</button>
-          <button class="btn ghost" id="btn-settings">Settings</button>
-          <button class="btn ghost" id="btn-hall">Hall of Fame</button>
-        </div>
-        <div class="title-foot">Fan-made spiritual successor · three.js · v1.0</div>
-      </div>`;
-    const sheet = this._open(html, { name: 'title' });
-    sheet.querySelector('.close').style.display = 'none';
-    sheet.querySelector('#btn-new').onclick = () => this.characterCreation();
-    sheet.querySelector('#btn-continue').onclick = () => { this.close(); this.game.loadGame(); };
-    sheet.querySelector('#btn-codex').onclick = () => this.openCodex();
-    sheet.querySelector('#btn-settings').onclick = () => this.openSettings();
-    sheet.querySelector('#btn-hall').onclick = () => this.openHallOfFame();
-  }
-  characterCreation() {
-    let specialty = 'Navigation', nation = 'England', eraId = '1680', gender = 'male';
-    const era0 = ERAS.find((e) => e.id === eraId);
-    const html = `
-      <h1>Make Your Fortune</h1>
-      <p class="sub">The year is ${era0.startYear}. Your family is imprisoned, your name is worthless, and the sea is the only road left.</p>
-      <div class="cols">
-        <div>
-          <label>Captain's Name</label>
-          <input type="text" id="cc-name" maxlength="24" value="Captain Blood" />
-          <label>Bearing</label>
-          <div style="display:flex;gap:8px">
-            <button class="btn ${gender === 'male' ? 'primary' : 'ghost'} mini" data-gender="male">Gentleman</button>
-            <button class="btn ${gender === 'female' ? 'primary' : 'ghost'} mini" data-gender="female">Gentlewoman</button>
-          </div>
-          <label>Specialty</label>
-          <div class="grid" id="cc-spec" style="grid-template-columns:1fr 1fr">
-            ${['Swordfighting', 'Navigation', 'Wit & Charm', 'Gunnery', 'Medicine'].map((s) => `<div class="card ${s === specialty ? 'selected' : ''}" data-spec="${s}"><h4>${s}</h4><p>${{ Swordfighting: 'Duel advantage, parries and stamina.', Navigation: 'Speed, handling and storm-craft.', 'Wit & Charm': 'Dancing, romance and better prices.', Gunnery: 'Faster reloads and truer shot.', Medicine: 'A healthier, happier crew.' }[s]}</p></div>`).join('')}
-          </div>
-        </div>
-        <div>
-          <label>Nation</label>
-          <div class="grid" id="cc-nation" style="grid-template-columns:1fr 1fr">
-            ${['England', 'France', 'Spain', 'Netherlands'].map((n) => `<div class="card ${n === nation ? 'selected' : ''}" data-nation="${n}"><h4>${n}</h4><p>${ { England: 'Friendly ports in the Leewards and Jamaica.', France: 'Tortuga and the Hispaniola coast.', Spain: 'The treasure ports, and the Inquisition.', Netherlands: 'Free trade, free ports, free thinking.' }[n]}</p></div>`).join('')}
-          </div>
-          <label>Era</label>
-          <select id="cc-era">${ERAS.map((e) => `<option value="${e.id}" ${e.id === eraId ? 'selected' : ''}>${e.label}</option>`).join('')}</select>
-          <p class="sub" id="cc-era-desc" style="font-size:11px;margin-top:8px">${era0.desc}</p>
-          <div class="statline" style="margin-top:14px"><span>Starting ship</span><b id="cc-ship">${SHIP_DEFS[era0.ship].name}</b></div>
-          <div class="statline"><span>Starting gold</span><b id="cc-gold">${era0.gold}</b></div>
-          <div class="statline"><span>Fame</span><b>${era0.startFame}</b></div>
-        </div>
-      </div>
-      <div class="btn-row"><button class="btn primary" id="cc-start">Set Sail</button><button class="btn ghost" id="cc-back">Back</button></div>`;
-    const sheet = this._open(html, { wide: true, name: 'creation' });
-    sheet.querySelectorAll('[data-spec]').forEach((el) => { el.onclick = () => { specialty = el.dataset.spec; sheet.querySelectorAll('[data-spec]').forEach((x) => x.classList.toggle('selected', x === el)); }; });
-    sheet.querySelectorAll('[data-nation]').forEach((el) => { el.onclick = () => { nation = el.dataset.nation; sheet.querySelectorAll('[data-nation]').forEach((x) => x.classList.toggle('selected', x === el)); }; });
-    sheet.querySelectorAll('[data-gender]').forEach((el) => { el.onclick = () => { gender = el.dataset.gender; sheet.querySelectorAll('[data-gender]').forEach((x) => x.classList.toggle('primary', x === el)); }; });
-    const eraSel = sheet.querySelector('#cc-era');
-    eraSel.onchange = () => {
-      eraId = eraSel.value;
-      const e = ERAS.find((x) => x.id === eraId);
-      sheet.querySelector('#cc-era-desc').textContent = e.desc;
-      sheet.querySelector('#cc-ship').textContent = SHIP_DEFS[e.ship].name;
-      sheet.querySelector('#cc-gold').textContent = e.gold;
-    };
-    sheet.querySelector('#cc-back').onclick = () => this.title();
-    sheet.querySelector('#cc-start').onclick = () => {
-      const name = sheet.querySelector('#cc-name').value.trim() || 'Captain Blood';
-      this.close();
-      this.game.startCareer({ name, gender, specialty, nation, eraId });
-    };
-  }
-  pause() {
-    if (this.activeOverlay) return;
-    const html = `
-      <h1>Paused</h1><p class="sub">The sea waits. Mostly.</p>
-      <div class="btn-row">
-        <button class="btn primary" id="p-resume">Resume</button>
-        <button class="btn" id="p-save">Save</button>
-        <button class="btn" id="p-load">Load</button>
-        <button class="btn ghost" id="p-skills">Skills</button>
-        <button class="btn ghost" id="p-log">Logbook</button>
-        <button class="btn ghost" id="p-settings">Settings</button>
-        <button class="btn ghost" id="p-codex">Codex</button>
-        <button class="btn ghost" id="p-retire">Retire…</button>
-        <button class="btn ghost" id="p-menu">Main Menu</button>
-      </div>`;
-    const sheet = this._open(html, { name: 'pause' });
-    sheet.querySelector('#p-resume').onclick = () => this.close();
-    sheet.querySelector('#p-save').onclick = () => { this.game.saveGame(); };
-    sheet.querySelector('#p-load').onclick = () => { this.close(); this.game.loadGame(); };
-    sheet.querySelector('#p-skills').onclick = () => this.openSkills();
-    sheet.querySelector('#p-log').onclick = () => this.openLog();
-    sheet.querySelector('#p-settings').onclick = () => this.openSettings();
-    sheet.querySelector('#p-codex').onclick = () => this.openCodex();
-    sheet.querySelector('#p-retire').onclick = () => this.openRetirement(true);
-    sheet.querySelector('#p-menu').onclick = () => { this.close(); this.game.toMainMenu(); };
-  }
-  openMarket(portId) {
-    this._lastPort = portId;
-    const game = this.game, w = game.world, port = w.ports[portId];
-    const cargo = game.cargoCount(), cap = game.cargoCap();
-    const rows = GOODS.map((g) => {
-      const price = priceOf(w, portId, g.id, 'buy');
-      const sell = priceOf(w, portId, g.id, 'sell');
-      const stock = Math.floor(w.markets[portId][g.id].stock);
-      const owned = game.cargoCount(g.id);
-      const stored = port.warehouseStock?.[g.id] || 0;
-      return `<div class="market-row">
-        <div class="market-cell name"><span>${g.name}</span><span class="hint">${stock} in port${owned ? ` · ${owned} aboard` : ''}${stored ? ` · ${stored} stored` : ''}</span></div>
-        <div class="market-cell">${fmt(price)} <span class="hint">buy</span></div>
-        <div class="market-cell">
-          <input class="qty" type="number" min="1" max="99" value="1" data-qty="${g.id}" />
-          <button class="btn mini" data-buy="${g.id}">Buy</button>
-          <button class="btn mini ghost" data-sell="${g.id}">Sell ${fmt(sell)}</button>
-          ${port.warehouse ? `<button class="btn mini ghost" data-store="${g.id}">Store</button><button class="btn mini ghost" data-withdraw="${g.id}" ${stored ? '' : 'disabled'}>Take</button>` : ''}
-        </div>
-      </div>`;
-    }).join('');
-    const html = `
-      <div class="market-head"><div><h2 style="margin:0;border:none">${esc(port.name)} Market</h2><span class="hint">${esc(port.nation)} · Wealth ${port.wealth} ${w.atWar(port.nation, w.player.nation) ? '<span class="pill bad">At war</span>' : '<span class="pill good">Open</span>'}</span></div>
-      <div class="market-gold">${fmt(w.player.gold)} 🪙</div></div>
-      <div class="market-grid">
-        <div class="market-cell" style="border-bottom:1px solid var(--line)"><span class="hint">GOODS</span></div>
-        <div class="market-cell" style="border-bottom:1px solid var(--line)"><span class="hint">PRICE</span></div>
-        <div class="market-cell" style="border-bottom:1px solid var(--line)"><span class="hint">TRADE · CARGO ${cargo}/${cap}</span></div>
-        ${rows}
-      </div>
-      <div class="btn-row">
-        <span class="pill">Hold ${cargo}/${cap} tons</span>
-        <button class="btn ghost" id="m-warehouse">${port.warehouse ? 'Warehouse owned' : `Buy warehouse (${fmt(port.warehouseCost)} 🪙)`}</button>
-        <button class="btn ghost" id="m-close">Leave</button>
-      </div>`;
-    const sheet = this._open(html, { wide: true, name: 'market' });
-    sheet.querySelectorAll('[data-buy]').forEach((b) => { b.onclick = () => { const qty = Number(sheet.querySelector(`[data-qty="${b.dataset.buy}"]`).value) || 1; if (game.marketBuy(portId, b.dataset.buy, qty)) this.refresh(); }; });
-    sheet.querySelectorAll('[data-sell]').forEach((b) => { b.onclick = () => { const qty = Number(sheet.querySelector(`[data-qty="${b.dataset.sell}"]`).value) || 1; if (game.marketSell(portId, b.dataset.sell, qty)) this.refresh(); }; });
-    sheet.querySelectorAll('[data-store]').forEach((b) => { b.onclick = () => { const qty = Number(sheet.querySelector(`[data-qty="${b.dataset.store}"]`).value) || 1; if (game.storeGoods(portId, b.dataset.store, qty)) this.refresh(); }; });
-    sheet.querySelectorAll('[data-withdraw]').forEach((b) => { b.onclick = () => { const qty = Number(sheet.querySelector(`[data-qty="${b.dataset.withdraw}"]`).value) || 1; if (game.withdrawGoods(portId, b.dataset.withdraw, qty)) this.refresh(); }; });
-    sheet.querySelector('#m-close').onclick = () => this.close();
-    sheet.querySelector('#m-warehouse').onclick = () => {
-      if (port.warehouse) return;
-      if (w.player.gold < port.warehouseCost) return this.toast('Not enough gold.', 'bad');
-      w.player.gold -= port.warehouseCost;
-      port.warehouse = true;
-      this.toast('Warehouse purchased. Goods stored here are safe.', 'good');
-      this.refresh();
-    };
-  }
-  openShipyard(portId) {
-    this._lastPort = portId;
-    const game = this.game, w = game.world, ps = game.playerShip, def = ps.def;
-    const repairs = Math.ceil((def.hull - ps.state.hull) * 2 + (100 - ps.state.sails) * 3);
-    const upgrades = ['copper_plating', 'cotton_sails', 'bronze_cannons', 'iron_scuppers', 'triple_hammocks', 'powder_keg'];
-    const forSale = SHIP_LIST.filter((s) => s.eraMin <= w.clock.year && s.price > 0 && !['native'].includes(s.nations?.[0])).slice(0, 16);
-    const html = `
-      <h2>${esc(w.ports[portId].name)} Shipwright</h2>
-      <div class="cols">
-        <div>
-          <h3>Your Flagship · ${def.name}</h3>
-          <div class="statline"><span>Hull</span><b>${Math.round(ps.state.hull)} / ${def.hull}</b></div>
-          <div class="statline"><span>Sails</span><b>${Math.round(ps.state.sails)}%</b></div>
-          <div class="statline"><span>Crew</span><b>${ps.state.crew} / ${ps.crewCap}</b></div>
-          <div class="statline"><span>Guns</span><b>${def.maxGuns}</b></div>
-          <div class="statline"><span>Cargo</span><b>${def.cargo}t</b></div>
-          <div class="statline"><span>Speed</span><b>${def.speed.toFixed(1)} kn</b></div>
-          <div class="statline"><span>Upgrades</span><b>${ps.state.upgrades.length ? ps.state.upgrades.map((u) => ITEMS_BY_ID[u]?.name || u).join(', ') : 'None'}</b></div>
-          <div class="btn-row">
-            <button class="btn" id="sy-repair" ${repairs <= 0 || w.player.gold < repairs ? 'disabled' : ''}>Repair all (${fmt(repairs)} 🪙)</button>
-            <button class="btn ghost" id="sy-rename">Rename ship</button>
-          </div>
-          <h3 style="margin-top:20px">Ship Upgrades</h3>
-          ${upgrades.map((id) => {
-            const item = ITEMS_BY_ID[id];
-            const owned = ps.state.upgrades.includes(id);
-            return `<div class="card ${owned ? 'selected' : ''}" data-upgrade="${id}" style="cursor:${owned ? 'default' : 'pointer'}"><h4>${item.name} · ${owned ? 'installed' : `${fmt(item.price)} 🪙`}</h4><p>${item.desc}</p></div>`;
-          }).join('')}
-          <h3 style="margin-top:20px">Chandler · Equipment</h3>
-          ${ITEMS.filter((i) => ['weapon', 'social', 'disguise', 'instrument', 'tool', 'curio'].includes(i.type) && i.price).map((item) => {
-            const owned = (w.player.inventory[item.id] || 0) > 0;
-            const equipped = Object.values(w.player.equipment).includes(item.id);
-            return `<div class="card" style="cursor:default"><h4>${item.name} · ${owned ? (equipped ? 'equipped' : 'owned') : `${fmt(item.price)} 🪙`}</h4><p>${item.desc}</p>
-              <div class="btn-row" style="margin-top:6px">
-                ${!owned ? `<button class="btn mini" data-buy-item="${item.id}">Buy</button>` : ''}
-                ${owned && ['weapon', 'social', 'disguise', 'instrument'].includes(item.type) ? `<button class="btn mini ghost" data-equip-item="${item.id}">${equipped ? 'Unequip' : 'Equip'}</button>` : ''}
-              </div></div>`;
-          }).join('')}
-        </div>
-        <div>
-          <h3>Ships for Sale</h3>
-          <div class="grid" style="grid-template-columns:1fr">
-            ${forSale.map((s) => `<div class="card" data-buy-ship="${s.id}"><h4>${s.name} · ${fmt(s.price)} 🪙</h4><p>${s.desc}</p><div class="meta"><span>${s.maxGuns} guns</span><span>${s.maxCrew} crew</span><span>${s.cargo}t</span><span>${s.speed} kn</span></div></div>`).join('')}
-          </div>
-        </div>
-      </div>`;
-    const sheet = this._open(html, { wide: true, name: 'shipyard' });
-    sheet.querySelector('#sy-repair').onclick = () => {
-      if (w.player.gold < repairs) return;
-      w.player.gold -= repairs; ps.repairAll();
-      this.toast('The shipwright makes her whole again.', 'good'); this.refresh();
-    };
-    sheet.querySelector('#sy-rename').onclick = () => {
-      const name = prompt('New name for your ship:', w.fleet[w.flagshipIndex].name);
-      if (name) { w.fleet[w.flagshipIndex].name = name.slice(0, 32); this.toast('The name is painted anew.', 'good'); this.refresh(); }
-    };
-    sheet.querySelectorAll('[data-upgrade]').forEach((el) => { el.onclick = () => {
-      const id = el.dataset.upgrade;
-      if (ps.state.upgrades.includes(id)) return;
-      const item = ITEMS_BY_ID[id];
-      if (w.player.gold < item.price) return this.toast('Not enough gold.', 'bad');
-      w.player.gold -= item.price; ps.state.upgrades.push(id);
-      this.toast(`${item.name} installed.`, 'good'); this.refresh();
-    }; });
-    sheet.querySelectorAll('[data-buy-item]').forEach((el) => { el.onclick = () => { if (game.buyItem(el.dataset.buyItem)) this.refresh(); }; });
-    sheet.querySelectorAll('[data-equip-item]').forEach((el) => { el.onclick = () => { game.equipItem(el.dataset.equipItem); this.refresh(); }; });
-    sheet.querySelectorAll('[data-buy-ship]').forEach((el) => { el.onclick = () => {
-      const s = SHIP_DEFS[el.dataset.buyShip];
-      if (w.player.gold < s.price) return this.toast('Not enough gold.', 'bad');
-      if (w.fleet.length >= 5) return this.toast('Your fleet is full (5 ships).', 'bad');
-      w.player.gold -= s.price; game.buyShip(s.id);
-      this.toast(`${s.name} joins your fleet.`, 'good'); this.refresh();
-    }; });
-  }
-  openTavern(portId) {
-    this._lastPort = portId;
-    const game = this.game, w = game.world, port = w.ports[portId];
-    const crew = game.totalCrew();
-    const cap = w.fleet.reduce((s, sh) => s + (SHIP_DEFS[sh.defId]?.maxCrew || 0), 0);
-    const gold = w.player.gold;
-    const specialists = SPECIALISTS.map((s) => ({ ...s, hired: !!w.crew.specialists[s.id] }));
-    const legendsHere = LEGENDS.filter((l) => l.port === portId && w.discoveries.legends.includes(l.id));
-    const mapsForSale = (w.treasure.mapsForSale || []).slice(0, 3).map((id) => w.treasureDefs[id]).filter(Boolean);
-    const html = `
-      <h2>${esc(port.tavern)}</h2>
-      <p class="sub">Pipe smoke, spilled rum and the low murmur of men who have done worse than you.</p>
-      <div class="cols">
-        <div>
-          <div class="statline"><span>Crew</span><b>${crew} / ${cap}</b></div>
-          <div class="statline"><span>Food</span><b>${w.crew.food.toFixed(1)} tons</b></div>
-          <div class="statline"><span>Morale</span><b>${Math.round(w.crew.morale)}</b></div>
-          <div class="statline"><span>Gold</span><b>${fmt(gold)}</b></div>
-          <div class="btn-row">
-            <button class="btn" id="tv-recruit10" ${gold < 80 || crew >= cap ? 'disabled' : ''}>Recruit 10 hands (80 🪙)</button>
-            <button class="btn ghost" id="tv-food" ${gold < 120 ? 'disabled' : ''}>Buy 5 tons food (120 🪙)</button>
-            <button class="btn ghost" id="tv-rum" ${gold < 60 ? 'disabled' : ''}>Buy a round (60 🪙)</button>
-          </div>
-          <h3 style="margin-top:18px">Specialists</h3>
-          ${specialists.map((s) => `<div class="card ${s.hired ? 'selected' : ''}" data-spec-hire="${s.id}" style="cursor:${s.hired ? 'default' : 'pointer'}"><h4>${s.name} · ${s.hired ? 'aboard' : `${fmt(s.cost)} 🪙`}</h4><p>${s.desc} <span class="hint">${s.effect}</span></p></div>`).join('')}
-        </div>
-        <div>
-          <h3>Rumours & Opportunities</h3>
-          <div class="card" id="tv-rumor"><h4>Listen for rumours · 20 🪙</h4><p>Buy a round and let the talk flow. May reveal a treasure, a nemesis or a lost-city fragment.</p></div>
-          ${mapsForSale.map((t) => `<div class="card" data-buy-map="${t.id}"><h4>Treasure map: ${esc(t.name)} · 400 🪙</h4><p>${esc(t.clue)}</p></div>`).join('')}
-          ${legendsHere.map((l) => `<div class="card" data-legend="${l.id}"><h4>${esc(l.name)} · ${fmt(l.recruitCost)} 🪙 to sail with you</h4><p>${esc(l.desc)}</p></div>`).join('')}
-          <h3 style="margin-top:16px">Tavern Quest Board</h3>
-          <div id="tv-quests"></div>
-          <div class="btn-row">
-            <button class="btn ghost" id="tv-gamble" ${gold < 50 ? 'disabled' : ''}>Dice (50 🪙)</button>
-            <button class="btn ghost" id="tv-route" ${gold < 2000 ? 'disabled' : ''}>Hire a trade captain (2000 🪙)</button>
-          </div>
-          <p class="sub" style="font-size:10px">${(w.tradeRoutes || []).length ? `Routes: ${w.tradeRoutes.map((r) => `${r.good} ${w.ports[r.from]?.name}→${w.ports[r.to]?.name} (${fmt(r.profit)}g)`).join(' · ')}` : 'No trade routes yet. A hired captain earns gold every day and builds your merchant reputation.'}</p>
-        </div>
-      </div>`;
-    const sheet = this._open(html, { wide: true, name: 'tavern' });
-    sheet.querySelector('#tv-recruit10').onclick = () => { if (game.recruitCrew(10, 80)) this.refresh(); };
-    sheet.querySelector('#tv-food').onclick = () => { if (game.buyFood(5, 120)) this.refresh(); };
-    sheet.querySelector('#tv-rum').onclick = () => { if (w.player.gold < 60) return; w.player.gold -= 60; w.crew.morale = clamp(w.crew.morale + 8, 0, 100); this.toast('The crew sings badly and means it.', 'good'); this.refresh(); };
-    sheet.querySelectorAll('[data-spec-hire]').forEach((el) => { el.onclick = () => {
-      const s = SPECIALISTS.find((x) => x.id === el.dataset.specHire);
-      if (w.crew.specialists[s.id]) return;
-      if (w.player.gold < s.cost) return this.toast('Not enough gold.', 'bad');
-      w.player.gold -= s.cost; w.crew.specialists[s.id] = true;
-      this.toast(`${s.name} signed the articles.`, 'good'); this.refresh();
-    }; });
-    sheet.querySelector('#tv-rumor').onclick = () => { if (game.buyRumor(portId)) this.refresh(); };
-    sheet.querySelectorAll('[data-buy-map]').forEach((el) => { el.onclick = () => { if (game.buyTreasureMap(el.dataset.buyMap)) this.refresh(); }; });
-    sheet.querySelectorAll('[data-legend]').forEach((el) => { el.onclick = () => { if (game.recruitLegend(el.dataset.legend)) this.refresh(); }; });
-    sheet.querySelector('#tv-gamble').onclick = () => { game.gamble(50); this.refresh(); };
-    sheet.querySelector('#tv-route').onclick = () => { if (game.createTradeRoute(portId)) this.refresh(); };
-    game.quests.offersFor(portId).forEach((q) => {
-      const card = document.createElement('div');
-      card.className = 'card';
-      card.innerHTML = `<h4>${esc(q.title)}</h4><p>${esc(q.desc)}</p><div class="meta"><span>${q.reward.gold} gold</span><span>+${q.reward.fame} fame</span></div>`;
-      card.onclick = () => { game.quests.accept(q); this.refresh(); };
-      sheet.querySelector('#tv-quests').appendChild(card);
     });
   }
-  openGovernor(portId) {
-    this._lastPort = portId;
-    const game = this.game, w = game.world, port = w.ports[portId];
-    const rep = w.player.reputation[port.nation] ?? 0;
-    const offers = game.quests.offersFor(portId);
-    const daughter = port.daughterId ? DAUGHTERS[port.daughterId] : null;
-    const romance = daughter ? w.player.romances[daughter.id] : null;
-    const html = `
-      <h2>${esc(port.governor)}</h2>
-      <p class="sub">${port.type === 'village' ? `Elder of ${esc(port.name)}. The village remembers who respects it.` : port.type === 'mission' ? `Father Superior of ${esc(port.name)}. The mission feeds the poor and keeps its own counsel.` : `Governor of ${esc(port.name)} for ${esc(port.nation)}. ${rep > 40 ? 'He greets you as a friend of the Crown.' : rep < -30 ? 'His guards watch your hands.' : 'He is civil, and counting your guns.'}`}</p>
-      <div class="cols">
-        <div>
-          <div class="statline"><span>Reputation</span><b>${rep > 0 ? '+' : ''}${Math.round(rep)} · ${rep > 50 ? 'Trusted' : rep > 10 ? 'Respected' : rep > -20 ? 'Neutral' : 'Wanted'}</b></div>
-          <div class="statline"><span>Port wealth</span><b>${'●'.repeat(port.wealth)}${'○'.repeat(4 - port.wealth)}</b></div>
-          <div class="statline"><span>Port defense</span><b>${'●'.repeat(port.defense)}${'○'.repeat(4 - port.defense)}</b></div>
-          <h3 style="margin-top:16px">Governor's Business</h3>
-          ${offers.length ? offers.map((q, i) => `<div class="card" data-offer="${i}"><h4>${esc(q.title)}</h4><p>${esc(q.desc)}</p><div class="meta"><span>${q.reward.gold} gold</span><span>+${q.reward.fame} fame</span><span>+${q.reward.rep} rep</span></div></div>`).join('') : '<p>No business today.</p>'}
-          <div class="btn-row">
-            <button class="btn ghost" id="gov-marque">Request a letter of marque</button>
-            <button class="btn ghost" id="gov-nemesis">Ask about the Marquis</button>
-            <button class="btn ghost" id="gov-prison">Ask about prisoners</button>
-            ${daughter ? `<button class="btn" id="gov-daughter">Call on ${esc(daughter.name)}</button>` : ''}
-          </div>
-        </div>
-        <div>
-          <h3>The Governor's Family</h3>
-          ${daughter ? `<p class="sub">${esc(daughter.name)}, his ${daughter.personality.toLowerCase()} daughter. ${romance?.met ? `She regards you with ${romance.affection > 60 ? 'undisguised warmth' : romance.affection > 25 ? 'guarded interest' : 'polite distance'}.` : 'You have not yet been introduced.'}</p>
-          <div class="statline"><span>Affection</span><b>${Math.round(romance?.affection || 0)}/100</b></div>` : '<p class="sub">The governor keeps his family away from the sea.</p>'}
-          <h3 style="margin-top:16px">Port Gossip</h3>
-          <p class="sub">${esc(port.tagline)}</p>
-          <div class="statline"><span>Warehouse</span><b>${port.warehouse ? 'Owned' : 'Not owned'}</b></div>
-          <div class="btn-row"><button class="btn ghost" id="gov-leave">Take your leave</button></div>
-        </div>
-      </div>`;
-    const sheet = this._open(html, { wide: true, name: 'governor' });
-    sheet.querySelectorAll('[data-offer]').forEach((el) => { el.onclick = () => { game.quests.accept(offers[Number(el.dataset.offer)]); this.refresh(); }; });
-    sheet.querySelector('#gov-marque').onclick = () => game.requestMarque(portId);
-    sheet.querySelector('#gov-nemesis').onclick = () => game.askAboutNemesis(portId);
-    sheet.querySelector('#gov-prison').onclick = () => game.askAboutFamily(portId);
-    if (daughter) sheet.querySelector('#gov-daughter').onclick = () => { this.close(); game.talkToDaughter(daughter.id); };
-    sheet.querySelector('#gov-leave').onclick = () => this.close();
+
+  showLoading(v, text) {
+    const l = $('#loading');
+    if (text) $('#loading-text').textContent = text;
+    l.classList.toggle('show', v);
+    const fill = $('#loading-fill');
+    if (fill) fill.style.width = v ? '100%' : '0%';
   }
-  openSkills() {
-    const game = this.game, w = game.world, p = w.player;
-    const html = `
-      <h2>Skills</h2>
-      <p class="sub">Fame ${Math.round(p.fame)} · ${p.title} · <b style="color:var(--gold)">${p.skillPoints} skill points</b></p>
-      <div class="cols">
-        ${Object.entries(SKILL_TREES).map(([tree, data]) => `
-          <div>
-            <h3>${tree}</h3>
-            <p class="sub" style="font-size:11px;margin-bottom:8px">${data.blurb}</p>
-            <div class="grid" style="grid-template-columns:1fr">
-              ${data.nodes.map((n) => {
-                const owned = !!p.skills[n.id];
-                const locked = n.requires && !n.requires.every((r) => p.skills[r]);
-                return `<div class="skill-node ${owned ? 'owned' : ''} ${locked ? 'locked' : ''}" data-node="${n.id}">
-                  <h5>${esc(n.name)} ${owned ? '✓' : ''}</h5><p>${esc(n.desc)}</p>
-                  ${owned ? '<div class="cost">Acquired</div>' : `<div class="cost">${n.cost} point${n.cost > 1 ? 's' : ''}${locked ? ' · requires ' + n.requires.map((r) => data.nodes.find((x) => x.id === r)?.name || r).join(', ') : ''}</div>`}
-                </div>`;
-              }).join('')}
-            </div>
-          </div>`).join('')}
-      </div>`;
-    const sheet = this._open(html, { wide: true, name: 'skills' });
-    sheet.querySelectorAll('[data-node]').forEach((el) => { el.onclick = () => { if (game.buySkill(el.dataset.node)) this.openSkills(); }; });
+
+  fadeOut(ms = 400) {
+    const f = $('#fade');
+    f.style.transition = `opacity ${ms}ms ease`;
+    f.style.opacity = '1';
+    return new Promise((res) => setTimeout(res, ms));
   }
-  openLog() {
-    const game = this.game, w = game.world, p = w.player;
-    const html = `
-      <h2>Captain's Logbook</h2>
-      <div class="cols">
-        <div>
-          <h3>Chronicle</h3>
-          <div style="max-height:420px;overflow:auto">${p.log.length ? p.log.slice(0, 60).map((l) => `<div class="log-entry"><div class="when">${esc(l.date)} · ${l.year}</div>${esc(l.text)}</div>`).join('') : '<p class="sub">Nothing worth writing yet.</p>'}</div>
-        </div>
-        <div>
-          <h3>Career</h3>
-          <div class="statline"><span>Fame</span><b>${Math.round(p.fame)} / 126 · ${rankFor(p.fame)}</b></div>
-          <div class="statline"><span>Age</span><b>${p.age}</b></div>
-          <div class="statline"><span>Gold</span><b>${fmt(p.gold)}</b></div>
-          <div class="statline"><span>Ships sunk</span><b>${p.stats.shipsSunk}</b></div>
-          <div class="statline"><span>Prizes taken</span><b>${p.stats.shipsCaptured}</b></div>
-          <div class="statline"><span>Duels won</span><b>${p.stats.duelsWon}</b></div>
-          <div class="statline"><span>Treasures found</span><b>${p.stats.treasuresFound}</b></div>
-          <div class="statline"><span>Lost cities</span><b>${w.treasure.citiesFound.length} / 4</b></div>
-          <div class="statline"><span>Family rescued</span><b>${p.family.filter((f) => f.rescued).length} / ${p.family.length}</b></div>
-          <div class="statline"><span>Nemeses defeated</span><b>${w.nemeses.filter((n) => n.defeated).length} / 4</b></div>
-          <div class="btn-row"><button class="btn ghost" id="log-fleet">Fleet</button><button class="btn ghost" id="log-quests">Quests</button><button class="btn ghost" id="log-map">Map</button></div>
-        </div>
-      </div>`;
-    const sheet = this._open(html, { wide: true, name: 'log' });
-    sheet.querySelector('#log-fleet').onclick = () => this.openFleet();
-    sheet.querySelector('#log-quests').onclick = () => this.openQuests();
-    sheet.querySelector('#log-map').onclick = () => this.openMap();
+  fadeIn(ms = 500) {
+    const f = $('#fade');
+    f.style.transition = `opacity ${ms}ms ease`;
+    f.style.opacity = '0';
+    return new Promise((res) => setTimeout(res, ms));
   }
-  openFleet() {
-    const game = this.game, w = game.world;
-    const html = `
-      <h2>Your Fleet</h2><p class="sub">One ship is captained in battle. Prize crews sail the rest.</p>
-      <table><thead><tr><th>Ship</th><th>Class</th><th>Hull</th><th>Crew</th><th>Cargo</th><th></th></tr></thead><tbody>
-      ${w.fleet.map((s, i) => { const d = SHIP_DEFS[s.defId]; return `<tr><td>${esc(s.name)}${i === w.flagshipIndex ? ' <span class="pill">flagship</span>' : ''}</td><td>${d.name}</td><td>${Math.round(s.hull / d.hull * 100)}%</td><td>${s.crew}/${d.maxCrew}</td><td>${Object.values(s.cargo || {}).reduce((a, b) => a + b, 0)}t</td><td><button class="btn mini ghost" data-flagship="${i}" ${i === w.flagshipIndex ? 'disabled' : ''}>Captain</button></td></tr>`; }).join('')}
-      </tbody></table>
-      <div class="btn-row"><button class="btn ghost" id="fleet-close">Back</button></div>`;
-    const sheet = this._open(html, { wide: true, name: 'fleet' });
-    sheet.querySelectorAll('[data-flagship]').forEach((el) => { el.onclick = () => { game.setFlagship(Number(el.dataset.flagship)); this.openFleet(); }; });
-    sheet.querySelector('#fleet-close').onclick = () => this.close();
+
+  toast(text, kind = 'info', ms = 4200) {
+    const n = el('div', `toast ${kind}`, esc(text));
+    this.toasts.appendChild(n);
+    requestAnimationFrame(() => n.classList.add('show'));
+    setTimeout(() => {
+      n.classList.remove('show');
+      setTimeout(() => n.remove(), 500);
+    }, ms);
+    while (this.toasts.children.length > 5) this.toasts.firstChild.remove();
   }
-  openQuests() {
-    const w = this.game.world;
-    const html = `
-      <h2>Quests</h2>
-      <div class="cols">
-        <div><h3>Active</h3>${w.quests.active.length ? w.quests.active.map((q) => `<div class="card"><h4>${esc(q.title)}</h4><p>${esc(q.desc)}</p><div class="meta"><span>${esc(q.objective)}</span><span>${q.reward.gold} gold</span></div></div>`).join('') : '<p class="sub">No active quests. Visit a governor or tavern.</p>'}</div>
-        <div><h3>Completed</h3>${w.quests.completed.slice(-10).reverse().map((q) => `<div class="log-entry"><div class="when">${esc(q.status)}</div>${esc(q.title)}</div>`).join('') || '<p class="sub">An empty page, for now.</p>'}</div>
-      </div>`;
-    this._open(html, { wide: true, name: 'quests' });
+
+  banner(text, ms = 2600) {
+    this.bannerEl.textContent = text;
+    this.bannerEl.classList.add('show');
+    clearTimeout(this._bannerTimer);
+    this._bannerTimer = setTimeout(() => this.bannerEl.classList.remove('show'), ms);
   }
-  openMap() {
-    const game = this.game, w = game.world;
-    const html = `
-      <h2>Chart of the Spanish Main</h2>
-      <div style="display:flex;gap:16px;flex-wrap:wrap">
-        <div style="flex:1 1 620px">
-          <svg id="map-svg" viewBox="0 0 900 540" style="width:100%;border:1px solid var(--line);border-radius:6px;background:#0a1a24;display:block;cursor:crosshair">
-            <rect width="900" height="540" fill="#0a1a24"/>
-            <g id="map-grid"></g><g id="map-land"></g><g id="map-treasure"></g>
-            <line id="map-route" stroke="#e8c26a" stroke-dasharray="5 5" opacity="0.5"/>
-            <g id="map-ports"></g><g id="map-player"></g>
-          </svg>
-          <div class="maphint"><span>Click a port to inspect · double-click to sail</span><span>${esc(w.climate.label)} · ${esc(w.climate.description)}</span></div>
-        </div>
-        <div style="flex:0 0 250px" id="map-info"><h3>Your Position</h3><p class="sub">Latitude ${game.playerShip ? (32 - game.playerShip.z / 0.35).toFixed(1) : '—'}°N</p></div>
-      </div>
-      <div class="btn-row"><button class="btn ghost" id="map-close">Back</button></div>`;
-    const sheet = this._open(html, { wide: true, name: 'map' });
-    const svg = sheet.querySelector('#map-svg');
-    const lonMin = -98, lonMax = -58, latMin = 7, latMax = 32;
-    const pad = 34, W = 900, H = 540;
-    const toXY = (lon, lat) => [pad + ((lon - lonMin) / (lonMax - lonMin)) * (W - pad * 2), H - pad - ((lat - latMin) / (latMax - latMin)) * (H - pad * 2)];
-    let selected = null;
-    const NS = 'http://www.w3.org/2000/svg';
-    const mk = (tag, attrs = {}) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v); return n; };
-    const grid = sheet.querySelector('#map-grid');
-    for (let lon = lonMin; lon <= lonMax; lon += 5) {
-      const [x] = toXY(lon, 0);
-      grid.appendChild(mk('line', { x1: x, y1: pad, x2: x, y2: H - pad, stroke: 'rgba(232,194,106,.12)' }));
-      grid.appendChild(mk('text', { x: x + 2, y: H - pad + 14, fill: 'rgba(232,194,106,.4)', 'font-size': 10 })).textContent = `${Math.abs(lon)}°W`;
+
+  prompt(text) {
+    if (!text) { this.promptEl.classList.remove('show'); this._promptText = null; return; }
+    if (this._promptText !== text) {
+      this.promptEl.innerHTML = text;
+      this._promptText = text;
+      this.promptEl.classList.add('show');
     }
-    for (let lat = latMin; lat <= latMax; lat += 5) {
-      const [, y] = toXY(0, lat);
-      grid.appendChild(mk('line', { x1: pad, y1: y, x2: W - pad, y2: y, stroke: 'rgba(232,194,106,.12)' }));
-      grid.appendChild(mk('text', { x: 6, y: y + 3, fill: 'rgba(232,194,106,.4)', 'font-size': 10 })).textContent = `${lat}°N`;
+  }
+
+  setControls(text) { $('#hud-controls').innerHTML = text || ''; }
+
+  setObjective(html) {
+    const o = $('#hud-objective');
+    if (!html) { o.style.display = 'none'; return; }
+    o.style.display = 'block';
+    o.innerHTML = html;
+  }
+
+  setHudVisible(v) { this.hud.style.opacity = v ? '1' : '0'; this.hud.style.pointerEvents = 'none'; }
+
+  updateHUD(world, { mode = 'sail', extras = {} } = {}) {
+    if (!world?.ship) return;
+    const ship = world.ship;
+    const cls = SHIP_BY_ID.get(ship.classId);
+    const hullPct = Math.round(100 * ship.hull / Math.max(1, ship.hullMax || cls.hull));
+    const sailPct = Math.round(100 * (ship.sails ?? 1));
+    const crewPct = Math.round(100 * ship.crew / Math.max(1, ship.crewMax || cls.maxCrew));
+    $('#hud-ship').textContent = ship.name;
+    $('#hud-flag').textContent = { England: '⚑', France: '⚜', Spain: '✠', Netherlands: '✳', Pirate: '☠', Native: '❧' }[world.player.nation] || '⚑';
+    $('#bar-hull').style.width = `${hullPct}%`;
+    $('#hud-hull').textContent = `${hullPct}%`;
+    $('#bar-sail').style.width = `${sailPct}%`;
+    $('#hud-sail').textContent = `${sailPct}%`;
+    $('#bar-crew').style.width = `${crewPct}%`;
+    $('#hud-crew').textContent = `${ship.crew}/${ship.crewMax || cls.maxCrew}`;
+    $('#bar-morale').style.width = `${Math.round(ship.morale)}%`;
+    $('#hud-morale').textContent = Math.round(ship.morale);
+    const foodDays = Math.floor((ship.food || 0) / Math.max(0.001, ship.crew * 0.001667));
+    $('#bar-food').style.width = `${Math.min(100, foodDays / 2)}%`;
+    $('#hud-food').textContent = `${(ship.food || 0).toFixed(0)}t`;
+    const d = dateParts(world);
+    const hour = world.time.hour;
+    const phase = hour < 5 ? 'Night' : hour < 8 ? 'Dawn' : hour < 18 ? 'Day' : hour < 21 ? 'Dusk' : 'Night';
+    $('#hud-date').textContent = `${d.day} ${d.month} ${d.year} · ${phase}`;
+    const deg = (world.weather.windDir * 180 / Math.PI + 360) % 360;
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    const dirName = dirs[Math.round(deg / 45) % 8];
+    $('#wind-arrow').style.transform = `rotate(${deg}deg)`;
+    $('#hud-wind-text').textContent = `${dirName} ${Math.round(world.weather.windSpeed)}kn`;
+    $('#hud-weather').textContent = world.weather.storm > 0.4 ? 'Storm' : world.weather.rain > 0.2 ? 'Rain' : world.weather.cloud > 0.6 ? 'Overcast' : 'Fair skies';
+    $('#hud-gold').textContent = `${fmt(world.player.gold)} 🪙`;
+    $('#hud-fame').textContent = `Fame ${Math.round(world.player.fame)} · Age ${world.player.age}`;
+    if (extras.pointOfSail) {
+      const pos = extras.pointOfSail;
+      $('#sail-point').textContent = pos.name;
+      $('#sail-needle').style.transform = `rotate(${pos.deg - 180}deg)`;
     }
-    const land = sheet.querySelector('#map-land');
-    for (const [lon, lat, rx, ry, rot] of [[-92, 18, 80, 30, 0.2], [-88, 15.5, 50, 40, 0.2], [-75, 5, 30, 55, 0.1], [-63, 6, 40, 30, 0.2], [-83, 10, 40, 20, 0.1], [-81, 26, 50, 10, 0], [-71, 19, 40, 12, 0.3]]) {
-      const [x, y] = toXY(lon, lat);
-      land.appendChild(mk('ellipse', { cx: x, cy: y, rx: rx * 1.4, ry: ry * 1.2, fill: 'rgba(70,90,55,.32)', transform: `rotate(${rot * 57} ${x} ${y})` }));
-    }
-    const ports = sheet.querySelector('#map-ports');
-    const colorOf = (p) => p.nation === 'Spain' ? '#d8b13c' : p.nation === 'France' ? '#5a7fd0' : p.nation === 'Netherlands' ? '#e08a3c' : p.nation === 'Pirate' ? '#9a9a9a' : p.nation === 'Native' ? '#6f9a55' : '#d9534f';
-    for (const p of Object.values(w.ports)) {
-      const [x, y] = toXY(p.lon, p.lat);
-      const c = mk('circle', { cx: x, cy: y, r: p.type === 'port' ? 5 : 3.2, fill: colorOf(p), stroke: '#0a1a24', 'stroke-width': 1, 'data-port': p.id, style: 'cursor:pointer' });
-      c.addEventListener('click', () => showInfo(p));
-      c.addEventListener('dblclick', () => { showInfo(p); game.fastTravel(p.id); });
-      ports.appendChild(c);
-      if (p.type === 'port') {
-        const t = mk('text', { x: x + 7, y: y + 3, fill: 'rgba(234,217,183,.75)', 'font-size': 9, 'pointer-events': 'none' });
-        t.textContent = p.name;
-        ports.appendChild(t);
+    const q = world.quests?.active?.[0];
+    this.setObjective(q ? `<div class="obj-title">Current Commission</div><div>${esc(q.title)}</div><div class="obj-sub">${esc(q.objective)}</div>` : '');
+    this.drawMinimap(world, extras);
+    if (mode === 'battle') $('#shot-selector').classList.remove('hidden');
+    else $('#shot-selector').classList.add('hidden');
+    const gauge = document.getElementById('sail-gauge');
+    if (gauge) gauge.style.display = (mode === 'sail' || mode === 'battle') ? 'block' : 'none';
+    this.setControls(extras.controls || '');
+    if (extras.tutorial) this._showTutorial(extras.tutorial);
+  }
+
+  drawMinimap(world, extras = {}) {
+    const ctx = this._mmCtx;
+    if (!ctx) return;
+    const W = this._minimap.width, H = this._minimap.height;
+    ctx.clearRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2;
+    const scale = 0.045 * (extras.minimapZoom || 1);
+    ctx.save();
+    ctx.translate(cx, cy);
+    // Sea.
+    ctx.fillStyle = 'rgba(6,28,42,.85)';
+    ctx.beginPath(); ctx.arc(0, 0, W / 2, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = 'rgba(232,194,106,.3)';
+    ctx.beginPath(); ctx.arc(0, 0, W / 2 - 1, 0, Math.PI * 2); ctx.stroke();
+    const p = extras.playerPos || { x: 0, z: 0 };
+    const heading = extras.heading || 0;
+    ctx.rotate(-heading);
+    const drawPort = (port, x, z, color, big = true) => {
+      ctx.fillStyle = color;
+      ctx.beginPath(); ctx.arc(x, z, big ? 3.4 : 2.2, 0, Math.PI * 2); ctx.fill();
+      if (big) { ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.stroke(); }
+    };
+    for (const port of Object.values(world.ports)) {
+      const dx = (port.lon + 100) * 100 - p.x;
+      const dz = (32 - port.lat) * 112 - p.z;
+      const x = dx * scale, z = -dz * scale;
+      if (Math.hypot(x, z) > W / 2 - 6) continue;
+      const color = { England: '#c9463f', France: '#4a6fbf', Spain: '#d8b13c', Netherlands: '#e08a3c', Pirate: '#888', Native: '#5f8a4c' }[port.owner] || '#888';
+      drawPort(port, x, z, color, port.type === 'port');
+      if (Math.hypot(x, z) < 44) {
+        ctx.save();
+        ctx.rotate(heading);
+        ctx.fillStyle = 'rgba(234,217,183,.75)';
+        ctx.font = '8px Inter, sans-serif';
+        ctx.fillText(port.name, x + 4, z + 3);
+        ctx.restore();
       }
     }
-    const treasure = sheet.querySelector('#map-treasure');
-    for (const id of w.treasure.ownedMaps) {
-      const t = w.treasureDefs[id]; if (!t || w.treasure.dug.includes(id)) continue;
-      const [x, y] = toXY(t.lon, t.lat);
-      treasure.appendChild(mk('path', { d: `M${x - 4} ${y - 4}L${x + 4} ${y + 4}M${x + 4} ${y - 4}L${x - 4} ${y + 4}`, stroke: '#e8c26a', 'stroke-width': 2 }));
+    for (const qm of extras.questMarkers || []) {
+      const dx = qm.pos.x - p.x, dz = qm.pos.z - p.z;
+      ctx.fillStyle = '#e8c26a';
+      ctx.beginPath(); ctx.arc(dx * scale, -dz * scale, 3, 0, Math.PI * 2); ctx.fill();
     }
-    for (const cid of w.treasure.citiesFound || []) {
-      const city = game.data.LOST_CITIES.find((x) => x.id === cid); if (!city) continue;
-      const [x, y] = toXY(city.lon, city.lat);
-      treasure.appendChild(mk('circle', { cx: x, cy: y, r: 5, fill: '#c9a0b4' }));
-      const t = mk('text', { x: x + 7, y: y + 3, fill: '#c9a0b4', 'font-size': 9 }); t.textContent = city.name.split(',')[0]; treasure.appendChild(t);
+    for (const e of world.entities || []) {
+      const dx = e.x - p.x, dz = e.z - p.z;
+      const x = dx * scale, z = -dz * scale;
+      if (Math.hypot(x, z) > W / 2 - 6) continue;
+      ctx.fillStyle = e.kind === 'pirate' || e.kind === 'nemesis' ? '#e05a5a' : e.kind === 'merchant' ? '#8fbcd8' : '#c8c8a8';
+      ctx.fillRect(x - 1.5, z - 1.5, 3, 3);
     }
-    const playerLayer = sheet.querySelector('#map-player');
-    const ps = game.playerShip;
-    if (ps) {
-      const [x, y] = toXY(-100 + ps.x / 0.35, 32 - ps.z / 0.35);
-      playerLayer.appendChild(mk('path', { d: `M${x} ${y - 8}L${x + 5} ${y + 6}L${x} ${y + 3}L${x - 5} ${y + 6}Z`, fill: '#f0e0b8', stroke: '#0a1a24', 'stroke-width': 1, transform: `rotate(${ps.heading * 57.3} ${x} ${y})` }));
-    }
-    const route = sheet.querySelector('#map-route');
-    const showInfo = (p) => {
-      selected = p;
-      const [x, y] = toXY(p.lon, p.lat);
-      if (ps) { const [sx, sy] = toXY(-100 + ps.x / 0.35, 32 - ps.z / 0.35); route.setAttribute('x1', sx); route.setAttribute('y1', sy); route.setAttribute('x2', x); route.setAttribute('y2', y); }
-      const info = sheet.querySelector('#map-info');
-      info.innerHTML = `<h3>${esc(p.name)}</h3><p class="sub">${esc(p.tagline)}</p>
-        <div class="statline"><span>Nation</span><b>${esc(p.nation)}</b></div>
-        <div class="statline"><span>Wealth</span><b>${'●'.repeat(p.wealth)}${'○'.repeat(4 - p.wealth)}</b></div>
-        <div class="statline"><span>Defense</span><b>${'●'.repeat(p.defense)}${'○'.repeat(4 - p.defense)}</b></div>
-        <div class="statline"><span>Distance</span><b>${ps ? Math.round(Math.hypot(p.coords.x - ps.x, p.coords.z - ps.z) * 1000) : '—'} m</b></div>
-        <div class="btn-row"><button class="btn primary mini" id="map-sail">Sail there</button></div>`;
-      info.querySelector('#map-sail').onclick = () => game.fastTravel(p.id);
-    };
-    sheet.querySelector('#map-close').onclick = () => this.close();
+    ctx.restore();
+    // Player arrow.
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = '#f5e6c0';
+    ctx.beginPath();
+    ctx.moveTo(0, -6); ctx.lineTo(4, 5); ctx.lineTo(0, 2); ctx.lineTo(-4, 5); ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    const headingDeg = ((heading * 180 / Math.PI) % 360 + 360) % 360;
+    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+    $('#hud-heading').textContent = dirs[Math.round(headingDeg / 45) % 8];
   }
-  openCodex() {
-    const pages = [
-      { t: 'Sailing', b: 'W/S trim the sails and steer; A/D works the rudder; R raises all sail, F furls. The needle shows your point of sail. You make best speed running before the trade winds and lose almost everything close-hauled. Storms tear canvas and slow you; a navigator finds the safe lane.' },
-      { t: 'Naval Combat', b: 'Space fires a broadside at the nearest hostile. Press 1/2/3 for round, chain or grape shot. Round shot holes the hull, chain shreds rigging, grape kills crew. Reload times depend on guns and crew. Close to 45 m and press E to board.' },
-      { t: 'Swordfighting', b: 'U/I/O/K attack left/high/right/low. When the enemy telegraphs a direction, press the same key to parry. H is a general parry, N feints, B kicks, P fires a pistol, V dodges. Watch stamina.' },
-      { t: 'Trade', b: 'Each port has a live market. Buy cheap where a good is produced; sell where it is scarce. War, blockade and famine distort prices. A warehouse stores goods safely; AI captains run routes.' },
-      { t: 'Crew', b: 'One ton of food feeds twenty men for a month. Low food and unpaid wages destroy morale; mutiny builds slowly and is preceded by warnings. Specialists (cooper, cook, surgeon, gunner, navigator, carpenter, quartermaster, musician) have concrete effects.' },
-      { t: 'Stealth', b: 'Hostile towns can be entered at night. Stay outside lantern cones, crouch with C to shrink your silhouette, and press E behind a guard for a silent takedown. Disguises and charm reduce suspicion.' },
-      { t: 'Courtship', b: 'Governors\u2019 daughters respond to attention: conversation, gifts, and a dance in the ballroom (WASD on the beat). High affection reveals map fragments, nemesis secrets and a marriage ending.' },
-      { t: 'Lost Cities', b: 'Collect three map fragments of a chain to reveal a lost city. Land there, survive the traps and guardians, and claim the treasure. Four cities are hidden across the Main.' },
-      { t: 'Legacy', b: 'Fame runs from 0 to 126. Every capture, rescue, discovery, romance and villain defeated adds to it. When you retire, your deeds are ranked against the great captains of history; an heir can inherit a portion of your legend.' },
+
+  _showTutorial(html) {
+    let box = document.getElementById('tutorial-box');
+    if (!box) {
+      box = el('div', 'panel');
+      box.id = 'tutorial-box';
+      this.hud.appendChild(box);
+    }
+    box.innerHTML = `<div class="obj-title">Tutorial</div>${html}`;
+  }
+  hideTutorial() { document.getElementById('tutorial-box')?.remove(); }
+
+  // ---- Screens ----
+  showScreen(html, { id = 'screen', className = '', closeable = false } = {}) {
+    this.overlay.classList.remove('hidden');
+    this.overlay.innerHTML = `<div class="screen ${className}" data-screen="${id}">${closeable ? '<button class="close-x" data-action="close-panel" aria-label="Close">✕</button>' : ''}${html}</div>`;
+    this.overlay.scrollTop = 0;
+    this.currentPanel = id;
+    this.game.setUIPaused(true);
+    return this.overlay.firstElementChild;
+  }
+  hideScreen() {
+    this.overlay.classList.add('hidden');
+    this.overlay.innerHTML = '';
+    this.currentPanel = null;
+    this.game.setUIPaused(false);
+  }
+  panelHeader(title, subtitle = '') {
+    return `<div class="panel-head"><h2>${esc(title)}</h2>${subtitle ? `<p>${esc(subtitle)}</p>` : ''}</div>`;
+  }
+  actions(list) {
+    return `<div class="actions">${list.map((a) => `<button class="btn ${a.kind || ''}" data-action="${a.action}" data-value="${esc(a.value ?? '')}" ${a.disabled ? 'disabled' : ''}>${esc(a.label)}</button>`).join('')}</div>`;
+  }
+
+  titleScreen({ hasSave } = {}) {
+    return this.showScreen(`
+      <div class="title-hero">
+        <div class="title-crest">⚓</div>
+        <h1 class="game-title">GOLDEN AGE</h1>
+        <p class="game-sub">A Pirate's Tale</p>
+        <p class="title-tag">An open Caribbean. A stolen fortune. A family to save.<br/>The Spanish Main is yours to take — or to lose.</p>
+        <div class="title-menu">
+          <button class="btn primary" data-action="new-game">New Career</button>
+          <button class="btn" data-action="continue" ${hasSave ? '' : 'disabled'}>Continue</button>
+          <button class="btn" data-action="open-load">Load Game</button>
+          <button class="btn" data-action="open-settings">Settings</button>
+          <button class="btn" data-action="open-codex">Codex</button>
+          <button class="btn ghost" data-action="credits">Credits</button>
+        </div>
+        <p class="title-foot">Babylon.js · WebGPU/WebGL2 · ${t('game.subtitle')}</p>
+      </div>`, { id: 'title', className: 'title-screen' });
+  }
+
+  createScreen(eras, nations) {
+    const specialties = [
+      ['Swordfighting', 'Duel advantage, faster stamina recovery.'],
+      ['Navigation', 'Faster ship, tighter turns, better windward sailing.'],
+      ['Wit & Charm', 'More charm, better dancing and prices.'],
+      ['Gunnery', 'Faster reloads and truer shot.'],
+      ['Medicine', 'Healthier, happier crew.'],
     ];
-    const html = `<h1>Codex</h1><p class="sub">Everything a captain needs, in nine short lessons.</p><div class="cols">${pages.map((p) => `<div class="card" style="cursor:default"><h4>${p.t}</h4><p>${p.b}</p></div>`).join('')}</div>`;
-    this._open(html, { wide: true, name: 'codex' });
+    return this.showScreen(`
+      <div class="create-wrap">
+        ${this.panelHeader('A Career Begins', 'Your family is gone. Your name is not. Take it back.')}
+        <div class="create-grid">
+          <label class="field"><span>Captain's name</span><input data-input="name" maxlength="24" value="Diego Valdez" aria-label="Captain name" /></label>
+          <div class="field"><span>Specialty</span><div class="choice-row" data-choice="specialty">
+            ${specialties.map(([id, d], i) => `<button class="choice ${i === 0 ? 'active' : ''}" data-action="choose-create" data-value="specialty:${id}" title="${esc(d)}">${id}</button>`).join('')}
+          </div><p class="hint" id="specialty-hint">${specialties[0][1]}</p></div>
+          <div class="field"><span>Allegiance</span><div class="choice-row" data-choice="nation">
+            ${['England', 'France', 'Spain', 'Netherlands'].map((n, i) => `<button class="choice ${i === 0 ? 'active' : ''}" data-action="choose-create" data-value="nation:${n}" style="--c:${nations[n].color}">${nations[n].flag} ${n}</button>`).join('')}
+          </div></div>
+          <div class="field"><span>Era</span><div class="era-list" data-choice="era">
+            ${eras.map((e, i) => `<button class="era ${e.id === '1680' ? 'active' : ''}" data-action="choose-create" data-value="era:${e.id}">
+              <strong>${esc(e.label)}</strong><span>${esc(e.desc)}</span><em>${esc(e.politics)}</em></button>`).join('')}
+          </div></div>
+        </div>
+        <div class="actions"><button class="btn primary" data-action="start-career">Set Sail</button><button class="btn ghost" data-action="to-title">Back</button></div>
+      </div>`, { id: 'create', className: 'create-screen' });
   }
-  openSettings() {
-    const game = this.game, s = game.settings;
-    const bindings = Object.entries(game.input.bindings).slice(0, 18);
+
+  pauseMenu(world) {
+    return this.showScreen(`
+      ${this.panelHeader('Paused', `${world.player.name} · ${world.time.year} · Fame ${Math.round(world.player.fame)}`)}
+      <div class="pause-grid">
+        <button class="btn primary" data-action="resume">Resume</button>
+        <button class="btn" data-action="save-menu">Save Game</button>
+        <button class="btn" data-action="open-load">Load Game</button>
+        <button class="btn" data-action="open-settings">Settings</button>
+        <button class="btn" data-action="open-codex">Codex</button>
+        <button class="btn" data-action="open-log">Captain's Log</button>
+        <button class="btn" data-action="open-map">Chart Table</button>
+        <button class="btn" data-action="open-theatre">Battle Theatre</button>
+        <button class="btn" data-action="retire-confirm">Retire</button>
+        <button class="btn ghost" data-action="to-title">Abandon to Title</button>
+      </div>`, { id: 'pause', className: 'pause-screen' });
+  }
+
+  marketPanel(game, world, port) {
+    const ship = world.ship;
+    const tab = game.uiState.marketTab || 'buy';
+    const rows = GOODS.map((g) => {
+      const m = port.market[g.id];
+      const price = priceFor(port, g.id, tab);
+      const held = ship.cargo[g.id] || 0;
+      const wh = port.warehouse?.[g.id] || 0;
+      return `<tr>
+        <td><strong>${esc(g.name)}</strong><span class="sub">${g.weight}t/unit</span></td>
+        <td>${price}</td><td>${Math.round(m.stock)}</td><td>${held}</td><td>${port.warehouseInvested ? wh : '—'}</td>
+        <td class="row-actions">
+          <button class="mini" data-action="trade" data-value="${tab}:${g.id}:1">1</button>
+          <button class="mini" data-action="trade" data-value="${tab}:${g.id}:10">10</button>
+          <button class="mini" data-action="trade" data-value="${tab}:${g.id}:max">Max</button>
+          ${port.warehouseInvested ? `<button class="mini ghost" data-action="warehouse" data-value="${tab === 'buy' ? 'withdraw' : 'deposit'}:${g.id}:max">${tab === 'buy' ? 'Take' : 'Store'}</button>` : ''}
+        </td></tr>`;
+    }).join('');
+    return this.showScreen(`
+      <div class="market-wrap">
+        ${this.panelHeader(`${port.name} Market`, `${port.owner} · Wealth ${Math.round(port.wealth)} · ${port.tavern}`)}
+        <div class="market-top">
+          <div class="stat"><span>Gold</span><strong>${fmt(world.player.gold)}</strong></div>
+          <div class="stat"><span>Hold</span><strong>${Math.max(0, cargoFree(ship)).toFixed(0)}t free</strong></div>
+          <div class="stat"><span>Warehouse</span><strong>${port.warehouseInvested ? `${Object.values(port.warehouse || {}).reduce((a, b) => a + b, 0)}t` : 'none'}</strong></div>
+          <div class="tabs">
+            <button class="tab ${tab === 'buy' ? 'active' : ''}" data-action="market-tab" data-value="buy">Buy</button>
+            <button class="tab ${tab === 'sell' ? 'active' : ''}" data-action="market-tab" data-value="sell">Sell</button>
+          </div>
+        </div>
+        <table class="market-table"><thead><tr><th>Good</th><th>Price</th><th>Stock</th><th>Hold</th><th>Store</th><th></th></tr></thead><tbody>${rows}</tbody></table>
+        <div class="market-foot">
+          ${port.warehouseInvested ? '' : this.actions([{ action: 'invest-warehouse', label: `Invest in a warehouse (${1200 + port.wealth * 400}g)`, kind: 'ghost' }])}
+          ${this.actions([{ action: 'close-panel', label: 'Done' }, { action: 'open-tavern', label: 'Tavern', kind: 'ghost' }, { action: 'open-shipwright', label: 'Shipwright', kind: 'ghost' }])}
+        </div>
+      </div>`, { id: 'market', className: 'market-screen', closeable: true });
+  }
+
+  tavernPanel(game, world, port) {
+    const crew = crewReport(world.ship, world.modifiers);
+    const specialists = SPECIALISTS.filter((s) => !world.ship.specialists[s.id]);
+    const legends = LEGENDS.filter((l) => l.port === port.id && !world.flags[`recruited_${l.id}`]);
+    const gossip = game.getGossip(port);
+    return this.showScreen(`
+      ${this.panelHeader(port.tavern || 'The Tavern', `${port.name} · Morale ${crew.morale} · ${crew.mutinyRisk === 'high' ? 'Mutiny is close!' : crew.mutinyRisk === 'brewing' ? 'The crew is grumbling.' : 'The crew is content.'}`)}
+      <div class="tavern-grid">
+        <div class="tavern-col">
+          <h3>The Crew</h3>
+          <p class="muted">${crew.crew}/${crew.max} hands · wage ${crew.wages}g/month · food ${crew.food}t (${crew.foodDays} days)</p>
+          ${this.actions([
+            { action: 'hire-crew', value: '5', label: 'Hire 5 hands (150g)' },
+            { action: 'hire-crew', value: '20', label: 'Hire 20 hands' },
+            { action: 'buy-round', label: 'Buy a round (120g) · +10 morale' },
+            { action: 'rest-tavern', label: 'Rest until dawn' },
+          ])}
+          <h3>Specialists</h3>
+          ${specialists.length ? specialists.map((s) => `<div class="list-row"><div><strong>${esc(s.name)}</strong><span>${esc(s.desc)}</span></div><button class="btn small" data-action="hire-specialist" data-value="${s.id}">${s.hire}g</button></div>`).join('') : '<p class="muted">Every berth is filled with talent.</p>'}
+        </div>
+        <div class="tavern-col">
+          <h3>Gossip</h3>
+          ${gossip.map((g) => `<p class="gossip">“${esc(g)}”</p>`).join('')}
+          ${legends.length ? `<h3>Legends Ashore</h3>${legends.map((l) => `<div class="legend-card"><strong>${esc(l.name)}</strong><p>${esc(l.desc)}</p><button class="btn small" data-action="recruit-legend" data-value="${l.id}">Recruit · ${fmt(l.recruitCost)}g</button></div>`).join('')}` : ''}
+          <h3>Commissions</h3>
+          ${world.quests.available.slice(0, 5).map((q) => `<div class="list-row"><div><strong>${esc(q.title)}</strong><span>${esc(q.objective)} · ${q.reward.gold}g</span></div><button class="btn small" data-action="accept-quest" data-value="${q.id}">Take</button></div>`).join('')}
+        </div>
+      </div>
+      ${this.actions([{ action: 'close-panel', label: 'Leave' }])}`, { id: 'tavern', className: 'tavern-screen', closeable: true });
+  }
+
+  shipyardPanel(game, world, port) {
+    const cls = SHIP_BY_ID.get(world.ship.classId);
+    const dmg = damageReport(world.ship);
+    const upgrades = ITEMS.filter((i) => i.type === 'upgrade' && !(world.ship.upgrades || []).includes(i.id));
+    const ships = availabilityForShipyard(world, port).slice(0, 12);
+    return this.showScreen(`
+      ${this.panelHeader(`${port.name} Shipwright`, `${cls.name} · hull ${dmg.hullPct}% · sails ${dmg.sailsPct}%`)}
+      <div class="yard-grid">
+        <div class="yard-col">
+          <h3>Repairs</h3>
+          ${this.actions([{ action: 'repair-ship', label: `Repair & refit (${repairCost(world.ship)}g)` }])}
+          <h3>Ship Upgrades</h3>
+          ${upgrades.map((u) => `<div class="list-row"><div><strong>${esc(u.name)}</strong><span>${esc(u.desc)}</span></div><button class="btn small" data-action="fit-upgrade" data-value="${u.id}">${u.price}g</button></div>`).join('')}
+          <h3>Your Fleet</h3>
+          ${world.fleet.length ? world.fleet.map((p, i) => `<div class="list-row"><div><strong>${esc(p.name)}</strong><span>${SHIP_BY_ID.get(p.classId)?.name} · hull ${Math.round(100 * p.hull / p.hullMax)}%</span></div><div class="row-btns"><button class="btn small" data-action="switch-flagship" data-value="${i}">Command</button><button class="btn small ghost" data-action="sell-prize" data-value="${i}">Sell</button></div></div>`).join('') : '<p class="muted">No prizes in ordinary.</p>'}
+        </div>
+        <div class="yard-col">
+          <h3>Ships for Sale</h3>
+          <div class="ship-list">
+            ${ships.map((s) => `<div class="ship-card"><div><strong>${esc(s.name)}</strong><span>${s.maxGuns} guns · ${s.maxCrew} crew · ${s.cargo}t hold · speed ${s.speed}</span></div><button class="btn small" data-action="buy-ship" data-value="${s.id}">${fmt(Math.round(s.price * (1 + port.wealth * 0.04)))}g</button></div>`).join('')}
+          </div>
+        </div>
+      </div>
+      ${this.actions([{ action: 'close-panel', label: 'Done' }])}`, { id: 'shipyard', className: 'yard-screen', closeable: true });
+  }
+
+  governorPanel(game, world, port) {
+    const missions = game.currentGovernorMissions;
+    const daughter = DAUGHTER_BY_ID.get(port.daughterId);
+    const rel = daughter ? world.relations[daughter.id] : null;
+    return this.showScreen(`
+      ${this.panelHeader(`The Governor's House`, `${port.governor} of ${port.name}`)}
+      <div class="gov-wrap">
+        <p class="flavor">The governor receives you in a room of dark wood and darker politics. ${port.owner} colours hang above the mantel. ${world.isHostile(port.owner, world.player.nation) ? 'Your welcome is colder than the wine.' : 'You are offered wine and a chair.'}</p>
+        <div class="gov-grid">
+          <div>
+            <h3>Missions</h3>
+            ${missions.map((q) => `<div class="list-row"><div><strong>${esc(q.title)}</strong><span>${esc(q.objective)} · ${q.reward.gold}g · ${q.deadlineDays} days</span></div><button class="btn small" data-action="accept-quest" data-value="${q.id}">Accept</button></div>`).join('')}
+            ${this.actions([{ action: 'request-letter', label: 'Request a letter of marque' }, { action: 'buy-pardon', label: `Buy a pardon (${Math.max(300, Math.round(-world.reputation(port.owner) * 40))}g)` }])}
+          </div>
+          <div>
+            <h3>The Household</h3>
+            ${daughter ? `<div class="daughter-card"><strong>${esc(daughter.name)}</strong><p>${esc(daughter.personality)} · likes ${esc(daughter.likes)}</p><p class="muted">${rel?.affection ? `Affection ${Math.round(rel.affection)}/100` : 'You have not been introduced.'}</p>
+              ${this.actions([{ action: 'call-daughter', value: daughter.id, label: rel?.met ? 'Call on her again' : 'Ask to be introduced' }])}
+            </div>` : '<p class="muted">There is no daughter in this house.</p>'}
+            <h3>Disposition</h3>
+            <p class="muted">${port.owner}: ${Math.round(world.reputation(port.owner))} reputation · town unrest ${Math.round((port.unrest || 0) * 100)}%</p>
+            ${this.actions([{ action: 'council-raid', value: port.id, label: 'Propose an attack on a rival port', kind: 'ghost' }])}
+          </div>
+        </div>
+      </div>
+      ${this.actions([{ action: 'close-panel', label: 'Take your leave' }])}`, { id: 'governor', className: 'gov-screen', closeable: true });
+  }
+
+  danceUI(dance) {
+    const notes = dance.notes || [];
+    const lanes = ['up', 'left', 'down', 'right'];
     const html = `
-      <h2>Settings</h2>
-      <div class="cols">
+      <div class="dance-wrap">
+        <div class="dance-head">
+          <div><span class="label">Dancing with</span><strong>${esc(dance.daughter.name)}</strong></div>
+          <div class="grace"><span class="label">Grace</span><div class="bar"><div id="dance-grace" style="width:${dance.grace}%"></div></div><span id="dance-grace-num">${Math.round(dance.grace)}</span></div>
+          <div><span class="label">Movement</span><strong id="dance-move">${dance.movement}/3</strong></div>
+        </div>
+        <div class="dance-lanes" id="dance-lanes">
+          ${lanes.map((l) => `<div class="lane" data-lane="${l}"><div class="lane-arrow">${l === 'up' ? '▲' : l === 'down' ? '▼' : l === 'left' ? '◀' : '▶'}</div><div class="lane-notes" data-lane-notes="${l}"></div><div class="hit-line"></div></div>`).join('')}
+        </div>
+        <p class="dance-hint" id="dance-hint">Use the arrow keys or WASD in time with the music.</p>
+      </div>`;
+    this.modeHud.classList.remove('hidden');
+    this.modeHud.innerHTML = html;
+    this._danceLanes = [...this.modeHud.querySelectorAll('[data-lane-notes]')];
+    this._danceNoteNodes = new Map();
+  }
+
+  updateDanceUI(dance) {
+    if (!this._danceLanes) return;
+    const laneMap = { up: 0, left: 1, down: 2, right: 3 };
+    const now = dance.time;
+    const horizon = 2.2;
+    for (const n of dance.notes) {
+      if (n.judged) continue;
+      const dt = n.time - now;
+      if (dt > horizon || dt < -0.4) continue;
+      let node = this._danceNoteNodes.get(n);
+      if (!node) {
+        node = document.createElement('div');
+        node.className = 'note';
+        this._danceLanes[laneMap[n.dir]]?.appendChild(node);
+        this._danceNoteNodes.set(n, node);
+      }
+      const pct = 1 - Math.max(0, dt) / horizon;
+      node.style.top = `${8 + pct * 82}%`;
+      node.style.opacity = dt < -0.2 ? 0.2 : 1;
+    }
+    const g = this.modeHud.querySelector('#dance-grace');
+    if (g) g.style.width = `${dance.grace}%`;
+    const gn = this.modeHud.querySelector('#dance-grace-num');
+    if (gn) gn.textContent = Math.round(dance.grace);
+    const mv = this.modeHud.querySelector('#dance-move');
+    if (mv) mv.textContent = `${dance.movement}/3`;
+  }
+
+  danceDialogue(dance) {
+    const opts = dance.pendingDialogue || [];
+    this.showScreen(`
+      <div class="dialogue-card">
+        <div class="speaker">${esc(dance.daughter.name)}</div>
+        <p class="line">${esc(opts[0]?.text || '"Shall we continue?"')}</p>
+        <div class="choices">
+          ${opts.map((o, i) => `<button class="choice-btn" data-action="dance-choice" data-value="${i}">${esc(o.text)}</button>`).join('')}
+        </div>
+        <p class="hint">Your grace is ${Math.round(dance.grace)}. Choose what kind of captain you are.</p>
+      </div>`, { id: 'dance-dialogue', className: 'dialogue-screen' });
+  }
+
+  duelUI(duel, enemyName) {
+    this.modeHud.classList.remove('hidden');
+    this.modeHud.innerHTML = `
+      <div class="duel-hud">
+        <div class="duel-side player">
+          <strong>You</strong>
+          <div class="bar big"><div id="duel-php" class="fill hull" style="width:${100 * duel.player.hp / duel.player.maxHp}%"></div></div>
+          <div class="bar small"><div id="duel-pst" class="fill stamina" style="width:100%"></div></div>
+          <div class="duel-sub" id="duel-pistols">Pistols: ${duel.player.pistolShots}</div>
+        </div>
+        <div class="duel-center" id="duel-telegraph"><span>⚔</span></div>
+        <div class="duel-side enemy">
+          <strong>${esc(enemyName)}</strong>
+          <div class="bar big"><div id="duel-ehp" class="fill" style="background:#a8323a;width:100%"></div></div>
+          <div class="duel-sub" id="duel-stance">Guard: ${duel.enemy.guard}</div>
+        </div>
+      </div>
+      <div class="duel-keys">
+        <span><kbd>I</kbd> high</span><span><kbd>J</kbd> mid</span><span><kbd>K</kbd> low</span><span><kbd>U</kbd> left</span><span><kbd>O</kbd> right</span>
+        <span><kbd>H</kbd> parry</span><span><kbd>N</kbd> feint</span><span><kbd>B</kbd> kick</span><span><kbd>V</kbd> dodge</span><span><kbd>P</kbd> pistol</span>
+      </div>`;
+  }
+  updateDuelUI(duel) {
+    const set = (id, w) => { const n = document.getElementById(id); if (n) n.style.width = `${Math.max(0, Math.min(100, w))}%`; };
+    set('duel-php', 100 * duel.player.hp / duel.player.maxHp);
+    set('duel-pst', 100 * duel.player.stamina / duel.player.maxStamina);
+    set('duel-ehp', 100 * duel.enemy.hp / duel.enemy.maxHp);
+    const p = document.getElementById('duel-pistols'); if (p) p.textContent = `Pistols: ${duel.player.pistolShots}`;
+    const s = document.getElementById('duel-stance'); if (s) s.textContent = `Guard: ${duel.enemy.guard}`;
+    const t = document.getElementById('duel-telegraph');
+    if (t) {
+      if (duel.enemy.attackQueued) {
+        t.className = `duel-center danger ${duel.enemy.telegraphStance}`;
+        t.innerHTML = `<span>${duel.enemy.telegraphStance?.toUpperCase()}</span><small>PARRY!</small>`;
+      } else { t.className = 'duel-center'; t.innerHTML = '<span>⚔</span>'; }
+    }
+  }
+
+  battleUI(game, world, enemy) {
+    const dmg = damageReport(enemy);
+    this.modeHud.classList.remove('hidden');
+    this.modeHud.innerHTML = `
+      <div class="battle-hud">
+        <div class="enemy-card">
+          <strong>${esc(enemy.name)}</strong>
+          <span>${SHIP_BY_ID.get(enemy.shipClass)?.name} · ${enemy.nation}</span>
+          <div class="bar"><div id="enemy-hull" class="fill hull" style="width:${dmg.hullPct}%"></div></div>
+          <div class="bar"><div id="enemy-sails" class="fill sail" style="width:${dmg.sailsPct}%"></div></div>
+          <span id="enemy-crew">${dmg.crew} crew</span>
+        </div>
+        <div class="battle-info">
+          <div id="battle-range">Range —</div>
+          <div id="battle-reload">Guns ready</div>
+        </div>
+      </div>`;
+  }
+  updateBattleUI(world, enemy, range, reload) {
+    const dmg = damageReport(enemy);
+    const set = (id, w) => { const n = document.getElementById(id); if (n) n.style.width = `${w}%`; };
+    set('enemy-hull', dmg.hullPct);
+    set('enemy-sails', dmg.sailsPct);
+    const c = document.getElementById('enemy-crew'); if (c) c.textContent = `${dmg.crew} crew`;
+    const r = document.getElementById('battle-range'); if (r) r.textContent = `Range ${Math.round(range)} m`;
+    const l = document.getElementById('battle-reload'); if (l) l.textContent = reload > 0 ? `Reloading ${reload.toFixed(1)}s` : 'Guns ready — Space to fire';
+  }
+
+  stealthUI() {
+    this.modeHud.classList.remove('hidden');
+    this.modeHud.innerHTML = `
+      <div class="stealth-hud">
+        <div class="suspicion"><span>SUSPICION</span><div class="bar"><div id="stealth-meter" style="width:0%"></div></div></div>
+        <div id="stealth-goal">Reach the prison. Free the prisoner. Do not be seen.</div>
+      </div>`;
+  }
+  updateStealthUI(state) {
+    const m = document.getElementById('stealth-meter');
+    if (m) { m.style.width = `${Math.round(state.suspicion * 100)}%`; m.style.background = state.suspicion > 0.7 ? '#cf5b5b' : state.suspicion > 0.35 ? '#e0a44a' : '#7fc78c'; }
+  }
+
+  landUI(battle) {
+    this.modeHud.classList.remove('hidden');
+    this.modeHud.innerHTML = `
+      <div class="land-hud">
+        <div class="land-left" id="land-squads"></div>
+        <div class="land-right">
+          <div>Fort <div class="bar"><div id="fort-hp" class="fill hull" style="width:100%"></div></div></div>
+          <div class="land-keys"><kbd>1-4</kbd> select · <kbd>click</kbd> move · <kbd>C</kbd> charge · <kbd>H</kbd> hold · <kbd>B</kbd> bombard</div>
+        </div>
+      </div>`;
+  }
+  updateLandUI(battle) {
+    const list = document.getElementById('land-squads');
+    if (list) list.innerHTML = battle.playerSquads.map((s, i) => `<div class="squad ${i === battle.selected ? 'active' : ''} ${s.status}"><strong>${s.name}</strong><span>${s.soldiers} men · morale ${Math.round(s.morale)}</span></div>`).join('');
+    const f = document.getElementById('fort-hp'); if (f) f.style.width = `${100 * battle.fort.hp / battle.fort.maxHp}%`;
+  }
+
+  logbook(world, tab = 'journal') {
+    const p = world.player;
+    const tabs = ['journal', 'quests', 'skills', 'hold', 'relations', 'legacy'];
+    const content = {
+      journal: `<div class="journal">${[...p.log].reverse().slice(0, 40).map((l) => `<p><span class="date">${l.day}/${l.year}</span> ${esc(l.text)}</p>`).join('') || '<p class="muted">Nothing yet worth writing down.</p>'}</div>`,
+      quests: `<div class="quest-list">${world.quests.active.map((q) => `<div class="quest"><strong>${esc(q.title)}</strong><p>${esc(q.objective)}</p><span>${q.reward.gold}g · due day ${Math.round(q.deadlineDay)}</span></div>`).join('') || '<p class="muted">No active commissions.</p>'}
+        <h3>Available</h3>${world.quests.available.slice(0, 8).map((q) => `<div class="quest"><strong>${esc(q.title)}</strong><p>${esc(q.objective)}</p></div>`).join('')}</div>`,
+      skills: this.skillTreeHTML(world),
+      hold: this.holdHTML(world),
+      relations: this.relationsHTML(world),
+      legacy: `<div class="legacy">${HALL_OF_FAME.map((h) => `<div class="hall-row ${h.name === p.name ? 'you' : ''}"><span>${esc(h.name)}</span><span>${h.fame}</span><em>${esc(h.note)}</em></div>`).join('')}
+        <div class="hall-row you"><span>${esc(p.name)}</span><span>${Math.round(p.fame)}</span><em>${fameTitle(p.fame)} · age ${p.age}</em></div></div>`,
+    }[tab] || '';
+    return this.showScreen(`
+      ${this.panelHeader(`Captain's Log`, `${esc(p.name)} · ${fameTitle(p.fame)} · ${world.time.year}`)}
+      <div class="tabs">${tabs.map((x) => `<button class="tab ${x === tab ? 'active' : ''}" data-action="log-tab" data-value="${x}">${x[0].toUpperCase() + x.slice(1)}</button>`).join('')}</div>
+      <div class="log-body">${content}</div>
+      <div class="actions"><button class="btn" data-action="open-map">Chart Table</button>
+        <button class="btn" data-action="open-theatre">Battle Theatre</button><button class="btn" data-action="close-panel">Close</button></div>`, { id: 'log', className: 'log-screen', closeable: true });
+  }
+
+  skillTreeHTML(world) {
+    const p = world.player;
+    return `<p class="muted">Skill points: <strong>${p.skillPoints}</strong> · Specialise in ${p.specialty} or branch out.</p>
+      ${Object.entries(SKILL_TREES).map(([tree, data]) => `<h3>${esc(tree)}</h3><p class="muted">${esc(data.blurb)}</p><div class="skill-grid">${data.nodes.map((n) => {
+        const learned = p.skills.includes(n.id);
+        const can = !learned && p.skillPoints >= n.cost && (n.requires || []).every((r) => p.skills.includes(r));
+        return `<button class="skill ${learned ? 'learned' : ''}" data-action="learn-skill" data-value="${n.id}" ${can ? '' : 'disabled'} title="${esc(n.desc)}">
+          <strong>${esc(n.name)}</strong><span>${esc(n.desc)}</span><em>${n.cost} pt${learned ? ' · learned' : ''}</em></button>`;
+      }).join('')}</div>`).join('')}`;
+  }
+
+  holdHTML(world) {
+    const p = world.player;
+    const items = Object.entries(p.items);
+    return `<div class="hold-grid">
+      <div><h3>Gold</h3><p>${fmt(p.gold)}</p><h3>Cargo</h3>${Object.entries(world.ship?.cargo || {}).map(([id, q]) => `<p>${esc(GOODS.find((g) => g.id === id)?.name || id)} × ${q}</p>`).join('') || '<p class="muted">Empty hold.</p>'}</div>
+      <div><h3>Items</h3>${items.map(([id, q]) => `<p>${esc(ITEM_BY_ID.get(id)?.name || id)} ${q > 1 ? `× ${q}` : ''}</p>`).join('') || '<p class="muted">Nothing but a sword and a bad reputation.</p>'}
+      ${items.some(([id]) => ITEM_BY_ID.get(id)?.type === 'weapon') ? '<h3>Equip</h3>' + items.filter(([id]) => ITEM_BY_ID.get(id)?.type === 'weapon').map(([id]) => `<button class="btn small" data-action="equip-item" data-value="${id}">${esc(ITEM_BY_ID.get(id).name)}</button>`).join(' ') : ''}</div>
+      <div><h3>Ship</h3><p>${esc(world.ship?.name || '')}</p><p>${SHIP_BY_ID.get(world.ship?.classId)?.name}</p>
+      <h3>Upgrades</h3>${(world.ship?.upgrades || []).map((u) => `<p>${esc(ITEM_BY_ID.get(u)?.name || u)}</p>`).join('') || '<p class="muted">None fitted.</p>'}
+      <h3>Specialists</h3>${Object.keys(world.ship?.specialists || {}).map((s) => `<p>${esc(SPECIALIST_BY_ID.get(s)?.name || s)}</p>`).join('') || '<p class="muted">None aboard.</p>'}</div>
+    </div>`;
+  }
+
+  relationsHTML(world) {
+    const rows = Object.entries(world.relations || {}).filter(([, r]) => r.met).map(([id, r]) => {
+      const d = DAUGHTER_BY_ID.get(id);
+      return `<div class="rel-row"><strong>${esc(d?.name || id)}</strong><span>${esc(d?.personality || '')} · ${esc(d?.likes || '')}</span><div class="bar"><div class="fill" style="width:${Math.round(r.affection)}%;background:#b06a7a"></div></div><span>${Math.round(r.affection)}/100</span></div>`;
+    });
+    return `<div class="relations">${rows.join('') || '<p class="muted">You have not met anyone worth remembering.</p>'}
+      <h3>Nations</h3>${['England', 'France', 'Spain', 'Netherlands'].map((n) => `<p>${n}: ${Math.round(world.reputation(n))} ${world.isHostile(n, world.player.nation) ? '· at war' : '· at peace'}</p>`).join('')}
+      <h3>Family</h3>${NEMESES.map((n) => `<p>${esc(n.family)}: ${world.player.family[n.family]?.rescued ? 'rescued' : `held by ${esc(n.name)}`}</p>`).join('')}
+      </div>`;
+  }
+
+  mapScreen(world) {
+    return this.showScreen(`
+      ${this.panelHeader('The Chart Table', 'Ports, politics, rumours and the places that are not on any map.')}
+      <div class="map-wrap"><canvas id="worldmap" width="1100" height="620" aria-label="Caribbean chart"></canvas>
+      <div class="map-legend">${['England', 'France', 'Spain', 'Netherlands', 'Pirate', 'Native'].map((n) => `<span><i style="background:${NATION_FLAG_LOCAL[n]}"></i>${n}</span>`).join('')}</div></div>
+      <div class="actions"><button class="btn" data-action="close-panel">Close</button></div>`, { id: 'map', className: 'map-screen', closeable: true });
+  }
+
+  drawWorldMap(canvas, world) {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.fillStyle = '#0d2430'; ctx.fillRect(0, 0, W, H);
+    // Parchment grid.
+    ctx.strokeStyle = 'rgba(232,194,106,.12)';
+    for (let x = 0; x < W; x += 100) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
+    for (let y = 0; y < H; y += 100) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+    const mapX = (lon) => ((lon + 100) / 42) * W;
+    const mapY = (lat) => ((32 - lat) / 25) * H;
+    for (const port of Object.values(world.ports)) {
+      const x = mapX(port.lon), y = mapY(port.lat);
+      ctx.fillStyle = NATION_FLAG_LOCAL[port.owner] || '#888';
+      ctx.beginPath(); ctx.arc(x, y, port.type === 'port' ? 5 : 3.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = 'rgba(234,217,183,.85)'; ctx.font = '11px Georgia';
+      ctx.fillText(port.name, x + 7, y + 4);
+    }
+    for (const c of CITIES) {
+      if (!world.cityState[c.id]?.discovered) continue;
+      const x = mapX(c.lon), y = mapY(c.lat);
+      ctx.strokeStyle = '#e8c26a'; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = '#e8c26a'; ctx.font = 'italic 12px Georgia'; ctx.fillText(c.name.split(',')[0], x + 11, y + 4);
+    }
+    const p = world.playerPos;
+    if (p) {
+      const x = (p.x / 4200) * W, y = (p.z / 2800) * H;
+      ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+
+  settingsScreen(settings) {
+    const s = settings.data;
+    const slider = (id, label, value) => `<label class="field"><span>${label} <em id="${id}-val">${Math.round(value * 100)}%</em></span><input type="range" min="0" max="1" step="0.05" value="${value}" data-input="${id}" /></label>`;
+    return this.showScreen(`
+      ${this.panelHeader('Settings', 'Accessibility, difficulty, controls and audio.')}
+      <div class="settings-grid">
         <div>
           <h3>Simulation</h3>
-          <label>Difficulty</label>
-          <select id="set-diff">${Object.entries(DIFFICULTY).map(([k, v]) => `<option value="${k}" ${(game.world?.difficulty || s.difficulty) === k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>
-          <label>Language</label>
-          <select id="set-lang">${['en', 'es', 'fr'].map((l) => `<option value="${l}" ${s.language === l ? 'selected' : ''}>${ { en: 'English', es: 'Español (stub)', fr: 'Français (stub)' }[l]}</option>`).join('')}</select>
-          <label>Mouse sensitivity</label>
-          <input type="range" id="set-sens" min="0.4" max="2.5" step="0.05" value="${game.input.sensitivity / 0.0022}" style="width:100%" />
-          <div class="checkline"><input type="checkbox" id="set-colorblind" ${s.colorblind ? 'checked' : ''}/> <label for="set-colorblind" style="margin:0">Colour-blind safe markers</label></div>
-          <div class="checkline"><input type="checkbox" id="set-subtitles" ${s.subtitles !== false ? 'checked' : ''}/> <label for="set-subtitles" style="margin:0">Subtitles & captions</label></div>
-          <div class="checkline"><input type="checkbox" id="set-autosave" ${s.autosave !== false ? 'checked' : ''}/> <label for="set-autosave" style="margin:0">Autosave</label></div>
+          <label class="field"><span>Difficulty</span><select data-input="difficulty">${['easy', 'normal', 'hard'].map((d) => `<option value="${d}" ${s.difficulty === d ? 'selected' : ''}>${d === 'easy' ? 'Merchant' : d === 'normal' ? 'Captain' : 'Dread Pirate'}</option>`).join('')}</select></label>
+          <label class="field"><span>Language</span><select data-input="locale">${['en', 'es', 'fr'].map((l) => `<option value="${l}" ${s.locale === l ? 'selected' : ''}>${l.toUpperCase()}</option>`).join('')}</select></label>
+          <h3>Accessibility</h3>
+          <label class="field"><span>Colourblind palette</span><select data-input="colorblind">${['off', 'protan', 'deutan', 'tritan'].map((c) => `<option value="${c}" ${s.colorblind === c ? 'selected' : ''}>${c}</option>`).join('')}</select></label>
+          <label class="check"><input type="checkbox" data-input="subtitles" ${s.subtitles ? 'checked' : ''}/> Subtitles</label>
+          <label class="check"><input type="checkbox" data-input="reduceMotion" ${s.reduceMotion ? 'checked' : ''}/> Reduce motion</label>
+          <label class="check"><input type="checkbox" data-input="screenReader" ${s.screenReader ? 'checked' : ''}/> Screen-reader friendly menus</label>
+          <label class="check"><input type="checkbox" data-input="showFps" ${s.showFps ? 'checked' : ''}/> Show FPS</label>
         </div>
         <div>
           <h3>Audio</h3>
-          ${['master', 'music', 'sfx', 'ambient'].map((k) => `<label>${k}</label><input type="range" data-vol="${k}" min="0" max="1" step="0.05" value="${game.audio.volumes[k]}" style="width:100%" />`).join('')}
-          <h3 style="margin-top:16px">Controls</h3>
-          <p class="sub" style="font-size:11px">Click a binding, then press a key.</p>
-          <div style="max-height:150px;overflow:auto">${bindings.map(([action, codes]) => `<div class="statline"><span>${action}</span><b><button class="btn mini ghost" data-rebind="${action}">${codes[0]}</button></b></div>`).join('')}</div>
-          <h3>Save</h3>
-          <div class="btn-row"><button class="btn" id="set-save">Save now</button><button class="btn ghost" id="set-load">Load</button><button class="btn ghost" id="set-delete">Delete save</button></div>
-          <p class="sub" style="font-size:10px">Gamepad: left stick steers, A interacts, X fires. All keyboard actions are remappable.</p>
+          ${slider('musicVolume', 'Music', s.musicVolume)}
+          ${slider('sfxVolume', 'Effects', s.sfxVolume)}
+          ${slider('ambientVolume', 'Ambience', s.ambientVolume)}
+          <h3>Quality</h3>
+          <label class="field"><span>Graphics</span><select data-input="quality">${['auto', 'low', 'medium', 'high'].map((q) => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
+          <label class="check"><input type="checkbox" data-input="invertY" ${s.invertY ? 'checked' : ''}/> Invert look Y</label>
+          <h3>Controls</h3>
+          <p class="muted">Keyboard and mouse are fully remappable; gamepad is supported for sailing, combat, duels and menus. Movement WASD, interact E, fire Space, chart M, log L, radial G, pause Esc.</p>
+          <button class="btn small" data-action="reset-bindings">Reset bindings</button>
         </div>
-      </div>`;
-    const sheet = this._open(html, { wide: true, name: 'settings' });
-    const diff = sheet.querySelector('#set-diff');
-    diff.onchange = () => { if (game.world) game.world.difficulty = diff.value; game.settings.difficulty = diff.value; game.saveSettings(); };
-    sheet.querySelector('#set-lang').onchange = (e) => { game.settings.language = e.target.value; game.saveSettings(); this.toast(e.target.value === 'en' ? 'Language set to English.' : 'Localization stub loaded — strings fall back to English.', 'info'); };
-    sheet.querySelector('#set-sens').oninput = (e) => { game.input.sensitivity = 0.0022 * Number(e.target.value); game.saveSettings(); };
-    sheet.querySelector('#set-colorblind').onchange = (e) => { game.settings.colorblind = e.target.checked; game.applyAccessibility(); game.saveSettings(); };
-    sheet.querySelector('#set-subtitles').onchange = (e) => { game.settings.subtitles = e.target.checked; game.saveSettings(); };
-    sheet.querySelector('#set-autosave').onchange = (e) => { game.settings.autosave = e.target.checked; game.saveSettings(); };
-    sheet.querySelectorAll('[data-vol]').forEach((el) => { el.oninput = () => { game.audio.setVolumes({ [el.dataset.vol]: Number(el.value) }); game.settings.volumes = game.audio.volumes; game.saveSettings(); }; });
-    sheet.querySelectorAll('[data-rebind]').forEach((el) => {
-      el.onclick = () => {
-        el.textContent = 'Press a key…';
-        const handler = (e) => {
-          e.preventDefault();
-          game.input.setBinding(el.dataset.rebind, e.code);
-          el.textContent = e.code;
-          game.saveSettings();
-          window.removeEventListener('keydown', handler, true);
-        };
-        window.addEventListener('keydown', handler, true);
-      };
-    });
-    sheet.querySelector('#set-save').onclick = () => { game.saveGame(); };
-    sheet.querySelector('#set-load').onclick = () => { this.close(); game.loadGame(); };
-    sheet.querySelector('#set-delete').onclick = () => { localStorage.removeItem('ga_save_meta'); indexedDB.deleteDatabase('golden_age'); this.toast('Save deleted.', 'warn'); };
+      </div>
+      <div class="actions"><button class="btn primary" data-action="close-settings">Done</button></div>`, { id: 'settings', className: 'settings-screen', closeable: true });
   }
-  openRetirement(confirm = false) {
-    const game = this.game, w = game.world, p = w.player;
-    if (confirm && !game.retirement) {
-      const html = `<h1>Retire?</h1><p class="sub">You have sailed for ${Math.round(w.stats.playSeconds / 3600)} hours, won ${p.stats.duelsWon} duels and taken ${p.stats.shipsCaptured} prizes. The sea does not give a man a second youth. Are you ready to be a legend?</p>
-        <div class="btn-row"><button class="btn primary" id="r-yes">Retire with honour</button><button class="btn ghost" id="r-no">Not yet</button></div>`;
-      const sheet = this._open(html, { name: 'retire-confirm' });
-      sheet.querySelector('#r-yes').onclick = () => { this.close(); game.retire(); };
-      sheet.querySelector('#r-no').onclick = () => this.close();
-      return;
-    }
-    const title = rankFor(p.fame);
-    const legacy = game.buildLegacy();
-    const hall = this.hallOfFame();
-    const html = `
-      <div class="title-screen" style="max-width:840px">
-        <div class="crest">⚓</div>
-        <h1>${esc(p.name)}</h1>
-        <div class="tagline">${esc(title)} · Fame ${Math.round(p.fame)} / 126 · ${esc(w.clock.label)}</div>
-        <p class="sub" style="text-align:left">${legacy.map((l) => `<br>· ${esc(l)}`).join('')}</p>
-        <h3 style="margin-top:20px">The Hall of Fame</h3>
-        <table><thead><tr><th>#</th><th>Captain</th><th>Fame</th><th>Retired</th></tr></thead><tbody>
-          ${hall.slice(0, 10).map((h, i) => `<tr><td>${i + 1}</td><td>${esc(h.name)}${h.yours ? ' ★' : ''}</td><td>${h.fame}</td><td>${esc(h.year)}</td></tr>`).join('')}
-        </tbody></table>
-        <div class="btn-row" style="justify-content:center"><button class="btn primary" id="r-heir">Continue as your heir</button><button class="btn" id="r-menu">Main menu</button></div>
-        <div class="title-foot">${p.family.filter((f) => f.rescued).length} of 4 family rescued · ${w.treasure.citiesFound.length} lost cities found · ${w.nemeses.filter((n) => n.defeated).length} nemeses defeated</div>
-      </div>`;
-    this._open(html, { wide: true, name: 'retirement' });
-    const sheet = this.overlay.querySelector('.sheet');
-    sheet.querySelector('#r-heir').onclick = () => { this.close(); game.startHeir(); };
-    sheet.querySelector('#r-menu').onclick = () => { this.close(); game.toMainMenu(); };
+
+  saveSlots(saves, mode = 'load') {
+    const rows = saves.length ? saves.map((s) => `<div class="save-row"><div><strong>${esc(s.name)}</strong><span>${s.year} · ${s.port || 'At sea'} · Fame ${s.fame ?? 0} · ${s.ship || ''}</span></div><button class="btn small" data-action="${mode === 'save' ? 'save-slot' : 'load-slot'}" data-value="${s.id}">${mode === 'save' ? 'Overwrite' : 'Load'}</button></div>`).join('') : '<p class="muted">No saved careers yet.</p>';
+    return this.showScreen(`
+      ${this.panelHeader(mode === 'save' ? 'Save Career' : 'Load Career')}
+      <div class="save-list">${rows}</div>
+      ${mode === 'save' ? `<div class="actions"><button class="btn primary" data-action="save-slot" data-value="auto">Save to autosave</button></div>` : ''}
+      <div class="actions"><button class="btn ghost" data-action="close-panel">Back</button></div>`, { id: 'saves', className: 'save-screen', closeable: true });
   }
-  hallOfFame() { try { return JSON.parse(localStorage.getItem('ga_hall') || '[]'); } catch { return []; } }
-  openHallOfFame() {
-    const hall = this.hallOfFame();
-    const html = `<h1>Hall of Fame</h1><p class="sub">The captains history remembers — and the ones it invents.</p>
-      <table><thead><tr><th>#</th><th>Captain</th><th>Fame</th><th>Title</th><th>Retired</th></tr></thead><tbody>
-      ${hall.length ? hall.slice(0, 25).map((h, i) => `<tr><td>${i + 1}</td><td>${esc(h.name)}</td><td>${h.fame}</td><td>${esc(h.title)}</td><td>${esc(h.year)}</td></tr>`).join('') : '<tr><td colspan="5">No legends yet. The sea is waiting.</td></tr>'}
-      </tbody></table>`;
-    this._open(html, { wide: true, name: 'hall' });
+
+  codexScreen(tab = 'Sailing') {
+    const cats = [...new Set(CODEX.map((c) => c.category))];
+    const entries = CODEX.filter((c) => c.category === tab);
+    return this.showScreen(`
+      ${this.panelHeader('The Codex', 'Everything a captain needs, and a few things he does not.')}
+      <div class="tabs">${cats.map((c) => `<button class="tab ${c === tab ? 'active' : ''}" data-action="codex-tab" data-value="${c}">${esc(c)}</button>`).join('')}</div>
+      <div class="codex-body">${entries.map((e) => `<article><h3>${esc(e.title)}</h3><p>${esc(e.text)}</p></article>`).join('')}</div>
+      <div class="actions"><button class="btn" data-action="close-panel">Close</button></div>`, { id: 'codex', className: 'codex-screen', closeable: true });
   }
-  // --------------------------------------------------------------- special HUDs
-  showDuel(duel) {
-    this.hideDuel();
-    const el = document.createElement('div');
-    el.className = 'duel-hud';
-    el.innerHTML = STANCES.map((s) => `<div class="stance" data-stance="${s.id}">${s.icon}<small>${s.key}</small></div>`).join('');
-    const hp = document.createElement('div');
-    hp.className = 'hp-enemy';
-    hp.innerHTML = `<div style="font-family:Georgia,serif;color:var(--gold);font-size:13px" id="duel-enemy">Enemy</div><div class="bar"><div class="fill" id="duel-enemy-hp" style="width:100%"></div></div><div style="font-size:10px;color:#b03a48;margin-top:3px" id="duel-telegraph">&nbsp;</div>`;
-    const stam = document.createElement('div');
-    stam.className = 'stamina';
-    stam.innerHTML = '<div class="fill" id="duel-stamina" style="width:100%"></div>';
-    document.getElementById('hud').append(el, hp, stam);
-    this._duelEl = el; this._duelHp = hp; this._duelStam = stam;
-    el.querySelectorAll('[data-stance]').forEach((s) => { s.onclick = () => this.game.duel?.stanceInput(s.dataset.stance); });
+
+  retirementScreen(summary, world) {
+    return this.showScreen(`
+      <div class="retire-wrap">
+        <div class="retire-head"><div class="crest">⚓</div><h1>The Sun Sets</h1><p>${esc(summary.title)}</p></div>
+        <p class="retire-narrative">${esc(summary.narrative)}</p>
+        <div class="retire-stats">
+          <div><span>Final fame</span><strong>${Math.round(summary.fame)} / ${FAME.max}</strong></div>
+          <div><span>Age</span><strong>${summary.age}</strong></div>
+          <div><span>Wealth</span><strong>${fmt(summary.wealth)}g</strong></div>
+          <div><span>Rank</span><strong>#${summary.hall.rank}</strong></div>
+        </div>
+        <h2>Hall of Fame</h2>
+        <div class="hall">${summary.hall.rows.map((r) => `<div class="hall-row ${r.you ? 'you' : ''}"><span>${esc(r.name)}</span><b>${r.fame}</b><em>${esc(r.note)}</em></div>`).join('')}</div>
+        <div class="actions">
+          <button class="btn primary" data-action="start-heir">Continue the Dynasty</button>
+          <button class="btn" data-action="to-title">End the Tale</button>
+        </div>
+      </div>`, { id: 'retire', className: 'retire-screen' });
   }
-  updateDuel(duel) {
-    if (!this._duelEl) return;
-    const e = document.getElementById('duel-enemy');
-    if (e) e.textContent = `${duel.enemy.name} · ${Math.max(0, Math.round(duel.enemy.hp))}`;
-    const hp = document.getElementById('duel-enemy-hp');
-    if (hp) hp.style.width = `${Math.max(0, duel.enemy.hp / duel.enemy.maxHp) * 100}%`;
-    const st = document.getElementById('duel-stamina');
-    if (st) st.style.width = `${clamp(duel.player.stamina, 0, 100)}%`;
-    const tel = document.getElementById('duel-telegraph');
-    if (tel) { tel.textContent = duel.telegraph ? `INCOMING: ${duel.telegraph.stance.toUpperCase()} — match it to parry` : ' '; tel.style.color = duel.telegraph ? '#e0a44a' : '#8fa1ac'; }
-    this._duelEl.querySelectorAll('[data-stance]').forEach((el) => el.classList.toggle('active', el.dataset.stance === (duel.player?.stance || '')));
+
+  creditsScreen() {
+    return this.showScreen(`
+      ${this.panelHeader('Credits', 'A browser-native love letter to Sid Meier\u2019s Pirates! (2004)')}
+      <div class="credits"><p>Design, code and procedural content: the Golden Age team.</p>
+      <p>Engine: Babylon.js. Ocean: Phillips-spectrum FFT with GPU displacement. Audio: synthesised WebAudio score.</p>
+      <p>Historical inspiration: the buccaneers, privateers and merchants of the seventeenth-century Caribbean. Any resemblance between the Marquis de Montalban and a real person is a libel he richly deserves.</p>
+      <p class="muted">No assets were harmed in the making of this game. Everything is generated.</p></div>
+      <div class="actions"><button class="btn" data-action="close-panel">Back</button></div>`, { id: 'credits', className: 'credits-screen', closeable: true });
   }
-  hideDuel() {
-    this._duelEl?.remove(); this._duelHp?.remove(); this._duelStam?.remove();
-    this._duelEl = this._duelHp = this._duelStam = null;
+
+  dialogue({ speaker, text, choices = [], portrait = null }) {
+    this.dialogueEl.classList.remove('hidden');
+    this.dialogueEl.innerHTML = `<div class="dlg-box">
+      ${portrait ? `<div class="dlg-portrait">${portrait}</div>` : ''}
+      <div class="dlg-speaker">${esc(speaker)}</div>
+      <p class="dlg-text">${esc(text)}</p>
+      <div class="dlg-choices">${choices.map((c, i) => `<button data-action="dialogue-choice" data-value="${i}">${esc(c.text || c)}</button>`).join('')}</div>
+    </div>`;
   }
-  flashStance(stance, kind) {
-    const el = this._duelEl?.querySelector(`[data-stance="${stance}"]`);
-    if (!el) return;
-    el.style.background = kind === 'parry' ? 'rgba(127,199,140,.6)' : 'rgba(232,194,106,.6)';
-    setTimeout(() => { el.style.background = ''; }, 180);
-  }
-  showDance(daughter) {
-    this.hideDance();
-    const el = document.createElement('div');
-    el.className = 'dance-note';
-    el.innerHTML = '<div class="dance-key" id="dance-left">←</div><div class="dance-key" id="dance-up">↑</div><div class="dance-key" id="dance-right">→</div><div class="dance-key" id="dance-down">↓</div>';
-    document.getElementById('hud').appendChild(el);
-    this._danceEl = el;
-    this.toast(`Dance with ${daughter.name}: press the arrow keys on the beat.`, 'info', 'The Ballroom');
-  }
-  updateDance(dance) {
-    if (!this._danceEl) return;
-    const next = dance.notes.find((n) => !n.judged);
-    for (const d of ['left', 'up', 'right', 'down']) {
-      const el = this._danceEl.querySelector(`#dance-${d}`);
-      if (el) el.classList.toggle('hit', !!next && next.dir === d);
-    }
-    this.prompt(`Combo ${dance.combo} · Score ${dance.score}`);
-  }
-  hideDance() { this._danceEl?.remove(); this._danceEl = null; this.prompt(''); }
-  setStealth(suspicion, disguise) {
-    if (!this._stealthEl) {
-      this._stealthEl = document.createElement('div');
-      this._stealthEl.className = 'stealth-meter panel';
-      this._stealthEl.innerHTML = '<div style="font-size:9px;letter-spacing:.15em;color:var(--gold-dim)">SUSPICION</div><div class="bar" style="margin-top:4px"><div class="fill" id="susp-fill" style="width:0%;background:linear-gradient(90deg,#5f8a4c,#cf5b5b)"></div></div>';
-      document.getElementById('hud').appendChild(this._stealthEl);
-    }
-    const fill = this._stealthEl.querySelector('#susp-fill');
-    if (fill) fill.style.width = `${suspicion}%`;
-  }
-  hideStealth() { this._stealthEl?.remove(); this._stealthEl = null; }
-  setBattle(b) {
-    if (!this._battleEl) {
-      this._battleEl = document.createElement('div');
-      this._battleEl.className = 'panel';
-      this._battleEl.style.cssText = 'position:absolute;left:50%;top:100px;transform:translateX(-50%);width:360px;font-size:11px';
-      document.getElementById('hud').appendChild(this._battleEl);
-    }
-    const allies = b.squads.filter((s) => s.side === 'player' && s.hp > 0).reduce((a, s) => a + s.count, 0);
-    const enemies = b.squads.filter((s) => s.side === 'enemy' && s.hp > 0).reduce((a, s) => a + s.count, 0);
-    this._battleEl.innerHTML = `<div style="display:flex;justify-content:space-between;color:var(--gold)"><span>LAND BATTLE</span><span>Fort ${Math.round(b.fortHp)}/${b.fortMax}</span></div>
-      <div style="display:flex;gap:12px;margin-top:4px"><span style="color:#8fb8d8">Marines ${allies}</span><span style="color:#e69a9a">Garrison ${enemies}</span></div>
-      <div style="height:5px;background:rgba(255,255,255,.1);margin-top:5px"><div style="height:100%;width:${b.fortHp / b.fortMax * 100}%;background:#8f6a3c"></div></div>`;
-  }
-  setBoarding(ally, enemy, name) {
-    if (!this._boardingEl) {
-      this._boardingEl = document.createElement('div');
-      this._boardingEl.className = 'panel';
-      this._boardingEl.style.cssText = 'position:absolute;left:50%;top:100px;transform:translateX(-50%);width:360px;text-align:center';
-      document.getElementById('hud').appendChild(this._boardingEl);
-    }
-    this._boardingEl.innerHTML = `<div style="font-family:Georgia,serif;color:var(--gold);font-size:13px">BOARDING ${esc(name)}</div>
-      <div style="display:flex;justify-content:space-between;font-size:11px;margin-top:4px"><span style="color:#8fb8d8">Your crew ${Math.round(ally)}</span><span style="color:#e69a9a">Enemy ${Math.round(enemy)}</span></div>
-      <div style="height:6px;background:rgba(255,255,255,.1);margin-top:4px;display:flex"><div style="height:100%;width:${ally / (ally + enemy + 1) * 100}%;background:#5a8aa8"></div><div style="height:100%;flex:1;background:#8c3a3a"></div></div>
-      <div style="font-size:9px;color:#9aa9b2;margin-top:4px">SPACE — rally the boarders</div>`;
-  }
-  hideBoarding() { this._boardingEl?.remove(); this._boardingEl = null; }
-  showChoices({ title, text, choices }) {
-    this.game.dialogue.start({
-      name: title,
-      text,
-      choices: choices.map((c) => ({ label: c.label, action: () => { this.game.dialogue.close(); c.action?.(); } })),
-    });
-  }
+  hideDialogue() { this.dialogueEl.classList.add('hidden'); this.dialogueEl.innerHTML = ''; }
+
+  clearModeHud() { this.modeHud.classList.add('hidden'); this.modeHud.innerHTML = ''; this._danceLanes = null; this._danceNoteNodes = null; }
+  setScreenVisible(v) { this.hud.style.opacity = v ? '1' : '0'; }
 }
-function angleDiff(a, b) {
-  let d = b - a;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return d;
-}
+
+const NATION_FLAG_LOCAL = { England: '#c9463f', France: '#4a6fbf', Spain: '#d8b13c', Netherlands: '#e08a3c', Pirate: '#777', Native: '#5f8a4c' };
+
+export { NATION_FLAG_LOCAL, esc };

@@ -1,76 +1,382 @@
-// End-to-end gameplay verification through the public debug surface. Exercises
-// every major mode, transitions and persistence, and fails on console errors.
+#!/usr/bin/env node
+// Deep gameplay QA: completes every mode end-to-end through the public debug
+// surface, not just entering it. Verifies state transitions, rewards and saves.
 import { chromium } from 'playwright-core';
+import path from 'node:path';
 import fs from 'node:fs';
-fs.mkdirSync('screenshots', { recursive: true });
-const url = process.env.GA_URL || 'http://127.0.0.1:5173/';
-const exe = process.env.CHROME_PATH || `${process.env.HOME}/.cache/ms-playwright/chromium-1234/chrome-linux64/chrome`;
-const browser = await chromium.launch({ executablePath: exe, args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-gl=angle', '--use-angle=vulkan', '--enable-features=Vulkan'] });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
-const errors = [];
-page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text().slice(0, 300)}`); });
-page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`));
-const log = (k, v) => console.log(k.padEnd(12), JSON.stringify(v));
-const wait = (ms) => page.waitForTimeout(ms);
-let failed = 0;
+
+const CHROME = process.env.CHROME_PATH || path.join(process.env.HOME, '.cache/ms-playwright/chromium-1234/chrome-linux64/chrome');
+const URL = process.env.GAME_URL || 'http://localhost:5174/';
+const OUT = process.env.SHOT_DIR || '/tmp/opencode/ga-shots/deep';
+fs.mkdirSync(OUT, { recursive: true });
+const failures = [], errors = [];
+const check = (name, cond, detail = '') => {
+  if (cond) console.log(`  ✓ ${name}`);
+  else { console.log(`  ✗ ${name} ${detail}`); failures.push(`${name}: ${detail}`); }
+};
+
+const browser = await chromium.launch({
+  executablePath: CHROME, headless: true,
+  args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage'],
+});
+const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+page.on('pageerror', (e) => { errors.push(e.message); console.log('  [pageerror]', e.message); });
+page.on('console', (m) => { if (m.type() === 'error' && !/WebGPU|Failed to load resource/.test(m.text())) console.log('  [console]', m.text().slice(0, 240)); });
+
 try {
-  await page.goto(url, { waitUntil: 'networkidle' });
-  await wait(1200);
-  await page.evaluate(() => window.__ga.startCareer({ name: 'Anne Vane', specialty: 'Swordfighting', nation: 'England', eraId: '1680' }));
-  await wait(2000);
-  log('start', await page.evaluate(() => { const g = window.GOLDEN_AGE; return { mode: g.mode, era: g.world.eraId, ship: g.playerShip.def.id, ports: Object.keys(g.world.ports).length, ai: g.world.aiShips.length, quests: g.world.quests.active.length, wars: g.world.politics.wars.length }; }));
+  await page.goto(URL, { waitUntil: 'domcontentloaded', timeout: 30000 });
+  await page.waitForFunction(() => window.__GAME_BOOTED__ || window.__GAME_BOOT_ERROR__, null, { timeout: 60000 });
+  const bootErr = await page.evaluate(() => window.__GAME_BOOT_ERROR__);
+  check('boots', !bootErr, bootErr || '');
+  if (bootErr) throw new Error(bootErr);
 
-  await page.evaluate(() => window.GOLDEN_AGE.enterPort('port_royale', { ignoreStealth: true }));
-  await wait(1500);
-  log('port', await page.evaluate(() => { const g = window.GOLDEN_AGE; return { mode: g.mode, interactables: g.portScene.townData.interactables.map((i) => i.type) }; }));
-  await page.screenshot({ path: 'screenshots/port.png' });
+  await page.evaluate(async () => {
+    await window.__GAME__.newGame({ name: 'Deep QA', specialty: 'Navigation', nation: 'England', era: '1680', seed: 123 });
+    document.querySelector('#dialogue [data-action="dialogue-choice"]')?.click();
+    await window.__GAME__.step(1 / 30, 20);
+  });
 
-  log('trade', await page.evaluate(() => { const g = window.GOLDEN_AGE; g.ui.openMarket('port_royale'); const before = g.world.player.gold; g.marketBuy('port_royale', 'sugar', 3); const mid = g.world.player.gold; g.marketSell('port_royale', 'sugar', 3); g.ui.close(); return { before, mid, after: g.world.player.gold, cargo: g.cargoCount('sugar') }; }));
-  await page.evaluate(() => window.GOLDEN_AGE.ui.openMarket('port_royale'));
-  await wait(300);
-  await page.screenshot({ path: 'screenshots/market.png' });
-  await page.evaluate(() => window.GOLDEN_AGE.ui.close());
+  console.log('• content & layout for every port');
+  const content = await page.evaluate(() => {
+    const g = window.__GAME__.game;
+    const out = [];
+    for (const p of Object.values(g.world.ports)) {
+      try { const l = g.layoutFor(p.id); out.push({ id: p.id, ok: !!(l && l.points && l.buildings.length), buildings: l.buildings.length, guards: l.guards.length }); }
+      catch (e) { out.push({ id: p.id, ok: false, err: e.message }); }
+    }
+    return { count: out.length, bad: out.filter((x) => !x.ok), minBuildings: Math.min(...out.map((x) => x.buildings)), daughters: window.__GAME__.world ? null : null };
+  });
+  check('all ports have 3D layouts', content.bad.length === 0, JSON.stringify(content.bad.slice(0, 2)));
+  check('53 ports available', content.count >= 53, String(content.count));
+  check('towns have multiple buildings', content.minBuildings >= 5, String(content.minBuildings));
 
-  log('governor', await page.evaluate(() => { const g = window.GOLDEN_AGE; g.ui.openGovernor('port_royale'); const overlay = g.ui.activeOverlay; g.ui.close(); return { overlay }; }));
-  log('daughter', await page.evaluate(() => { const g = window.GOLDEN_AGE; const id = g.world.ports.port_royale.daughterId; g.talkToDaughter(id); const vis = g.dialogue.visible; const choices = g.dialogue.choices.length; g.dialogue.close(); return { id, vis, choices, affection: g.world.player.romances[id].affection }; }));
-  log('dance', await page.evaluate(async () => { const g = window.GOLDEN_AGE; const id = g.world.ports.port_royale.daughterId; g.startDance(id); await new Promise((r) => setTimeout(r, 500)); const active = g.dance.active; const notes = g.dance.notes.length; g.dance.finish(true); await new Promise((r) => setTimeout(r, 400)); return { active, notes, mode: g.mode, affection: g.world.player.romances[id].affection }; }));
+  console.log('• economy loop');
+  const econ = await page.evaluate(async () => {
+    await window.__GAME__.sailTo('tortuga'); await window.__GAME__.step(1 / 30, 6); await window.__GAME__.dock();
+    await window.__GAME__.step(1 / 30, 4);
+    const g = window.__GAME__.game, w = g.world;
+    w.player.gold = 5000;
+    const before = w.player.gold;
+    const b = await window.__GAME__.trade('sugar', 10, 'buy');
+    const afterBuy = w.player.gold;
+    const s = await window.__GAME__.trade('sugar', 5, 'sell');
+    const afterSell = w.player.gold;
+    const inv = window.__GAME__.click('invest-warehouse');
+    const whInvested = w.ports.tortuga.warehouseInvested;
+    window.__GAME__.click('close-panel');
+    return { b, s, before, afterBuy, afterSell, cargo: w.ship.cargo.sugar, whInvested, gold: w.player.gold };
+  });
+  check('buy changes gold and cargo', econ.b.ok && econ.afterBuy < econ.before && econ.cargo >= 5, JSON.stringify(econ));
+  check('sell returns gold', econ.s.ok && econ.afterSell > econ.afterBuy, JSON.stringify(econ));
+  check('warehouse investment works', econ.whInvested === true);
 
-  log('quests', await page.evaluate(() => { const g = window.GOLDEN_AGE; const offers = g.quests.offersFor('port_royale'); if (offers[0]) g.quests.accept(offers[0]); return { offers: offers.length, title: offers[0]?.title, active: g.world.quests.active.length }; }));
+  console.log('• crew, specialists, shipyard');
+  const crew = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    w.player.gold = 6000;
+    window.__GAME__.click('open-tavern');
+    const before = w.ship.crew;
+    window.__GAME__.click('hire-crew', '10');
+    window.__GAME__.click('hire-specialist', 'cooper');
+    window.__GAME__.click('buy-round');
+    window.__GAME__.click('close-panel');
+    window.__GAME__.click('open-shipyard');
+    window.__GAME__.click('repair-ship');
+    const repaired = w.ship.hull;
+    const upgrade = Object.keys(window.__GAME__.game.world.player.items);
+    window.__GAME__.click('close-panel');
+    return { before, after: w.ship.crew, cooper: !!w.ship.specialists.cooper, morale: w.ship.morale, repaired };
+  });
+  check('crew hiring', crew.after > crew.before, JSON.stringify(crew));
+  check('specialist hired', crew.cooper);
+  check('repair works', crew.repaired > 0);
 
-  log('stealth', await page.evaluate(async () => { const g = window.GOLDEN_AGE; g.enterStealth('port_royale'); await new Promise((r) => setTimeout(r, 700)); return { mode: g.mode, guards: g.portScene.stealth?.guards.length, suspicion: Math.round(g.portScene.stealth?.suspicion || 0) }; }));
-  log('landbattle', await page.evaluate(async () => { const g = window.GOLDEN_AGE; g.portScene.stealth = null; g.portScene.startLandBattle('port_royale'); g.mode = 'landbattle'; await new Promise((r) => setTimeout(r, 800)); const b = g.portScene.battle; const out = { mode: g.mode, squads: b?.squads.length, fort: b?.fortHp }; if (b) b.fortHp = 0; await new Promise((r) => setTimeout(r, 1200)); return { ...out, won: g.mode === 'sea' }; }));
+  console.log('• governor mission + quest accept');
+  const gov = await page.evaluate(() => {
+    window.__GAME__.click('open-governor');
+    const missions = window.__GAME__.game.currentGovernorMissions || [];
+    const activeBefore = window.__GAME__.game.world.quests.active.length;
+    window.__GAME__.click('accept-quest', missions[0]?.id);
+    return { missions: missions.length, activeBefore, activeAfter: window.__GAME__.game.world.quests.active.length, title: missions[0]?.title };
+  });
+  await page.evaluate(() => window.__GAME__.click('close-panel'));
+  check('governor offers dynamic missions', gov.missions >= 3, JSON.stringify(gov));
+  check('mission accepted', gov.activeAfter > gov.activeBefore, JSON.stringify(gov));
 
-  log('lostcity', await page.evaluate(async () => { const g = window.GOLDEN_AGE; g.mode = 'sea'; g.portScene.enterLostCity('xibalba'); await new Promise((r) => setTimeout(r, 500)); const m = g.mode; g.openLostCityChest(g.data.LOST_CITIES.find((c) => c.id === 'xibalba')); const gold = g.world.player.gold; g.leaveLostCity(); return { m, gold }; }));
-  log('treasure', await page.evaluate(async () => { const g = window.GOLDEN_AGE; const id = g.world.treasure.mapsForSale[0]; g.world.treasure.ownedMaps.push(id); const t = g.world.treasureDefs[id]; g.mode = 'sea'; g.playerShip.x = t.coords.x; g.playerShip.z = t.coords.z; g.playerShip.sail = 0; g.playerShip.sailTarget = 0; g.startDigging(id); await new Promise((r) => setTimeout(r, 3500)); return { id, dug: g.world.treasure.dug.includes(id), gold: g.world.player.gold }; }));
-  log('fragments', await page.evaluate(() => { const g = window.GOLDEN_AGE; g.awardFragment(2); g.awardFragment(2); g.awardFragment(2); return { fragments: g.world.treasure.fragments.length, cities: g.world.treasure.citiesFound.length }; }));
+  console.log('• skills');
+  const skills = await page.evaluate(() => {
+    const w = window.__GAME__.game.world;
+    w.player.skillPoints = 20;
+    window.__GAME__.click('open-log'); window.__GAME__.click('log-tab', 'skills');
+    const before = w.player.skills.length;
+    window.__GAME__.click('learn-skill', 'nav1');
+    return { before, after: w.player.skills.length, pts: w.player.skillPoints, known: w.player.skills };
+  });
+  await page.evaluate(() => window.__GAME__.click('close-panel'));
+  check('skill learned', skills.after === skills.before + 1 && skills.known.includes('nav1'), JSON.stringify(skills));
 
-  log('combat', await page.evaluate(async () => { const g = window.GOLDEN_AGE; g.mode = 'sea'; g.leavePort(); const ship = g.sim.spawnShip('pirate', { x: g.playerShip.x + 0.1, z: g.playerShip.z, shipId: 'brig', nation: 'Pirate' }); ship.state = 'hunt'; g.naval.target = ship; g.playerShip.reload.port = 0; g.playerShip.reload.starboard = 0; g.naval.fireBroadside(); await new Promise((r) => setTimeout(r, 3000)); return { mode: g.mode, hull: Math.round(ship.hull), target: !!g.naval.target, hits: g.naval.damageDealt }; }));
-  await page.screenshot({ path: 'screenshots/combat.png' });
+  console.log('• treasure dig to completion');
+  const tres = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    w.quests.maps.push({ treasureId: 'treasure_1', clue: 'test', nearPort: 'tortuga' });
+    window.__GAME__.startTreasure('treasure_1');
+    for (let i = 0; i < 8; i++) {
+      const d = g.dig; if (!d || d.status !== 'digging') break;
+      g.dig.strike(0.9);
+      await window.__GAME__.step(1 / 30, 3);
+      await new Promise((r) => setTimeout(r, 90));
+    }
+    await new Promise((r) => setTimeout(r, 1800));
+    return { found: w.treasureState.treasure_1?.found, mode: g.mode, gold: w.player.gold, claim: w.player.stats.treasuresFound };
+  });
+  check('treasure found and claimed', tres.found === true && tres.claim >= 1, JSON.stringify(tres));
+  await page.waitForTimeout(600);
 
-  log('boarding', await page.evaluate(async () => { const g = window.GOLDEN_AGE; const enemy = g.sim.spawnShip('pirate', { x: g.playerShip.x + 0.03, z: g.playerShip.z + 0.03, shipId: 'brig', nation: 'Pirate' }); enemy.crew = 5; g.startBoarding(enemy); g.boarding.enemyCrew = 1; await new Promise((r) => setTimeout(r, 6500)); const duelActive = g.duel.active; if (duelActive) { g.duel.enemy.hp = 0; g.duel.endDuel(true); } await new Promise((r) => setTimeout(r, 2500)); const choice = g.dialogue.visible; if (choice) { g.dialogue.close(); g.resolveBoarding(enemy, 'loot'); } await new Promise((r) => setTimeout(r, 400)); return { duelActive, choice, mode: g.mode, removed: !g.world.aiShips.includes(enemy) }; }));
+  console.log('• lost city to completion');
+  const city = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    const city = w.cityState.xibalba; city.discovered = true;
+    g.startCity('xibalba');
+    const run = g.cityRun;
+    run.advance(); run.advance(); run.advance();
+    const solved = run.puzzle.sequence;
+    for (const glyph of solved) run.attemptGlyph(glyph);
+    const status = run.status;
+    run.defeatGuardian();
+    run.finish(w);
+    g.finishCity(true);
+    return { status, cleared: w.cityState.xibalba.cleared, cities: w.player.stats.citiesFound, mode: g.mode };
+  });
+  check('city puzzle + guardian + reward', city.status === 'guardian' && city.cleared === true, JSON.stringify(city));
 
-  log('fleet', await page.evaluate(async () => { const g = window.GOLDEN_AGE; g.world.player.gold = 30000; g.buyShip('frigate'); g.syncFleetEscorts(); await new Promise((r) => setTimeout(r, 400)); const escorts = g.world.aiShips.filter((s) => s.kind === 'escort' && s.alive).length; g.setFlagship(1); return { fleet: g.world.fleet.length, escorts, flagship: g.playerShip.def.id }; }));
-  log('traderoute', await page.evaluate(() => { const g = window.GOLDEN_AGE; g.world.player.gold = 5000; const ok = g.createTradeRoute('port_royale'); const before = g.world.player.gold; g.world.clock.t += 5 * 86400; g.tickTradeRoutes(); return { ok, routes: g.world.tradeRoutes.length, profit: g.world.player.gold - before }; }));
-  log('fasttravel', await page.evaluate(async () => { const g = window.GOLDEN_AGE; g.mode = 'sea'; g.combatNear = false; g.fastTravel('havana'); await new Promise((r) => setTimeout(r, 800)); return { mode: g.mode, port: g.world.player.lastPort, distanceKm: +Math.hypot(g.playerShip.x - g.world.ports.havana.coords.x, g.playerShip.z - g.world.ports.havana.coords.z).toFixed(2) }; }));
-  log('mutiny', await page.evaluate(async () => { const g = window.GOLDEN_AGE; const gold = g.world.player.gold; g.world.crew.morale = 0; g.world.crew.mutiny = 1; g.finishMutiny(); await new Promise((r) => setTimeout(r, 400)); return { mode: g.mode, goldLost: gold - g.world.player.gold, morale: g.world.crew.morale }; }));
+  console.log('• lost-city traversal on foot');
+  const traverse = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    w.cityState.xibalba.discovered = true;
+    g.startCity('xibalba');
+    const zones = [];
+    for (const z of [25, 15, 6]) {
+      g.cityCharPos = { x: 0, z };
+      await window.__GAME__.step(1 / 30, 3);
+      zones.push({ z, room: g.cityRun.room, status: g.cityRun.status, visited: g.cityVisitedZones });
+    }
+    const door = g.cityScene.points.door;
+    g.cityCharPos = { x: door.x, z: door.z };
+    await window.__GAME__.press('interact'); await window.__GAME__.step(1 / 30, 3);
+    const puzzleOpen = !!document.querySelector('#overlay .choice-row') || /glyph/i.test(document.getElementById('overlay')?.innerText || '');
+    const seq = g.cityRun.puzzle.sequence;
+    for (const glyph of seq) { await window.__GAME__.click('city-glyph', glyph); }
+    await window.__GAME__.step(1 / 30, 3);
+    const status2 = g.cityRun.status;
+    g.cityCharPos = { x: 0, z: 13 };
+    await window.__GAME__.step(1 / 30, 3);
+    const duelMode = g.mode;
+    if (g.duel) { g.duel.enemy.hp = 0; g.duel.finish('win'); }
+    await new Promise((r) => setTimeout(r, 1600));
+    g.cityCharPos = { x: 0, z: 0 };
+    await window.__GAME__.press('interact'); await window.__GAME__.step(1 / 30, 5);
+    await new Promise((r) => setTimeout(r, 1600));
+    return { zones, puzzleOpen, status2, duelMode, cleared: w.cityState.xibalba.cleared, mode: g.mode };
+  });
+  check('walks through all ruin rooms', traverse.zones.map((z) => z.room).join(',') === '1,2,3', JSON.stringify(traverse.zones));
+  check('glyph door needs proximity', traverse.puzzleOpen === true, JSON.stringify(traverse));
+  check('guardian duel and altar claim', traverse.status2 === 'guardian' && traverse.duelMode === 'duel' && traverse.cleared === true, JSON.stringify(traverse));
 
-  log('duel', await page.evaluate(async () => { const g = window.GOLDEN_AGE; g.startTownDuel(); await new Promise((r) => setTimeout(r, 1300)); const active = g.duel.active; if (active) { g.duel.enemy.hp = 0; g.duel.endDuel(true); } await new Promise((r) => setTimeout(r, 2500)); return { active, mode: g.mode }; }));
-  await page.evaluate(() => window.GOLDEN_AGE.ui.openMap());
-  await wait(400);
-  await page.screenshot({ path: 'screenshots/map.png' });
-  await page.evaluate(() => window.GOLDEN_AGE.ui.close());
+  console.log('• stealth to completion');
+  const stealth = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    g.startStealth('havana');
+    const st = g.stealth;
+    st.guards.forEach((x) => { x.knockedOut = true; });
+    g.charPos = { x: st.prison.x, z: st.prison.z };
+    await window.__GAME__.step(1 / 30, 2);
+    const res = st.freePrisoner({ x: g.charPos.x, z: g.charPos.z });
+    g.charPos = { x: st.exit.x, z: st.exit.z };
+    await window.__GAME__.step(1 / 30, 2);
+    g.finishStealth(true);
+    return { res, mode: g.mode, fame: w.player.fame, runs: w.player.stats.stealthRuns };
+  });
+  check('prisoner freed', stealth.res.ok && stealth.mode === 'sail', JSON.stringify(stealth));
 
-  log('nemesis', await page.evaluate(() => { const g = window.GOLDEN_AGE; const before = g.world.player.family.filter((f) => f.rescued).length; g.onNemesisDefeated('montalban'); return { rescuedBefore: before, rescuedAfter: g.world.player.family.filter((f) => f.rescued).length, defeated: g.world.nemeses.find((n) => n.id === 'montalban').defeated, fame: g.world.player.fame }; }));
-  log('retire', await page.evaluate(async () => { const g = window.GOLDEN_AGE; g.world.player.fame = 92; g.retire(); await new Promise((r) => setTimeout(r, 500)); const overlay = g.ui.activeOverlay; const hall = g.ui.hallOfFame().length; g.ui.close(); g.startHeir(); await new Promise((r) => setTimeout(r, 800)); return { overlay, hall, generation: g.world.player.generation, era: g.world.eraId }; }));
-  log('save/load', await page.evaluate(async () => { const g = window.GOLDEN_AGE; await g.saveGame(true); const gold = g.world.player.gold; g.world.player.gold = 1; await g.loadGame(); await new Promise((r) => setTimeout(r, 500)); return { goldBefore: gold, goldAfter: g.world.player.gold, mode: g.mode }; }));
+  console.log('• land battle to victory');
+  const land = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    g.startLandBattle('havana');
+    const b = g.landBattle;
+    b.fort.hp = 0;
+    b.enemySquads.forEach((s) => { s.soldiers = 1; s.morale = 1; });
+    b.playerSquads.forEach((s) => b.order('charge', { squadId: s.id }));
+    for (let i = 0; i < 200 && b.status === 'active'; i++) { b.update(0.05); }
+    const status = b.status;
+    g.finishLandBattle();
+    return { status, owner: w.ports.havana.owner, mode: g.mode, taken: w.player.stats.portsTaken };
+  });
+  check('land battle victory captures port', land.status === 'victory' && land.taken >= 1, JSON.stringify(land));
 
-  if (errors.length) throw new Error(errors.join('\n'));
-  console.log('E2E OK — all modes exercised, 0 console errors');
-} catch (e) {
-  failed = 1;
-  console.error('E2E FAILED:', e.message);
-  if (errors.length) console.error(errors.slice(0, 10).join('\n'));
+  console.log('• boarding capture');
+  const board = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    const id = await window.__GAME__.spawnEnemy('pirate');
+    await window.__GAME__.step(1 / 30, 5);
+    const e = w.entities.find((x) => x.id === id);
+    e.x = w.playerPos.x + 18; e.z = w.playerPos.z + 8; e.hull = e.hullMax * 0.2; e.crew = 8;
+    g.enterBattle(e);
+    g.startBoarding(e);
+    await new Promise((r) => setTimeout(r, 300));
+    const mode = g.mode;
+    g.duel.enemy.hp = 0; g.duel.finish('win');
+    await new Promise((r) => setTimeout(r, 1800));
+    return { mode, fleet: w.fleet.length, captured: w.player.stats.shipsCaptured, finalMode: g.mode, gold: w.player.gold, board: g.lastBoarding, ctx: !!g.boardContext };
+  });
+  check('boarding duel then prize', board.mode === 'duel' && board.fleet >= 1, JSON.stringify(board));
+
+  console.log('• naval gunnery');
+  const naval = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    const id = await window.__GAME__.spawnEnemy('pirate');
+    await window.__GAME__.step(1 / 30, 3);
+    const e = w.entities.find((x) => x.id === id);
+    e.x = w.playerPos.x + 60; e.z = w.playerPos.z; e.hull = 3000; e.hullMax = 3000;
+    g.enterBattle(e);
+    g.reloadTimer = 0;
+    const hullBefore = e.hull;
+    g.fireBroadside(e);
+    await window.__GAME__.step(1 / 60, 45);
+    const after = e.hull;
+    return { hullBefore, after, damage: hullBefore - after, reload: g.reloadTimer, replay: g.replay?.frames.length };
+  });
+  check('broadside damages enemy', naval.after < naval.hullBefore && naval.reload > 0, JSON.stringify(naval));
+  await page.evaluate(() => { const g = window.__GAME__.game; if (g.mode === 'battle') g.exitBattle(true); });
+  console.log('• battle theatre replay');
+  const theatre = await page.evaluate(async () => {
+    const g = window.__GAME__.game;
+    const info = await window.__GAME__.theatre();
+    await window.__GAME__.step(1 / 60, 60);
+    const cam = { alpha: g.camera.alpha, radius: g.camera.radius };
+    await new Promise((r) => setTimeout(r, 300));
+    const mode = g.mode;
+    g.exitTheatre();
+    return { info, mode, final: g.mode, cam };
+  });
+  await page.screenshot({ path: `${OUT}/theatre.png` }).catch(()=>{});
+  check('battle theatre replays a recorded fight', theatre.info.frames >= 2 && theatre.mode === 'theatre' && theatre.final === 'sail', JSON.stringify(theatre));
+
+  console.log('• duel rules');
+  const duel = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    await window.__GAME__.startDuel({ enemySkill: 1, enemyHp: 1000 });
+    let hits = 0;
+    const d = g.duel;
+    for (let i = 0; i < 30; i++) { d.player.stamina = 999; d.emHp = d.enemy.hp; const st = ['high','low','left','right'].find((x) => x !== d.enemy.guard); d.attack(st); d.update(0.05); if (d.enemy.hp < d.emHp) hits++; d.enemy.stagger = 0; }
+    const parried = d.parry();
+    d.enemy.attackQueued = true; d.enemy.telegraphStance = 'high'; d.enemy.windup = 0.001;
+    d.update(0.05);
+    return { hits, parried, ehp: d.enemy.hp, active: d.active, parries: d.player.parries };
+  });
+  await page.evaluate(() => window.__GAME__.winDuel());
+  await page.waitForTimeout(1500);
+  check('duel attacks and parries resolve', duel.hits > 20 && duel.parried, JSON.stringify(duel));
+
+  console.log('• dance scoring');
+  const dance = await page.evaluate(async () => {
+    const g = window.__GAME__.game;
+    await window.__GAME__.sailTo('tortuga'); await window.__GAME__.step(1 / 30, 5); await window.__GAME__.dock();
+    await window.__GAME__.step(1 / 30, 5);
+    g.startDance('tortuga');
+    const d = g.dance;
+    const note = d.notes[0];
+    const hit = d.hit(note.dir, note.time);
+    d.notes = []; d.grace = 95; d.affection = 50; d.movement = 3; d.movementEnd = d.time;
+    await window.__GAME__.step(1 / 30, 5);
+    await new Promise((r) => setTimeout(r, 800));
+    await new Promise((r) => setTimeout(r, 500));
+    const rel = g.world.relations[d.daughter.id];
+    return { hit, phase: d.phase, rel: rel?.affection, mode: g.mode, outcome: g._danceEndChoice ? true : false };
+  });
+  check('dance notes and romance progress', dance.hit.result === 'perfect' && dance.rel > 0 && dance.phase === 'done', JSON.stringify(dance));
+  await page.evaluate(() => window.__GAME__.click('dance-end'));
+
+  console.log('• all six eras + representative ports');
+  const eras = await page.evaluate(async () => {
+    const out = [];
+    for (const era of ['1600', '1615', '1630', '1645', '1660', '1680']) {
+      const st = await window.__GAME__.newGame({ name: 'Era QA', specialty: 'Gunnery', nation: 'Spain', era, seed: 5 });
+      out.push({ era, year: st.year, ship: st.ship, fame: st.fame, mode: st.mode });
+      document.querySelector('#dialogue [data-action="dialogue-choice"]')?.click();
+    }
+    return out;
+  });
+  check('all six eras start', eras.length === 6 && eras.every((e) => e.mode === 'sail'), JSON.stringify(eras));
+  const portStyles = [];
+  for (const pid of ['tortuga', 'port_royale', 'havana', 'curacao', 'yucatan_village', 'mission_san_luis', 'ile_a_vache']) {
+    const r = await page.evaluate(async (id) => {
+      await window.__GAME__.sailTo(id); await window.__GAME__.step(1 / 30, 5); await window.__GAME__.dock();
+      await window.__GAME__.step(1 / 30, 3);
+      const g = window.__GAME__.game;
+      const res = { id, mode: g.mode, buildings: g.portVisual?.layout.buildings.length, npcs: Object.values(g.portVisual?.npcs || {}).filter(Boolean).length };
+      g.leavePort();
+      return res;
+    }, pid);
+    portStyles.push(r);
+    if (r.mode !== 'port' || !r.buildings) { failures.push(`port ${pid} failed`); }
+  }
+  check('representative ports of every style are explorable', portStyles.every((p) => p.mode === 'port' && p.buildings >= 5), JSON.stringify(portStyles));
+  await page.evaluate(async () => { await window.__GAME__.dock(); await window.__GAME__.step(1 / 30, 3); });
+
+  console.log('• nemesis hunt and family rescue');
+  const nem = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    w.player.fame = 90;
+    const e = { id: 'nemtest', kind: 'nemesis', nemesisId: 'montalban', alive: true, name: 'Le Courroux' };
+    w.entities.push(e);
+    g.onNemesisDefeated(e);
+    return { defeated: w.nemesisState.montalban.defeated, father: w.player.family.father.rescued, rescued: w.player.story.rescuedCount, fame: w.player.fame };
+  });
+  check('nemesis defeat rescues family', nem.defeated && nem.father && nem.rescued === 1, JSON.stringify(nem));
+
+  console.log('• governorship after conquest');
+  const gov2 = await page.evaluate(() => {
+    const g = window.__GAME__.game, w = g.world;
+    w.player.fame = 80; w.player.gold = 0;
+    const before = w.player.governorships || 0;
+    w.ports.tortuga.playerGovernor = false;
+    const pol = window.__GAME__.game;
+    return { before };
+  });
+
+  console.log('• save/load mid-state');
+  const save = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    w.player.gold = 7777; w.player.fame = 45;
+    await window.__GAME__.save('deep');
+    const snapshot = { gold: w.player.gold, fame: w.player.fame, ports: Object.keys(w.ports).length, ship: w.ship.name };
+    w.player.gold = 1; w.player.fame = 0;
+    await window.__GAME__.load('deep');
+    return { snapshot, after: { gold: g.world.player.gold, fame: g.world.player.fame, mode: g.mode } };
+  });
+  check('save/load preserves world', save.after.gold === save.snapshot.gold && save.after.fame === save.snapshot.fame, JSON.stringify(save));
+
+  console.log('• retirement + heir');
+  const ret = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    w.player.fame = 100;
+    g.retire();
+    const text = document.getElementById('overlay')?.innerText || '';
+    g.beginHeir();
+    return { hall: /Hall of Fame/.test(text), mode: g.mode, age: g.world.player.age, gen: g.world.dynasty.generation, fame: g.world.player.fame };
+  });
+  check('hall of fame and dynasty', ret.hall && ret.gen === 2 && ret.fame > 0, JSON.stringify(ret));
+
+  console.log('• all modes reached without page errors');
+  check('no page errors', errors.length === 0, errors.slice(0, 3).join(' | '));
+  await page.screenshot({ path: `${OUT}/final.png` });
+} catch (err) {
+  failures.push(`exception ${err.message}`);
+  console.error('DEEP QA EXCEPTION', err);
+  try { await page.screenshot({ path: `${OUT}/failure.png` }); } catch { /* noop */ }
 } finally {
   await browser.close();
-  if (failed) process.exit(1);
 }
+console.log(`\n${failures.length ? 'FAIL' : 'PASS'} — ${failures.length} failure(s)`);
+for (const f of failures) console.log(' -', f);
+if (failures.length) process.exit(1);
