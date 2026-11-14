@@ -3,3 +3,7 @@ dist/
 .vite/
 *.log
 .DS_Store
+
+docs/qa/*-inprogress.json
+docs/qa/*.log
+docs/qa/*.pid
