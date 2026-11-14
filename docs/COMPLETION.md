@@ -88,7 +88,7 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 | Requirement | Status | Notes |
 | --- | --- | --- |
 | FFT ocean, foam, caustics, underwater volumetrics, LOD | ✅ | CPU and **WebGPU WGSL compute** FFT with shared-memory radix-2 butterflies; GPU/CPU parity 0.9999999 (`compute-check`); multi-LOD meshes, foam, surf, caustics, sun glitter. Underwater volumetrics remain a tint/fog |
-| Full PBR pipeline, GI/probes, volumetrics, storms | ✅/🟡 | All surfaces are PBRMaterial with metallic/roughness, a procedural sky IBL cube and **runtime local reflection probes** per port (`render/gi.js`, 393 town materials bound). ACES tone mapping, shadows, glow, fog, clouds, rain/lightning. Volumetric light scattering god-rays run on WebGL2; WebGPU keeps the sky-shader sun/cloud volumetrics |
+| Full PBR pipeline, GI/probes, volumetrics, storms | ✅/🟡 | All surfaces are PBRMaterial with metallic/roughness, a procedural sky IBL cube and **runtime local reflection probes** per port (`render/gi.js`, 393 town materials bound). ACES tone mapping, shadows, glow, fog, clouds, rain/lightning. Volumetric light-scattering god-rays run on **both WebGL2 and WebGPU** (verified `godRays:true` and 60 fps at dusk in Chromium WebGPU) |
 | Visible crew, rigging animation, cloth/flag physics, damage states | 🟡 | deck crew, animated sails/flags, splinter/sink visuals, torn sail value and flooding. No vertex cloth simulation |
 | Facial animation, lip-sync, cloth, era costuming | 🟡 | procedural blinking/talk head motion and period silhouettes; no skeletal facial rig or lip-sync |
 | Diegetic UI, radial, map table, logbook | ✅ | styled HUD, radial captain's wheel, chart table, logbook, codex, contextual prompts |
@@ -126,8 +126,7 @@ screen. That full loop is exercised end-to-end by `scripts/e2e.mjs`.
 The remaining gaps are the literal wall-clock 10-hour soak and 20-hour campaign
 runs (scripts exist and are validated at short duration; they need an unattended
 machine), recorded orchestral/voice audio (explicitly scoped in `docs/AUDIO.md`;
-no performers/assets are available in this repository), and WebGPU volumetric
-god-rays (WebGL2 only; WebGPU uses the sky-shader volumetrics). Everything else
+no performers/assets are available in this repository), recorded orchestral/voice audio (explicitly scoped; no performers/assets), and the literal long runs currently executing in the background. Everything else
 in §6 is implemented and verified: real-GPU locked 60 fps at 1080p, WebGPU
 compute ocean, PBR/IBL + runtime GI probes, battle theatre with save
 persistence, mid-duel/boarding/storm saves, walkable lost cities, all five

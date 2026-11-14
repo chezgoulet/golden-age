@@ -1,0 +1,41 @@
+{
+ "kind": "soak",
+ "requestedHours": 10,
+ "started": "2026-11-14T03:28:30.126Z",
+ "samples": [
+  {
+   "t": 61,
+   "heapMB": 105.7,
+   "entities": 54,
+   "mode": "battle",
+   "fps": 60,
+   "quality": "high",
+   "day": 2,
+   "year": 1680,
+   "fame": 10,
+   "gold": 1000
+  },
+  {
+   "t": 121,
+   "heapMB": 120.8,
+   "entities": 72,
+   "mode": "battle",
+   "fps": 60,
+   "quality": "high",
+   "day": 5,
+   "year": 1680,
+   "fame": 8,
+   "gold": 700
+  }
+ ],
+ "errors": [],
+ "saveLoads": 0,
+ "backend": "webgpu",
+ "gpu": {
+  "adapter": {
+   "vendor": "amd",
+   "architecture": "gcn-4"
+  },
+  "renderer": "ANGLE (AMD, Vulkan 1.4.318 (AMD Radeon RX 590 Series (RADV POLARIS10) (0x000067DF)), radv)"
+ }
+}

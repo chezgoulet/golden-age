@@ -17,7 +17,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const report = { kind: 'soak', requestedHours: HOURS, started: new Date().toISOString(), samples: [], errors: [], saveLoads: 0 };
 const browser = await chromium.launch({
   executablePath: CHROME, headless: true,
-  args: ['--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--use-vulkan=swiftshader', '--enable-precise-memory-info', '--disable-dev-shm-usage'],
+  args: ['--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan,WebGPUDeveloperFeatures', '--use-angle=vulkan', '--disable-gpu-sandbox', '--enable-precise-memory-info', '--disable-dev-shm-usage'],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', (e) => report.errors.push(e.message));
@@ -37,6 +37,13 @@ try {
     await window.__GAME__.step(1 / 30, 60);
   }, SPEED);
   report.backend = await page.evaluate(() => window.GOLDEN_AGE.renderer.backend);
+  report.gpu = await page.evaluate(async () => {
+    const a = await navigator.gpu?.requestAdapter?.({ powerPreference: 'high-performance' });
+    const info = a?.info || null;
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const dbg = gl?.getExtension('WEBGL_debug_renderer_info');
+    return { adapter: info ? { vendor: info.vendor, architecture: info.architecture } : null, renderer: gl ? gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER) : null };
+  });
   let hour = 1;
   while (Date.now() < end) {
     await page.waitForTimeout(Math.min(SAMPLE_MS, Math.max(0, end - Date.now())));
@@ -52,6 +59,7 @@ try {
       };
     });
     report.samples.push(s);
+    fs.writeFileSync(path.join(OUT, 'soak-inprogress.json'), JSON.stringify(report, null, 1));
     console.log(`  ${s.t}s heap=${s.heapMB}MB entities=${s.entities} mode=${s.mode} day=${s.day.toFixed(1)} year=${s.year} fps=${s.fps}`);
     if (report.samples.length === 10) {
       report.loadOk = await page.evaluate(async () => {

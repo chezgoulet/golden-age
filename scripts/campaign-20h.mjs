@@ -15,7 +15,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const report = { kind: 'campaign', requestedHours: HOURS, started: new Date().toISOString(), cycles: [], errors: [] };
 const browser = await chromium.launch({
   executablePath: CHROME, headless: true,
-  args: ['--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan', '--use-angle=vulkan', '--use-vulkan=swiftshader', '--disable-dev-shm-usage'],
+  args: ['--no-sandbox', '--enable-unsafe-webgpu', '--enable-features=Vulkan,WebGPUDeveloperFeatures', '--use-angle=vulkan', '--disable-gpu-sandbox', '--disable-dev-shm-usage'],
 });
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 page.on('pageerror', (e) => report.errors.push(e.message));
@@ -91,6 +91,8 @@ try {
       return { seed, mode: g.mode, age: g.world.player.age, gen: g.world.dynasty?.generation, fame: g.world.player.fame, boardOk: !!boardOk, danceOk: danceMode === 'dance', stealthOk, landOk, treasureOk, cityOk, cityErr, danceMode, stealthMode, port: g.world.flags.atPort };
     }, n);
     report.cycles.push(cycle);
+    if (report.cycles.length > 200) report.cycles.shift();
+    fs.writeFileSync(path.join(OUT, 'campaign-inprogress.json'), JSON.stringify(report, null, 1));
     console.log(`  cycle ${n}: mode=${cycle.mode} gen=${cycle.gen} fame=${cycle.fame} boardSave=${cycle.boardOk} dance=${cycle.danceMode} stealth=${cycle.stealthMode}`);
     if (cycle.mode !== 'sail') report.errors.push(`cycle ${n} ended in ${cycle.mode}${cycle.cityErr ? ' err=' + cycle.cityErr : ''}`);
     for (const k of ['boardOk', 'danceOk', 'stealthOk', 'landOk', 'treasureOk', 'cityOk']) if (!cycle[k]) report.errors.push(`cycle ${n} failed ${k}`);

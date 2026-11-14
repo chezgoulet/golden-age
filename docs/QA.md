@@ -67,8 +67,9 @@ governor, duel, dance, battle, stealth, land, treasure, retirement, final).
   p99 16.9 ms; a 432-game-hour compressed soak showed stable heap.
 * Port/boarding transitions: sync 33.4 ms and 0.9 ms respectively (no >50 ms
   hitches).
-* Long-run harnesses: `soak-10h.mjs` and `campaign-20h.mjs` validated at short
-  duration; literal 10/20-hour wall-clock runs require an unattended machine.
+* Long-run harnesses: `soak-10h.mjs` and `campaign-20h.mjs` are **running now**
+  against the real AMD GPU (`docs/qa/LONG_RUNS.md`, PIDs and logs). Short slices
+  already pass; reports appear at 10 h/20 h.
 * Playstyles: all five styles × Easy/Normal/Hard reach fame 126 / rank #1.
 * Endings: revenge, family, romance, retirement and failure epilogues.
 * Long-run harnesses: `soak-10h.mjs` and `campaign-20h.mjs` are runnable for

@@ -46,7 +46,7 @@ export function createTownGI(scene, portVisual, { night = false } = {}) {
 // GLSL effect and the WebGPU engine does not run it, so WebGPU keeps the sky
 // shader's volumetric-looking cloud/sun shading instead.
 export function createGodRays(scene, camera, engine) {
-  if (!engine || String(engine.name).toLowerCase().includes('webgpu')) return null;
+  if (!engine) return null;
   try {
     const sun = MeshBuilder.CreateSphere('godRaySun', { diameter: 90, segments: 8 }, scene);
     const mat = new StandardMaterial('godRaySunMat', scene);
