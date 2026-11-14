@@ -1,0 +1,11 @@
+{
+ "port": {
+  "buildMs": 29.4,
+  "giMs": 1.9,
+  "syncMs": 33.4
+ },
+ "boardingMs": 0.9,
+ "mode": "duel",
+ "pass": true,
+ "timestamp": "2026-11-14T03:21:48.847Z"
+}
