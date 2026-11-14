@@ -128,7 +128,7 @@ export class Simulation {
         const d = Math.hypot(dx, dz);
         if (d > 0.16) {
           const speedKts = 10;
-          const kmPerSec = speedKts * 0.000514 * 6;
+          const kmPerSec = speedKts * 0.000514 * 3.4 / 240;
           ship.x += (dx / d) * kmPerSec * dt;
           ship.z += (dz / d) * kmPerSec * dt;
           ship.heading = Math.atan2(dx, -dz);
@@ -143,7 +143,7 @@ export class Simulation {
         const dx = ps.x - ship.x, dz = ps.z - ship.z;
         const d = Math.hypot(dx, dz) || 1;
         const speedKts = (w.shipDefs[ship.shipId]?.speed || 8) * 0.6;
-        const kmPerSec = speedKts * 0.000514 * 6;
+        const kmPerSec = speedKts * 0.000514 * 3.4 / 240;
         ship.x += (dx / d) * kmPerSec * dt;
         ship.z += (dz / d) * kmPerSec * dt;
         ship.heading = Math.atan2(dx, -dz);
@@ -166,7 +166,7 @@ export class Simulation {
     ship.speed = speedKts;
     // World units are kilometres; 1 knot ≈ 0.000514 km/s. Apply a nav compression
     // factor so AI shipping visibly traverses the map.
-    const kmPerSec = speedKts * 0.000514 * 6;
+    const kmPerSec = speedKts * 0.000514 * 3.4 / 240;
     const step = kmPerSec * dt;
     ship.x += (dx / dist) * step;
     ship.z += (dz / dist) * step;
@@ -283,7 +283,7 @@ export class Simulation {
         while (diff > Math.PI) diff -= Math.PI * 2;
         while (diff < -Math.PI) diff += Math.PI * 2;
         ship.heading += clamp(diff, -0.06, 0.06);
-        const kmPerSec = (w.shipDefs[ship.shipId]?.speed || 8) * 0.000514 * 6;
+        const kmPerSec = (w.shipDefs[ship.shipId]?.speed || 8) * 0.000514 * 3.4 / 240;
         ship.x += Math.sin(ship.heading) * kmPerSec * 20;
         ship.z += -Math.cos(ship.heading) * kmPerSec * 20;
         return;

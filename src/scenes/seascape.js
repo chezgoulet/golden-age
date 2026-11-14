@@ -151,7 +151,7 @@ export class Seascape {
       entry.model.position.set(ship.x * KM, 0, ship.z * KM);
       const ocean = this.game.ocean;
       const h = ocean ? ocean.heightAt(ship.x, ship.z) : 0;
-      entry.model.position.y = h * 0.6;
+      entry.model.position.y = h * 0.75 + def.draft * 0.45;
       entry.model.rotation.y = -ship.heading;
       entry.model.rotation.z = Math.sin(world.time * 0.8 + ship.x * 5) * 0.03;
       entry.model.rotation.x = Math.sin(world.time * 0.6 + ship.z * 4) * 0.02;
@@ -413,7 +413,7 @@ export class Seascape {
     if (ps) {
       if (this.playerModel) {
         this.playerModel.visible = this.game.mode === 'sea';
-        this.playerModel.position.set(ps.x * KM, ps.y, ps.z * KM);
+        this.playerModel.position.set(ps.x * KM, ps.y + ps.def.draft * 0.55, ps.z * KM);
         this.playerModel.rotation.order = 'YXZ';
         this.playerModel.rotation.y = -ps.heading;
         this.playerModel.rotation.x = ps.pitch;
@@ -449,11 +449,11 @@ export class Seascape {
       if (input.consume('map')) game.ui.openMap();
     }
     // auto-centre behind ship while sailing
-    const targetYaw = -ps.heading;
+    const targetYaw = -ps.heading + 0.32;
     if (ps.speed > 2 && !game.aiming) yaw = lerpAngle(yaw, targetYaw, 1 - Math.exp(-0.6 * dt));
     cam.yaw = yaw; cam.pitch = pitch; cam.distance = distance;
     const d = distance * (1 + pitch * 0.3);
-    const target = new THREE.Vector3(ps.x * KM, ps.y + ps.def.length * 0.35, ps.z * KM);
+    const target = new THREE.Vector3(ps.x * KM, ps.y + ps.def.length * 0.45 + 3, ps.z * KM);
     const offset = new THREE.Vector3(
       -Math.sin(yaw) * d * Math.cos(pitch),
       d * Math.sin(pitch) + 2,

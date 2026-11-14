@@ -161,14 +161,14 @@ export class NavalCombat {
         const dist = Math.hypot(tx - origin.x, tz - origin.z);
         const t = dist / 95;
         aim.set(tx + (Math.random() - 0.5) * 9, 2.4 + (Math.random() - 0.5) * 2.5, tz + (Math.random() - 0.5) * 9);
-        // Simple ballistic lead
-        aim.y += 0.5 * 9.81 * t * t * 0.12;
+        // Compensate for gravity over the time of flight.
+        aim.y += 0.5 * 9.81 * t * t * 0.92;
       }
       const dir = aim.sub(origin).normalize();
       const speed = 95;
       game.seascape.spawnProjectile({
         x: origin.x, y: origin.y, z: origin.z,
-        vx: dir.x * speed, vy: dir.y * speed + 1.2, vz: dir.z * speed,
+        vx: dir.x * speed, vy: dir.y * speed + 0.2, vz: dir.z * speed,
         damage: (8 + def.maxGuns * 0.5) * shot.hull * (1 + game.skills().damage) * (game.world.player.specialty === 'Gunnery' ? 1.15 : 1),
         shot: this.shot, owner: 'player', fromPlayer: true,
         target: target ? target.id : null, radius: this.shot === 'round' ? 0.25 : 0.18, maxLife: 5,

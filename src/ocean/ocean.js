@@ -6,8 +6,8 @@ import * as THREE from 'three';
 import { OceanFFT } from './fft.js';
 import { clamp, lerp } from '../core/rng.js';
 
-const N = 64;
-const PATCH = 220; // metres of unique wave field before tiling
+const N = 128;
+const PATCH = 300; // metres of unique wave field before tiling
 
 const FULLSCREEN_VERT = /* glsl */`
 varying vec2 vUv;
@@ -118,7 +118,7 @@ vec2 revUv(vec2 uv){
   float n = uN;
   vec2 i = floor(uv * n);
   vec2 r = vec2(0.0);
-  for(int b=0;b<6;b++){ r = r*2.0 + mod(i,2.0); i = floor(i/2.0); }
+  for(int b=0;b<7;b++){ r = r*2.0 + mod(i,2.0); i = floor(i/2.0); }
   return (r + 0.5) / n;
 }
 float sampleH(vec2 world, float scale){
@@ -185,11 +185,11 @@ void main(){
   float n2 = noise(vWorld.xz * 1.7 - vec2(uTime * 0.17, uTime * 0.29));
   float n3 = noise(vWorld.xz * 0.11 + vec2(uTime * 0.05, -uTime * 0.04));
   vec3 ripple = normalize(vec3((n1 - 0.5) * 0.55 + (n2 - 0.5) * 0.35, 1.0, (n2 - 0.5) * 0.55 - (n1 - 0.5) * 0.25));
-  N = normalize(mix(N, ripple, 0.35));
+  N = normalize(mix(N, ripple, 0.55));
   vec3 L = normalize(uSunDir);
   float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 4.0);
-  fres = mix(0.025, 0.62, fres);
-  vec3 water = mix(uDeepColor, uShallowColor, clamp(vCrest * 0.16 + 0.32 + n3 * 0.2, 0.0, 1.0));
+  fres = mix(0.02, 0.5, fres);
+  vec3 water = mix(uDeepColor, uShallowColor, clamp(vCrest * 0.09 + 0.24 + n3 * 0.12, 0.0, 1.0));
   float caus = noise(vWorld.xz * 0.7 + uTime * 0.12);
   water += uSunColor * caus * 0.02;
   vec3 R = reflect(-V, N);
@@ -201,12 +201,13 @@ void main(){
   float glit = pow(max(dot(R, L), 0.0), 28.0) * 0.22;
   col += uSunColor * (spec + glit) * (0.7 + uStorm * 0.6);
   // Foam on crests and around steep faces
-  float foamNoise = noise(vWorld.xz * 0.9 + uTime * 0.18);
-  float foamNoise2 = noise(vWorld.xz * 3.1 - uTime * 0.35);
-  float crest = smoothstep(0.15, 1.4, vCrest);
-  float foam = smoothstep(0.66, 0.9, crest * 0.55 + foamNoise * 0.35 + foamNoise2 * 0.25 + uStorm * 0.28);
+  float foamNoise = noise(vWorld.xz * 2.1 + uTime * 0.42);
+  float foamNoise2 = noise(vWorld.xz * 5.3 - uTime * 0.7);
+  float crest = smoothstep(0.55, 1.7, vCrest - 0.15);
+  float foam = smoothstep(0.72, 0.98, crest * 0.52 + foamNoise * 0.26 + foamNoise2 * 0.14 + uStorm * 0.16);
+  foam *= smoothstep(0.45, 0.85, foamNoise2 + 0.18);
   foam = clamp(foam, 0.0, 1.0);
-  col = mix(col, uFoamColor, foam * 0.85);
+  col = mix(col, uFoamColor, foam * 0.7);
   // Distance fog
   float d = length(uCameraPos - vWorld);
   float fog = 1.0 - exp(-d * d * uFogDensity * uFogDensity);
@@ -275,8 +276,8 @@ export class Ocean {
       uSunDir: { value: new THREE.Vector3(0.5, 0.7, 0.3) },
       uSunColor: { value: new THREE.Color(0xfff0cf) },
       uSkyColor: { value: new THREE.Color(0x9fc8e0) },
-      uDeepColor: { value: new THREE.Color(0x0a3448) },
-      uShallowColor: { value: new THREE.Color(0x1a6a80) },
+      uDeepColor: { value: new THREE.Color(0x061f2e) },
+      uShallowColor: { value: new THREE.Color(0x0f4d5e) },
       uFoamColor: { value: new THREE.Color(0xdceff2) },
       uCameraPos: { value: new THREE.Vector3() },
       uFogDensity: { value: 0.00022 },
@@ -286,7 +287,7 @@ export class Ocean {
   }
   _initMeshes() {
     this.group = new THREE.Group();
-    const nearGeo = new THREE.PlaneGeometry(900, 900, 200, 200);
+    const nearGeo = new THREE.PlaneGeometry(900, 900, 150, 150);
     nearGeo.rotateX(-Math.PI / 2);
     this.near = new THREE.Mesh(nearGeo, new THREE.ShaderMaterial({
       vertexShader: OCEAN_VERT, fragmentShader: OCEAN_FRAG, uniforms: this.uniforms,
@@ -335,7 +336,7 @@ export class Ocean {
     let src = this.evolveRT, dst = this.pingA;
     this.fftMat.uniforms.uSign.value = 1;
     this.fftMat.uniforms.uTex.value = src.texture;
-    for (let stage = 0; stage < 6; stage++) {
+    for (let stage = 0; stage < 7; stage++) {
       this.fftMat.uniforms.uDir.value = 0;
       this.fftMat.uniforms.uStage.value = stage;
       this._quad.material = this.fftMat;
@@ -343,7 +344,7 @@ export class Ocean {
       [src, dst] = [dst, dst === this.pingA ? this.pingB : this.pingA];
       this.fftMat.uniforms.uTex.value = src.texture;
     }
-    for (let stage = 0; stage < 6; stage++) {
+    for (let stage = 0; stage < 7; stage++) {
       this.fftMat.uniforms.uDir.value = 1;
       this.fftMat.uniforms.uStage.value = stage;
       this._quad.material = this.fftMat;

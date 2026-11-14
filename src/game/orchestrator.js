@@ -44,7 +44,7 @@ export class Game {
     this.mode = 'menu';
     this.paused = true;
     this.inputEnabled = false;
-    this.cameraRig = { yaw: 0.6, pitch: 0.24, distance: 72 };
+    this.cameraRig = { yaw: 0.6, pitch: 0.18, distance: 66 };
     this.cameraShake = 0;
     this.combatNear = false;
     this.aiming = false;
