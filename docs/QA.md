@@ -65,7 +65,7 @@ governor, duel, dance, battle, stealth, land, treasure, retirement, final).
 * Cross-browser: Chromium WebGL2, Chromium WebGPU, Firefox, WebKit.
 * Performance/soak: real AMD RX 590 1080p high preset runs locked 60 fps with
   p99 16.9 ms; a 432-game-hour compressed soak showed stable heap.
-* Port/boarding transitions: sync 19.7 ms and 0.9 ms respectively (no >50 ms
+* Port/boarding transitions: sync 33.4 ms and 0.9 ms respectively (no >50 ms
   hitches).
 * Long-run harnesses: `soak-10h.mjs` and `campaign-20h.mjs` validated at short
   duration; literal 10/20-hour wall-clock runs require an unattended machine.
