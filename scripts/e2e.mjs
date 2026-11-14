@@ -60,6 +60,7 @@ try {
   await page.screenshot({ path: 'screenshots/map.png' });
   await page.evaluate(() => window.GOLDEN_AGE.ui.close());
 
+  log('nemesis', await page.evaluate(() => { const g = window.GOLDEN_AGE; const before = g.world.player.family.filter((f) => f.rescued).length; g.onNemesisDefeated('montalban'); return { rescuedBefore: before, rescuedAfter: g.world.player.family.filter((f) => f.rescued).length, defeated: g.world.nemeses.find((n) => n.id === 'montalban').defeated, fame: g.world.player.fame }; }));
   log('retire', await page.evaluate(async () => { const g = window.GOLDEN_AGE; g.world.player.fame = 92; g.retire(); await new Promise((r) => setTimeout(r, 500)); const overlay = g.ui.activeOverlay; const hall = g.ui.hallOfFame().length; g.ui.close(); g.startHeir(); await new Promise((r) => setTimeout(r, 800)); return { overlay, hall, generation: g.world.player.generation, era: g.world.eraId }; }));
   log('save/load', await page.evaluate(async () => { const g = window.GOLDEN_AGE; await g.saveGame(true); const gold = g.world.player.gold; g.world.player.gold = 1; await g.loadGame(); await new Promise((r) => setTimeout(r, 500)); return { goldBefore: gold, goldAfter: g.world.player.gold, mode: g.mode }; }));
 

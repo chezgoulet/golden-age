@@ -60,6 +60,7 @@ traderoute   {"ok":true,"routes":1,"profit":568}
 fasttravel   {"mode":"port","port":"havana","distanceKm":0.42}
 mutiny       {"mode":"port","goldLost":2670,"morale":45}
 duel         {"active":true,"mode":"port"}
+nemesis      {"rescuedBefore":0,"rescuedAfter":1,"defeated":true,"fame":61}
 retire       {"overlay":"retirement","hall":1,"generation":2,"era":"1680"}
 save/load    {"goldBefore":1229,"goldAfter":1229,"mode":"sea"}
 E2E OK — all modes exercised, 0 console errors
@@ -72,7 +73,7 @@ dialogue, ballroom, naval combat, chart, retirement.
 
 `npm run perf` at **1920 × 1080** on an AMD Radeon RX 590 (headless Chromium,
 Vulkan ANGLE). Run `npm run perf` for the current figure; the measured target is
-**60 FPS at sea and in port** with ~300–400 draw calls and ~160 k triangles.
+**60 FPS at sea and in port** with ~300 draw calls and ~130 k triangles.
 Techniques: merged static geometry, 3 km AI culling, no AI shadows, 64² FFT,
 1024² shadow map, 10 Hz HUD, on-demand panels.
 
