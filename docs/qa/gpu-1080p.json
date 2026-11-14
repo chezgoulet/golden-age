@@ -1,0 +1,41 @@
+{
+ "gpu": {
+  "webgpu": {
+   "vendor": "amd",
+   "architecture": "gcn-4",
+   "device": ""
+  },
+  "webgl": "ANGLE (AMD, Vulkan 1.4.318 (AMD Radeon RX 590 Series (RADV POLARIS10) (0x000067DF)), radv)",
+  "backend": "webgpu",
+  "engine": "WebGPU"
+ },
+ "viewport": "1920x1080",
+ "quality": "high",
+ "sea": {
+  "samples": 360,
+  "avgMs": 16.67,
+  "p50Ms": 16.7,
+  "p95Ms": 16.8,
+  "p99Ms": 16.9,
+  "maxMs": 17.2,
+  "fps": 60
+ },
+ "port": {
+  "samples": 361,
+  "avgMs": 16.67,
+  "p50Ms": 16.7,
+  "p95Ms": 16.8,
+  "p99Ms": 16.8,
+  "maxMs": 16.9,
+  "fps": 60
+ },
+ "gi": {
+  "probe": true,
+  "materials": 13,
+  "godRays": false,
+  "engine": "WebGPU"
+ },
+ "errors": [],
+ "timestamp": "2026-11-14T03:19:03.243Z",
+ "pass": true
+}

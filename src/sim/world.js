@@ -303,7 +303,7 @@ export class World {
 
   // ---- Persistence ----
   serialize() {
-    return JSON.parse(JSON.stringify({
+    return structuredClone({
       version: SAVE_VERSION,
       seed: this.seed,
       eraId: this.eraId,
@@ -331,7 +331,7 @@ export class World {
       _wageClock: this._wageClock || 0,
       _lastAgingDay: this._lastAgingDay,
       _lastPoliticsDay: this._lastPoliticsDay,
-    }));
+    });
   }
 
   static deserialize(data) {

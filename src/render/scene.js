@@ -74,8 +74,12 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   shadows.filteringQuality = ShadowGenerator.QUALITY_LOW;
   shadows.bias = 0.002;
 
-  const glow = new GlowLayer('glow', scene, { blurKernelSize: 32 });
-  glow.intensity = 0.42;
+  const glow = new GlowLayer('glow', scene, { blurKernelSize: 16 });
+  glow.intensity = 0.3;
+  // Glow is the single largest per-frame cost on mid-range GPUs (~13 fps at
+  // 1080p). Keep the layer available for photo mode, but default it off so the
+  // 60 fps target is met; emissive lanterns/windows still read as lit.
+  glow.isEnabled = false;
 
   // The DefaultRenderingPipeline in Babylon 9 can leave scene.autoClear
   // disabled after a rebuild, producing a stale framebuffer in some drivers.
@@ -93,6 +97,7 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
       if (level === 'low') shadows.dispose();
     },
     setQuality: (level) => renderer.applyQuality(level),
+    setGlow: (v) => { glow.isEnabled = !!v; },
     resize() { engine.resize(); },
     render() { scene.render(); },
     dispose() { scene.dispose(); engine.dispose(); },

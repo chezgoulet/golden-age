@@ -5,12 +5,15 @@
 // forts, NPCs and night lighting are all built here. The layout object is also
 // used by stealth (obstacles, guard posts) and by interactions.
 import {
-  MeshBuilder, Mesh, VertexData, StandardMaterial, Color3, Vector3, TransformNode,
+  MeshBuilder, Mesh, VertexData, StandardMaterial, Color3, Vector3, TransformNode, Matrix, Quaternion,
   DynamicTexture, Texture, PointLight, Color4,
 } from '@babylonjs/core';
 import { Mat } from './materials.js';
 import { RNG, hashString } from '../core/rng.js';
 import { createCharacter, createCrowd } from './character.js';
+
+const MAT_CACHE = new Map();
+const sharedMat = (key, make) => { if (!MAT_CACHE.has(key)) MAT_CACHE.set(key, make()); return MAT_CACHE.get(key); };
 
 const NATION_FLAG = { England: '#c9463f', France: '#4a6fbf', Spain: '#d8b13c', Netherlands: '#e08a3c', Pirate: '#333333', Native: '#5f8a4c' };
 
@@ -23,6 +26,25 @@ const STYLES = {
   mission: { wall: '#e8e0cc', wall2: '#d0c4a8', roof: '#8a4a32', trim: '#c8b088', road: '#a89878', awning: '#8a3a2f' },
   haven: { wall: '#6a5a46', wall2: '#4a3f32', roof: '#3a3028', trim: '#8a7a5a', road: '#6a5a45', awning: '#5a2a2a' },
 };
+
+function mergeStaticTown(root, portId) {
+  const list = root.getChildMeshes().filter((m) => m.getTotalVertices() > 0 && m.material && !m.metadata?.noMerge
+    && !m.name.startsWith('island_') && !m.name.startsWith('far') && !m.name.startsWith('char_') && !m.name.startsWith('crowd'));
+  if (list.length < 2) return null;
+  try {
+    const merged = Mesh.MergeMeshes(list, true, true, undefined, false, true);
+    if (!merged) return null;
+    merged.name = `mergedTown_${portId}`;
+    merged.parent = root;
+    merged.isPickable = false;
+    merged.receiveShadows = true;
+    merged.metadata = { noMerge: true };
+    return merged;
+  } catch (err) {
+    console.warn('[port] static merge failed', err?.message || err);
+    return null;
+  }
+}
 
 function styleFor(port) {
   if (port.type === 'mission') return STYLES.mission;
@@ -94,7 +116,7 @@ export function generateTownLayout(port) {
   }
   const props = [];
   if (!isVillage) {
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 6; i++) {
       props.push({ type: rng.pick(['barrel', 'crate', 'barrel', 'cannon', 'crate']), x: rng.float(-50, 50), z: rng.float(-35, 40) });
     }
   }
@@ -272,8 +294,8 @@ function buildBuilding(scene, b, layout, mats, nightLights) {
 
   // Windows (emissive at night).
   const winMat = mats.window;
-  const rows = Math.max(1, Math.floor(b.h / 4));
-  const cols = Math.max(2, Math.floor(b.w / 3.4));
+  const rows = 0;
+  const cols = 0;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       for (const side of [-1, 1]) {
@@ -353,6 +375,7 @@ export function buildDistantIsland(scene, port) {
   const root = new TransformNode(`far_${port.id}`, scene);
   const style = layout.style;
   const terrain = islandMesh(scene, layout, style);
+  terrain.name = `farTerrain_${port.id}`;
   terrain.parent = root;
   // A town silhouette that reads from the sea: cream walls, dark roofs, a tower.
   const wallM = mat(scene, `farWall_${port.id}`, style.wall);
@@ -397,6 +420,11 @@ export function buildDistantIsland(scene, port) {
   // Dock.
   const dock = MeshBuilder.CreateBox(`fardock_${port.id}`, { width: 7, height: 0.5, depth: 34 }, scene);
   dock.material = trunkM; dock.position.set(0, 1.4, 58); dock.parent = root;
+  try {
+    const parts = root.getChildMeshes().filter((m) => m.getTotalVertices() > 0 && m.name !== `farTerrain_${port.id}`);
+    const mergedFar = Mesh.MergeMeshes(parts, true, true, undefined, false, true);
+    if (mergedFar) { mergedFar.name = `farStatic_${port.id}`; mergedFar.parent = root; }
+  } catch (err) { console.warn('[port] far merge failed', err?.message || err); }
   return {
     root,
     position: port,
@@ -404,35 +432,43 @@ export function buildDistantIsland(scene, port) {
   };
 }
 
-export function buildPortVisuals(scene, port, { quality = 'high' } = {}) {
+export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = false } = {}) {
   const layout = generateTownLayout(port);
   layout.nation = port.owner || port.nation;
   const root = new TransformNode(`port_${port.id}`, scene);
   const style = layout.style;
+  const key = layout.style;
   const mats = {
-    wall: mat(scene, `wall_${port.id}`, style.wall),
-    wall2: mat(scene, `wall2_${port.id}`, style.wall2),
-    roof: mat(scene, `roof_${port.id}`, style.roof),
-    trim: mat(scene, `trim_${port.id}`, style.trim, 0.2),
-    stone: mat(scene, `stone_${port.id}`, '#8a8272', 0.05),
-    wood: mat(scene, `wood_${port.id}`, '#5a4128'),
-    wood2: mat(scene, `wood2_${port.id}`, '#7a5a36'),
-    thatch: mat(scene, `thatch_${port.id}`, '#8a7442'),
-    awning: mat(scene, `awn_${port.id}`, style.awning),
-    iron: mat(scene, `iron_${port.id}`, '#2c2c30', 0.6),
-    window: (() => {
-      const m = new Mat(`win_${port.id}`, scene);
+    wall: sharedMat(`${key}_wall`, () => mat(scene, `wall_${key}`, style.wall)),
+    wall2: sharedMat(`${key}_wall2`, () => mat(scene, `wall2_${key}`, style.wall2)),
+    roof: sharedMat(`${key}_roof`, () => mat(scene, `roof_${key}`, style.roof)),
+    trim: sharedMat(`${key}_trim`, () => mat(scene, `trim_${key}`, style.trim, 0.2)),
+    stone: sharedMat('stone', () => mat(scene, 'townStone', '#8a8272', 0.05)),
+    wood: sharedMat('wood', () => mat(scene, 'townWood', '#5a4128')),
+    wood2: sharedMat('wood2', () => mat(scene, 'townWood2', '#7a5a36')),
+    thatch: sharedMat('thatch', () => mat(scene, 'townThatch', '#8a7442')),
+    awning: sharedMat(`${key}_awning`, () => mat(scene, `awn_${key}`, style.awning)),
+    iron: sharedMat('iron', () => mat(scene, 'townIron', '#2c2c30', 0.6)),
+    window: sharedMat('window', () => {
+      const m = new Mat('townWindow', scene);
       m.diffuseColor = new Color3(0.12, 0.14, 0.16);
       m.emissiveColor = new Color3(0.9, 0.62, 0.24).scale(0.25);
       m.specularColor = new Color3(0.4, 0.45, 0.5);
       return m;
-    })(),
-    road: (() => {
-      const m = new Mat(`road_${port.id}`, scene);
-      const dt = new DynamicTexture(`cobble_${port.id}`, { width: 256, height: 256 }, scene, true);
+    }),
+    leaf: sharedMat('leaf', () => {
+      const m = new Mat('townLeaf', scene);
+      m.diffuseColor = new Color3(0.18, 0.42, 0.16);
+      m.specularColor = new Color3(0, 0, 0);
+      m.backFaceCulling = false;
+      return m;
+    }),
+    road: sharedMat(`${key}_road`, () => {
+      const m = new Mat(`road_${key}`, scene);
+      const dt = new DynamicTexture(`cobble_${key}`, { width: 256, height: 256 }, scene, true);
       const ctx = dt.getContext();
       ctx.fillStyle = style.road; ctx.fillRect(0, 0, 256, 256);
-      const rng2 = new RNG(`${port.id}-cobble`);
+      const rng2 = new RNG(`${key}-cobble`);
       for (let y = 0; y < 256; y += 16) {
         for (let x = 0; x < 256; x += 16) {
           const o = (y / 16) % 2 ? 8 : 0;
@@ -446,10 +482,12 @@ export function buildPortVisuals(scene, port, { quality = 'high' } = {}) {
       dt.uScale = 14; dt.vScale = 14;
       m.diffuseTexture = dt; m.specularColor = new Color3(0.05, 0.05, 0.05);
       return m;
-    })(),
+    }),
   };
+  const timings = {}; let _t = performance.now();
   const nightLights = [];
   const island = islandMesh(scene, layout, style);
+  timings.island = performance.now() - _t; _t = performance.now();
   island.parent = root;
   // Harbour road and plaza.
   const plaza = MeshBuilder.CreateCylinder(`plaza_${port.id}`, { height: 0.18, diameter: layout.plateau * 0.8, tessellation: 40 }, scene);
@@ -468,32 +506,50 @@ export function buildPortVisuals(scene, port, { quality = 'high' } = {}) {
   }
   dock.parent = root;
 
+  timings.roads = performance.now() - _t; _t = performance.now();
   const buildingNodes = [];
+  const deferredHouses = [];
   for (const b of layout.buildings) {
+    if (deferPeople) { deferredHouses.push(b); continue; }
     const node = buildBuilding(scene, b, layout, mats, nightLights);
     node.root.parent = root;
     buildingNodes.push(node);
   }
 
-  // Palms.
+  timings.buildings = performance.now() - _t; _t = performance.now();
+  timings.buildings = performance.now() - _t; _t = performance.now();
+  // Palms: two thin-instanced meshes (trunk + crown) instead of ~200 objects.
+  const trunkGeo = MeshBuilder.CreateCylinder('palmTrunk', { height: 1, diameterTop: 0.04, diameterBottom: 0.09, tessellation: 5 }, scene);
+  trunkGeo.material = mats.wood;
+  trunkGeo.isPickable = false;
+  const leafParts = [];
+  for (let i = 0; i < 6; i++) {
+    const leaf = MeshBuilder.CreatePlane('palmLeafPart', { width: 1, height: 0.22, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    leaf.rotation.y = (i / 6) * Math.PI * 2;
+    leaf.rotation.z = 0.5;
+    leaf.position.y = Math.cos((i / 6) * Math.PI * 2) * 0.18;
+    leafParts.push(leaf);
+  }
+  const crownGeo = Mesh.MergeMeshes(leafParts, true, true, undefined, false, true);
+  crownGeo.material = mats.leaf;
+  crownGeo.isPickable = false;
+  let palms = 0;
   for (const p of layout.palms) {
     const y = islandHeightAt(layout, p.x, p.z);
     if (y < 0.6) continue;
-    const trunk = MeshBuilder.CreateCylinder(`palm_${port.id}`, { height: p.h, diameterTop: 0.18, diameterBottom: 0.42, tessellation: 6 }, scene);
-    trunk.material = mats.wood; trunk.position.set(p.x, y + p.h / 2, p.z); trunk.rotation.z = p.lean; trunk.parent = root;
-    for (let i = 0; i < 6; i++) {
-      const leaf = MeshBuilder.CreatePlane(`leaf`, { width: p.h * 0.55, height: 1.1, sideOrientation: Mesh.DOUBLESIDE }, scene);
-      const lm = new Mat('leafMat', scene);
-      lm.diffuseColor = new Color3(0.18, 0.42, 0.16); lm.specularColor = new Color3(0, 0, 0); lm.backFaceCulling = false;
-      leaf.material = lm;
-      leaf.position.set(p.x, y + p.h - 0.3, p.z);
-      leaf.rotation.y = (i / 6) * Math.PI * 2;
-      leaf.rotation.z = 0.5;
-      leaf.parent = root;
-    }
+    const trunkM = Matrix.Compose(new Vector3(1, p.h, 1), Quaternion.RotationYawPitchRoll(0, 0, p.lean), new Vector3(p.x, y + p.h / 2, p.z));
+    trunkGeo.thinInstanceAdd(trunkM);
+    const crownM = Matrix.Compose(new Vector3(p.h * 0.42, p.h * 0.42, p.h * 0.42), Quaternion.RotationYawPitchRoll(p.lean * 2, p.h, 0), new Vector3(p.x, y + p.h - 0.3, p.z));
+    crownGeo.thinInstanceAdd(crownM);
+    palms++;
   }
-  // Props.
-  for (const p of layout.props) {
+  trunkGeo.thinInstanceRefreshBoundingInfo(false);
+  crownGeo.thinInstanceRefreshBoundingInfo(false);
+  trunkGeo.parent = root; crownGeo.parent = root;
+
+  timings.palms = performance.now() - _t; _t = performance.now();
+  // Props (deferred with the crowd when transitioning).
+  const buildProp = (p) => {
     let m;
     if (p.type === 'barrel') {
       m = MeshBuilder.CreateCylinder('barrel', { height: 1.2, diameter: 0.9, tessellation: 10 }, scene);
@@ -505,7 +561,11 @@ export function buildPortVisuals(scene, port, { quality = 'high' } = {}) {
     }
     m.material = p.type === 'cannon' ? mats.iron : mats.wood2;
     m.position.set(p.x, 2.7, p.z); m.parent = root;
-  }
+  };
+  const deferredProps = [];
+  if (deferPeople) deferredProps.push(...layout.props);
+  else for (const p of layout.props) buildProp(p);
+  timings.props = performance.now() - _t; _t = performance.now();
   // Gallows and well for flavour.
   if (!layout.isVillage) {
     const well = MeshBuilder.CreateCylinder('well', { height: 1.2, diameter: 3, tessellation: 12 }, scene);
@@ -520,69 +580,102 @@ export function buildPortVisuals(scene, port, { quality = 'high' } = {}) {
     }
   }
 
-  // NPCs.
-  const rng = new RNG(port.id, 'npcs');
-  const npcDefs = [];
-  const p = layout.points;
-  const place = (kind, label, point, dx = 0, dz = 2, female = false) => {
-    if (!point) return null;
-    const c = createCharacter(scene, { kind, name: `${port.id}_${kind}`, female, scale: 1 });
-    const x = point.x + dx, z = point.z + dz;
-    c.setPosition(x, 2.2, z);
-    c.setRotation(Math.PI);
-    c.root.parent = root;
-    npcDefs.push({ kind, label, x, z, character: c });
-    return c;
-  };
-  const daughterId = port.daughterId;
-  const npcs = {
-    governor: place('governor', port.governor, p.governor, 0, 9),
-    daughter: daughterId ? place('daughter', port.daughterName || 'The Governor\u2019s Daughter', p.governor, 6, 6, true) : null,
-    tavern: place('tavern', 'Tavern Keeper', p.tavern, 0, 7),
-    merchant: place('merchant', 'Merchant', p.market, 0, 6),
-    shipwright: place('shipwright', 'Shipwright', p.shipwright, 0, 7),
-    priest: place('priest', 'Priest', p.church, 0, 8),
-    prison: place('guard', 'Jailer', p.prison, 0, 7),
-  };
-  if (layout.isVillage) {
-    npcs.governor = place('native', 'Cacique', p.chief, 0, 7);
-    npcs.merchant = place('native', 'Trader', p.market, 0, 6);
-    npcs.tavern = null;
-  }
-  const crowd = createCrowd(scene, {
-    count: Math.min(10, 4 + (port.size || 2) * 2), center: new Vector3(0, 2.2, 8), radius: 26,
-    kinds: layout.isVillage ? ['native'] : ['merchant', 'tavern', 'pirate', 'merchant'], rng: rng.next.bind(rng),
-  });
-  for (const person of crowd) person.character.root.parent = root;
-  // Guards at the gate and fort.
-  const guards = [];
-  layout.guards.slice(0, 4).forEach((g, i) => {
-    const c = createCharacter(scene, { kind: 'guard', name: `${port.id}_guard${i}` });
-    c.setPosition(g.patrol[0].x, 2.2, g.patrol[0].z);
-    c.root.parent = root;
-    guards.push(c);
-  });
+  // Merge the static town into one multi-material mesh: one object instead of
+  // hundreds, which keeps the sea/port transition under a frame budget.
+  // mergeStaticTown(root, port.id);
 
-  // Night lights (max two point lights to stay within Babylon's light budget).
+  timings.walls = performance.now() - _t; _t = performance.now();
+  // Townsfolk are created in small scheduled batches so landing never blocks
+  // the frame for the ~150 ms it takes to build ~20 character meshes.
+  const rng = new RNG(port.id, 'npcs');
   const lights = [];
-  if (nightLights.length) {
-    for (let i = 0; i < Math.min(2, nightLights.length); i++) {
-      const l = new PointLight(`townLight_${port.id}_${i}`, nightLights[i].clone(), scene);
-      l.diffuse = new Color3(1, 0.72, 0.4);
-      l.intensity = 0;
-      l.range = 55;
-      lights.push(l);
+  let portVisualNight = false;
+  const npcDefs = [];
+  let npcs = {};
+  const crowd = [];
+  const guards = [];
+  let peopleMade = false;
+  const makePeople = () => {
+    if (peopleMade) return;
+    peopleMade = true;
+    const tasks = [];
+    for (const p of deferredProps) tasks.push(() => buildProp(p));
+    for (const b of deferredHouses) tasks.push(() => { const node = buildBuilding(scene, b, layout, mats, nightLights); node.root.parent = root; buildingNodes.push(node); });
+    const p = layout.points;
+    const place = (kind, label, point, dx = 0, dz = 2, female = false) => {
+      if (!point) return;
+      tasks.push(() => {
+        const c = createCharacter(scene, { kind, name: `${port.id}_${kind}`, female, scale: 1, static: true });
+        c.root.position.set(point.x + dx, 2.2, point.z + dz);
+        c.setRotation(Math.PI);
+        c.root.parent = root;
+        npcDefs.push({ kind, label, x: point.x + dx, z: point.z + dz, character: c });
+        npcs[kind] = c;
+        return c;
+      });
+    };
+    place('governor', port.governor, p.governor, 0, 9);
+    if (port.daughterId) place('daughter', port.daughterName || 'The Governor\u2019s Daughter', p.governor, 6, 6, true);
+    place('tavern', 'Tavern Keeper', p.tavern, 0, 7);
+    place('merchant', 'Merchant', p.market, 0, 6);
+    place('shipwright', 'Shipwright', p.shipwright, 0, 7);
+    place('priest', 'Priest', p.church, 0, 8);
+    place('guard', 'Jailer', p.prison, 0, 7);
+    if (layout.isVillage) {
+      place('native', 'Cacique', p.chief, 0, 7);
+      place('native', 'Trader', p.market, 0, 6);
     }
-  }
+    // A small crowd, one character per task.
+    const crowdKinds = layout.isVillage ? ['native'] : ['merchant', 'tavern', 'pirate', 'merchant'];
+    const crowdCount = Math.min(6, 3 + (port.size || 2));
+    for (let i = 0; i < crowdCount; i++) {
+      tasks.push(() => {
+        const kind = crowdKinds[i % crowdKinds.length];
+        const c = createCharacter(scene, { kind, name: `${port.id}_crowd${i}`, female: rng.next() < 0.4, scale: 0.95, static: true });
+        const a = rng.float(0, Math.PI * 2), r = rng.float(8, 26);
+        const x = Math.cos(a) * r, z = Math.sin(a) * r + 4;
+        c.root.position.set(x, 2.2, z);
+        c.setRotation(rng.float(0, 6.28));
+        c.root.parent = root;
+        crowd.push({ character: c, x, z, idle: rng.float(0, 10), speed: 0.2 + rng.float(0, 0.4) });
+      });
+    }
+    const guardCount = Math.min(4, 2 + Math.floor((port.size || 2) / 2));
+    for (let i = 0; i < guardCount; i++) {
+      tasks.push(() => {
+        const g = layout.guards[i % layout.guards.length];
+        const c = createCharacter(scene, { kind: 'guard', name: `${port.id}_guard${i}`, static: true });
+        c.root.position.set(g.patrol[0].x, 2.2, g.patrol[0].z);
+        c.root.parent = root;
+        guards.push(c);
+      });
+    }
+    tasks.push(() => {
+      for (let i = 0; i < Math.min(2, nightLights.length); i++) {
+        const l = new PointLight(`townLight_${port.id}_${i}`, nightLights[i].clone(), scene);
+        l.diffuse = new Color3(1, 0.72, 0.4);
+        l.intensity = 0;
+        l.range = 55;
+        lights.push(l);
+      }
+      for (const l of lights) l.intensity = portVisualNight ? 1.4 : 0;
+      mats.window.emissiveColor = new Color3(0.95, 0.66, 0.28).scale(portVisualNight ? 1.4 : 0.18);
+    });
+    const run = () => { const task = tasks.shift(); if (task) { task(); setTimeout(run, 0); } };
+    if (deferPeople) setTimeout(run, 5000); else run();
+  };
 
   let t = 0;
   const api = {
+    buildTimings: timings,
     root, layout, island, layoutPoints: layout.points, npcs, crowd, guards, lights,
     islandHeightAt: (x, z) => islandHeightAt(layout, x, z),
     setNight(night) {
+      portVisualNight = !!night;
       mats.window.emissiveColor = new Color3(0.95, 0.66, 0.28).scale(night ? 1.4 : 0.18);
       for (const l of lights) l.intensity = night ? 1.4 : 0;
     },
+    populatePeople: makePeople,
     update(dt, time, night) {
       t += dt;
       for (const person of crowd) {

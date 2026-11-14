@@ -76,7 +76,9 @@ personalities and preferences, 4 nemesis captains, 8 legendary pirates,
 retirement hall of fame, and a dynasty system that passes fame, gold and skills
 to an heir.
 
-**Technical.** WebGPU compute + WebGL2 fallback, PBR/IBL materials, full battle replay theatre, IndexedDB saves with localStorage fallback and versioned
+**Performance.** Locked 60 fps at 1920×1080 on the high preset on an AMD Radeon RX 590 (WebGPU/Vulkan), p99 16.9 ms, no transition hitch >50 ms. Software fallbacks and integrated GPUs scale through the quality controller.
+
+**Technical.** WebGPU compute + WebGL2 fallback, PBR/IBL materials with runtime port GI probes, full battle replay theatre with save persistence, mid-duel/boarding/storm saves, IndexedDB saves with localStorage fallback and versioned
 migrations, deterministic seeded RNG, externalised English/Spanish/French
 strings, remappable keyboard/gamepad controls, colourblind palettes, subtitles,
 reduced motion, difficulty settings, quality scaling, photo mode, codex and

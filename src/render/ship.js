@@ -257,6 +257,20 @@ export function buildShipMesh(scene, classId, { nation = 'England', nameKey = 'a
     crew.push(c);
   }
 
+  // Merge static ship parts (hull, castle, guns, masts, crew, lantern) into a
+  // small number of draw objects; only sails/flag/pennant stay separate for
+  // animation. This recovers ~2-3 fps at 1080p on mid-range GPUs.
+  const staticParts = root.getChildMeshes().filter((m) => m !== hull || true).filter((m) => !m.name.startsWith('sail') && !m.name.startsWith('flag') && !m.name.startsWith('pennant'));
+  try {
+    const mergedParts = Mesh.MergeMeshes(staticParts.filter((m) => m.getTotalVertices() > 0), true, true, undefined, false, true);
+    if (mergedParts) {
+      mergedParts.name = `shipStatic_${nameKey}`;
+      mergedParts.parent = root;
+      mergedParts.isPickable = true;
+      mergedParts.receiveShadows = true;
+    }
+  } catch (err) { console.warn('[ship] static merge failed', err?.message || err); }
+
   return {
     root, hull, sails, masts, flag, pennant, crew, cls,
     setNation(n) {

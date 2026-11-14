@@ -1,7 +1,7 @@
 // Procedural characters. Low-poly but characterful: period coats, tricornes,
 // skirts, periwigs and facial animation (blink/talk) driven by transforms.
 // One model serves the captain, townsfolk, governors, daughters and guards.
-import { MeshBuilder, StandardMaterial, Color3, TransformNode, Vector3 } from '@babylonjs/core';
+import { MeshBuilder, StandardMaterial, Color3, TransformNode, Vector3, Mesh } from '@babylonjs/core';
 import { Mat } from './materials.js';
 
 const PALETTES = {
@@ -20,7 +20,25 @@ const PALETTES = {
   noble: { coat: '#4a2a4a', trim: '#e8d6b0', skin: '#d8a882', hat: '#2a1a2a' },
 };
 
-export function createCharacter(scene, { kind = 'captain', name = 'figure', color = null, scale = 1, female = false } = {}) {
+const STATIC_TEMPLATES = new Map();
+
+export function createCharacter(scene, { kind = 'captain', name = 'figure', color = null, scale = 1, female = false, static: isStatic = false } = {}) {
+  const staticKey = isStatic ? `${kind}_${female}_${color || ''}` : null;
+  if (staticKey && STATIC_TEMPLATES.has(staticKey)) {
+    const root = new TransformNode(`char_${name}_${Math.floor(Math.random() * 1e6)}`, scene);
+    root.scaling.setAll(scale);
+    const clone = STATIC_TEMPLATES.get(staticKey).clone(`static_${name}`);
+    clone.parent = root;
+    clone.isPickable = false;
+    let t = Math.random() * 10;
+    return {
+      root, arms: [], legs: [], eyes: [], head: null,
+      setPosition(x, y, z) { root.position.set(x, y, z); },
+      setRotation(y) { root.rotation.y = y; },
+      update(dt, moving = 0) { t += dt; root.position.y += Math.sin(t * 2 + moving * 6) * 0.004 * (moving > 0.1 ? 1 : 0.15); },
+      dispose() { root.dispose(false, true); },
+    };
+  }
   const pal = { ...(PALETTES[kind] || PALETTES.captain) };
   if (color) pal.coat = color;
   const root = new TransformNode(`char_${name}_${Math.floor(Math.random() * 1e6)}`, scene);
@@ -92,12 +110,31 @@ export function createCharacter(scene, { kind = 'captain', name = 'figure', colo
   root.scaling.setAll(scale);
   let t = Math.random() * 10;
   let walk = 0;
+  if (isStatic) {
+    const merged = Mesh.MergeMeshes(root.getChildMeshes().filter((m) => m.getTotalVertices() > 0), true, true, undefined, false, true);
+    if (merged && staticKey) {
+      merged.parent = null;
+      merged.setEnabled(false);
+      merged.isPickable = false;
+      STATIC_TEMPLATES.set(staticKey, merged);
+      const clone = merged.clone(`static_${name}`);
+      clone.parent = root;
+      clone.isPickable = false;
+    } else if (merged) {
+      merged.parent = root;
+      merged.isPickable = false;
+    }
+  }
   return {
     root, arms, legs, eyes, head,
     setPosition(x, y, z) { root.position.set(x, y, z); },
     setRotation(y) { root.rotation.y = y; },
     update(dt, moving = 0, talking = 0) {
       t += dt;
+      if (isStatic) {
+        root.position.y += Math.sin(t * 2 + moving * 6) * 0.004 * (moving > 0.1 ? 1 : 0.15);
+        return;
+      }
       walk += dt * (2 + moving * 8);
       const swing = Math.sin(walk) * moving * 0.55;
       legs[0].rotation.x = swing;
@@ -114,19 +151,23 @@ export function createCharacter(scene, { kind = 'captain', name = 'figure', colo
   };
 }
 
+const CHAR_MATS = new Map();
 function mat(scene, name, hex, gloss = 0.1) {
+  const k = `${hex}_${gloss}`;
+  if (CHAR_MATS.has(k)) return CHAR_MATS.get(k);
   const m = new Mat(name, scene);
   m.diffuseColor = Color3.FromHexString(hex);
   m.specularColor = new Color3(gloss, gloss, gloss * 1.05);
   m.specularPower = 24;
+  CHAR_MATS.set(k, m);
   return m;
 }
 
-export function createCrowd(scene, { count = 8, center = new Vector3(0, 0, 0), radius = 20, kinds = ['merchant', 'tavern', 'pirate'], rng = Math.random } = {}) {
+export function createCrowd(scene, { count = 8, center = new Vector3(0, 0, 0), radius = 20, kinds = ['merchant', 'tavern', 'pirate'], rng = Math.random, static: isStatic = false } = {}) {
   const people = [];
   for (let i = 0; i < count; i++) {
     const kind = kinds[Math.floor(rng() * kinds.length)];
-    const c = createCharacter(scene, { kind, name: `crowd${i}`, female: rng() < 0.45, scale: 0.95 });
+    const c = createCharacter(scene, { kind, name: `crowd${i}`, female: rng() < 0.45, scale: 0.95, static: isStatic });
     const a = rng() * Math.PI * 2, r = radius * (0.3 + rng() * 0.7);
     const x = center.x + Math.cos(a) * r, z = center.z + Math.sin(a) * r;
     c.setPosition(x, center.y, z);
@@ -134,4 +175,20 @@ export function createCrowd(scene, { count = 8, center = new Vector3(0, 0, 0), r
     people.push({ character: c, x, z, idle: rng() * 10, speed: 0.2 + rng() * 0.5 });
   }
   return people;
+}
+
+
+// Warm one static template of each town archetype at startup so the first
+// landing never pays PBR pipeline-compilation cost mid-transition.
+export function prewarmCharacters(scene) {
+  const kinds = ['merchant', 'tavern', 'pirate', 'governor', 'guard', 'priest', 'shipwright', 'native', 'daughter'];
+  const roots = [];
+  for (const kind of kinds) {
+    try {
+      const c = createCharacter(scene, { kind, name: `prewarm_${kind}`, static: true, female: kind === 'daughter' });
+      c.root.position.set(kinds.indexOf(kind) * 3, -420, 0);
+      roots.push(c.root);
+    } catch { /* non-fatal */ }
+  }
+  setTimeout(() => { for (const r of roots) r.setEnabled(false); }, 800);
 }

@@ -63,8 +63,12 @@ governor, duel, dance, battle, stealth, land, treasure, retirement, final).
 * Browser: boot, all modes, UI panels, no page errors, screenshots.
 * WebGPU compute: WGSL compilation, dispatch, readback, GPU FFT vs CPU parity.
 * Cross-browser: Chromium WebGL2, Chromium WebGPU, Firefox, WebKit.
-* Performance/soak: 1080p frame sampling and a 432-game-hour compressed soak
-  (heap stable); software WebGPU measured 46.6 fps at 1080p.
+* Performance/soak: real AMD RX 590 1080p high preset runs locked 60 fps with
+  p99 16.9 ms; a 432-game-hour compressed soak showed stable heap.
+* Port/boarding transitions: sync 19.7 ms and 0.9 ms respectively (no >50 ms
+  hitches).
+* Long-run harnesses: `soak-10h.mjs` and `campaign-20h.mjs` validated at short
+  duration; literal 10/20-hour wall-clock runs require an unattended machine.
 * Playstyles: all five styles × Easy/Normal/Hard reach fame 126 / rank #1.
 * Endings: revenge, family, romance, retirement and failure epilogues.
 * Long-run harnesses: `soak-10h.mjs` and `campaign-20h.mjs` are runnable for

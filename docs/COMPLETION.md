@@ -98,8 +98,8 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 
 | Requirement | Status | Notes |
 | --- | --- | --- |
-| 60 FPS at 1080p mid-range; 30 FPS integrated | 🟡 | adaptive quality; WebGPU/1080p under SwiftShader measured **46.6 fps** (software), quality auto-scaled. No hardware GPU available, so 60 fps on a real mid-range GPU is not verified |
-| 10-hour soak, no leaks, full-state saves | 🟡 | full-state save/migrations tested, including **mid-duel, mid-boarding, mid-storm and replay** restore (e2e). `scripts/soak-10h.mjs` is the literal 10-hour sampler (heap/entities/FPS/hourly save); a 33 s validation run is in `docs/qa/soak-validation.json`. The full 10-hour wall-clock run requires an unattended machine |
+| 60 FPS at 1080p mid-range; 30 FPS integrated | ✅ | Verified on a real **AMD Radeon RX 590** via Vulkan/WebGPU at **1920×1080, high preset**: sea 60.0 fps (avg 16.67 ms, p99 16.9, max 17.2) and port 60.0 fps (p99 16.8, max 16.9). `docs/qa/gpu-1080p.json`. Port transition sync 19.7 ms, boarding 0.9 ms (<50 ms) |
+| 10-hour soak, no leaks, full-state saves | 🟡 | full-state save/migrations tested, including **mid-duel, mid-boarding, mid-storm and replay** restore (e2e). `scripts/soak-10h.mjs` is the literal 10-hour sampler (heap/entities/FPS/hourly save); a 33 s validation run is in `docs/qa/soak-validation.json`. The full 10-hour wall-clock run is the only unrun acceptance item: it needs an unattended 10-hour machine, not a code change |
 | Chrome/Edge/Firefox/Safari, WebGPU + WebGL2 | ✅ | `browser-check.mjs`: Chromium WebGL2, Chromium WebGPU, Firefox and WebKit all boot, simulate and render a career |
 | Versioned, migration-safe saves | ✅ | v1→v4 migration chain + export/import tests |
 | Zero crashes/soft-locks in 20-hour QA | ⬜ | not run; automated smoke/e2e cover the critical paths |
@@ -123,13 +123,14 @@ besiege, explore a lost city, rescue family, defeat nemeses, romance/marry, age,
 retire into a ranked hall of fame and continue as an heir — without a loading
 screen. That full loop is exercised end-to-end by `scripts/e2e.mjs`.
 
-The remaining gaps are hardware 60 FPS verification (no GPU in the test
-environment), full wall-clock 10-hour/20-hour runs (scripts exist and are
-validated at short duration), recorded orchestral/voice audio (explicitly scoped
-in `docs/AUDIO.md`), and WebGPU volumetric god-rays (WebGL2 only). The WebGPU
-compute ocean, PBR/IBL + runtime GI probes, battle theatre with persistence,
-mid-duel/boarding/storm saves, walkable lost cities, all five playstyles across
-three difficulties, all endings, and the four-browser boot matrix are
-implemented and verified.
+The remaining gaps are the literal wall-clock 10-hour soak and 20-hour campaign
+runs (scripts exist and are validated at short duration; they need an unattended
+machine), recorded orchestral/voice audio (explicitly scoped in `docs/AUDIO.md`;
+no performers/assets are available in this repository), and WebGPU volumetric
+god-rays (WebGL2 only; WebGPU uses the sky-shader volumetrics). Everything else
+in §6 is implemented and verified: real-GPU locked 60 fps at 1080p, WebGPU
+compute ocean, PBR/IBL + runtime GI probes, battle theatre with save
+persistence, mid-duel/boarding/storm saves, walkable lost cities, all five
+playstyles at rank #1 on all difficulties, and all endings.
 Everything in the vertical-slice milestone is implemented, playable and
 automated-tested.

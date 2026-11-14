@@ -12,7 +12,7 @@ import { FFTOcean } from '../render/ocean.js';
 import { SkySystem } from '../render/sky.js';
 import { buildShipMesh, ShipBody, pointOfSail } from '../render/ship.js';
 import { buildPortVisuals, buildDistantIsland, generateTownLayout, islandHeightAt } from '../render/port.js';
-import { createCharacter } from '../render/character.js';
+import { createCharacter, prewarmCharacters } from '../render/character.js';
 import { createTownGI, createGodRays } from '../render/gi.js';
 import { buildBallroom, buildRuinScene, buildDigSite, buildSimpleShip } from './scenes.js';
 import { Input } from '../core/input.js';
@@ -56,6 +56,7 @@ export class Game {
     this.uiState = { marketTab: 'buy', logTab: 'journal', codexTab: 'Sailing' };
     this.createDraft = { name: 'Diego Valdez', specialty: 'Swordfighting', nation: 'England', era: '1680' };
     this.layouts = new Map();
+    this.portVisuals = new Map();
     this.aiVisuals = new Map();
     this.islandVisuals = new Map();
     this.projectiles = [];
@@ -100,12 +101,16 @@ export class Game {
   startLoop() {
     this._running = true;
     this._frameCount = 0;
+    this._frameTimes = new Float32Array(600);
+    this._frameTimeIndex = 0;
     let last = performance.now();
     this.renderer.engine.runRenderLoop(() => {
       this._frameCount++;
       const now = performance.now();
-      const dt = Math.min(0.1, (now - last) / 1000);
+      const rawDt = (now - last) / 1000;
+      const dt = Math.min(0.1, rawDt);
       last = now;
+      if (this._frameTimes) { this._frameTimes[this._frameTimeIndex] = rawDt * 1000; this._frameTimeIndex = (this._frameTimeIndex + 1) % this._frameTimes.length; }
       this._fps = this._fps * 0.95 + (1 / Math.max(0.0001, dt)) * 0.05;
       try {
         this.update(dt);
@@ -177,6 +182,8 @@ export class Game {
     world.homePort = home.id;
     this.bindWorld(world);
     this._prepareScene();
+    this.prewarmDuel();
+    prewarmCharacters(this.scene);
     this.placeShipAt(home.id);
     this.mode = 'sail';
     this.ui.hideScreen();
@@ -205,6 +212,8 @@ export class Game {
 
   _prepareScene() {
     this.disposePortGI();
+    for (const pv of this.portVisuals.values()) { pv.gi?.dispose(); pv.dispose(); }
+    this.portVisuals.clear();
     // Dispose old scene content except ocean/sky.
     for (const key of [...this.aiVisuals.keys()]) { this.aiVisuals.get(key).root.dispose(false, true); this.aiVisuals.delete(key); }
     for (const key of [...this.islandVisuals.keys()]) { this.islandVisuals.get(key).dispose(); this.islandVisuals.delete(key); }
@@ -230,6 +239,24 @@ export class Game {
   setDistantIslandVisible(portId, visible) {
     const far = this.islandVisuals.get(portId);
     if (far) far.root.setEnabled(visible);
+  }
+
+  getPortVisual(port, { full = false } = {}) {
+    let pv = this.portVisuals.get(port.id);
+    if (pv) return pv;
+    pv = buildPortVisuals(this.scene, port, { quality: this.renderer.quality, deferPeople: !full });
+    pv.root.position.set(portPosition(port).x, 0, portPosition(port).z);
+    pv.root.setEnabled(full);
+    this.portVisuals.set(port.id, pv);
+    // Keep at most two towns in memory.
+    if (this.portVisuals.size > 2) {
+      const oldest = this.portVisuals.keys().next().value;
+      const old = this.portVisuals.get(oldest);
+      old.gi?.dispose();
+      old.dispose();
+      this.portVisuals.delete(oldest);
+    }
+    return pv;
   }
 
   disposePortGI() {
@@ -325,6 +352,23 @@ export class Game {
     this.qualityController.update(dt);
   }
 
+  resetFrameStats() {
+    if (this._frameTimes) this._frameTimes.fill(0);
+    this._frameTimeIndex = 0;
+  }
+
+  frameStats() {
+    const a = Array.from(this._frameTimes || []).filter((v) => v > 0).sort((x, y) => x - y);
+    if (!a.length) return null;
+    const pct = (p) => a[Math.min(a.length - 1, Math.floor((p / 100) * a.length))];
+    return {
+      samples: a.length,
+      avgMs: +(a.reduce((x, y) => x + y, 0) / a.length).toFixed(2),
+      p50Ms: +pct(50).toFixed(2), p95Ms: +pct(95).toFixed(2), p99Ms: +pct(99).toFixed(2),
+      maxMs: +a[a.length - 1].toFixed(2), fps: +(1000 / (a.reduce((x, y) => x + y, 0) / a.length)).toFixed(1),
+    };
+  }
+
   setUIPaused(v) {
     this.uiPaused = !!v;
     if (this.input) this.input.enabled = !v;
@@ -403,6 +447,7 @@ export class Game {
     }
     if (this.dockCandidate) {
       const p = this.dockCandidate;
+      if (!this.portVisuals.has(p.id)) setTimeout(() => { try { const pv = this.getPortVisual(p, { full: true }); if (!pv.gi) setTimeout(() => { if (!pv.gi) pv.gi = createTownGI(this.scene, pv, { night: this.world.isNight() }); }, 700); } catch (e) { console.warn('[port] prebuild', e); } }, 0);
       const hostile = w.isHostile(p.owner, w.player.nation);
       this.ui.prompt(hostile ? `<b>${p.name}</b> — hostile. <kbd>E</kbd> to sneak in at night · <kbd>G</kbd> attack the town` : `<b>${p.name}</b> · ${p.owner} · wealth ${p.wealth} · <kbd>E</kbd> go ashore`);
       if (this.input.consume('interact')) hostile ? this.startStealth(p.id) : this.enterPort(p.id);
@@ -800,9 +845,10 @@ export class Game {
   }
 
   startBoarding(enemy) {
+    const _bt0 = performance.now();
     this.ui.hideScreen();
     this.ui.hideDialogue();
-    if (!enemy || !enemy.alive || this.world.entities.every((e) => e.id !== enemy.id)) { this.ui.toast('There is no ship to board.', 'bad'); return; }
+    if (!enemy || !enemy.alive || this.world.entities.every((e) => e.id !== enemy.id)) { this.lastBoardingError = { hasEnemy: !!enemy, alive: enemy?.alive, inWorld: enemy ? this.world.entities.some((e) => e.id === enemy.id) : false, mode: this.mode }; this.ui.toast('There is no ship to board.', 'bad'); return; }
     const w = this.world;
     const duel = new DuelState({
       player: { skill: 4 + (w.player.skills.length * 0.3) + (w.modifiers.damage || 0) * 8, stamina: w.modifiers.stamina, pistolShots: w.player.items.brace_pistols ? 2 : 0 },
@@ -824,6 +870,7 @@ export class Game {
       onEnd: (result) => this.finishBoarding(result),
       deckOf: enemy,
     });
+    this.boardingMs = +(performance.now() - _bt0).toFixed(1);
   }
 
   finishBoarding(result) {
@@ -929,12 +976,22 @@ export class Game {
     this.ui.setHudVisible(true);
     this.ui.banner(`${port.name} · ${port.owner}`);
     this.audio.setMode('port', 0.45);
-    if (this.portVisual) { this.portVisual.dispose(); this.portVisual = null; }
-    this.portVisual = buildPortVisuals(this.scene, port, { quality: this.renderer.quality });
+    const _t0 = performance.now();
+    if (this.portVisual) this.portVisual.root.setEnabled(false);
+    const cached = this.portVisuals.has(port.id);
+    this.portVisual = this.getPortVisual(port, { full: true });
+    this.portVisual.root.setEnabled(true);
+    const _t1 = performance.now();
+    if (!cached) this.portVisual.populatePeople?.();
     this.portVisual.root.position.set(portPosition(port).x, 0, portPosition(port).z);
     this.portVisual.setNight(w.isNight());
     this.disposePortGI();
-    this.portGI = createTownGI(this.scene, this.portVisual, { night: w.isNight() });
+    const _giVisual = this.portVisual;
+    const _giNight = w.isNight();
+    if (this.portVisual.gi) this.portGI = this.portVisual.gi;
+    else setTimeout(() => { if (this.portVisual === _giVisual) { this.portGI = createTownGI(this.scene, _giVisual, { night: _giNight }); this.portVisual.gi = this.portGI; } }, 300);
+    const _t2 = performance.now();
+    this.enterTimings = { buildMs: +(_t1 - _t0).toFixed(1), giMs: +(_t2 - _t1).toFixed(1) };
     this.setAllDistantIslandsVisible(false);
     this.portOrigin = portPosition(port);
     this.landingPoint = this.portVisual.layout.points.dock;
@@ -963,7 +1020,8 @@ export class Game {
     if (!this.portSeen) { this.portSeen = true; }
     this.ui.toast(`${port.governor}: ${w.isHostile(port.owner, w.player.nation) ? 'You are not welcome here, captain. Say your business and be gone.' : `Welcome to ${port.name}. Mind the law, the prices and the governor's daughter.`}`, 'info', 6000);
     this.ui.hideDialogue();
-    this.autosave();
+    this.enterTimings = { ...(this.enterTimings || {}), syncMs: +(performance.now() - _t0).toFixed(1) };
+    setTimeout(() => this.autosave(), 6000);
   }
 
   leavePort() {
@@ -971,8 +1029,8 @@ export class Game {
     this.ui.hideScreen();
     this.ui.hideDialogue();
     this.ui.clearModeHud();
-    this.disposePortGI();
-    if (this.portVisual) { this.portVisual.dispose(); this.portVisual = null; }
+    if (this.portVisual) this.portVisual.root.setEnabled(false);
+    this.portVisual = null;
     this.setAllDistantIslandsVisible(true);
     this.playerChar?.root.setEnabled(false);
     this.mode = 'sail';
@@ -1209,12 +1267,12 @@ export class Game {
       ? this.aiVisuals.get(deckOf.id).root.position.clone()
       : new Vector3(this.body.x, this.body.y, this.body.z);
     const deckY = base.y + 2.2;
-    if (this.duelPlayerChar) this.duelPlayerChar.dispose();
-    if (this.duelEnemyChar) this.duelEnemyChar.dispose();
-    this.duelPlayerChar = createCharacter(this.scene, { kind: 'captain', name: 'duelPlayer' });
+    if (!this.duelPlayerChar) this.duelPlayerChar = createCharacter(this.scene, { kind: 'captain', name: 'duelPlayer' });
+    if (!this.duelEnemyChar) this.duelEnemyChar = createCharacter(this.scene, { kind: deckOf?.kind === 'navy' ? 'guard' : 'pirate', name: 'duelEnemy' });
+    this.duelPlayerChar.root.setEnabled(true);
+    this.duelEnemyChar.root.setEnabled(true);
     this.duelPlayerChar.setPosition(base.x + 1.2, deckY, base.z + 1.5);
     this.duelPlayerChar.setRotation(Math.PI + 0.4);
-    this.duelEnemyChar = createCharacter(this.scene, { kind: deckOf?.kind === 'navy' ? 'guard' : 'pirate', name: 'duelEnemy' });
     this.duelEnemyChar.setPosition(base.x - 1.2, deckY, base.z - 1.5);
     this.duelEnemyChar.setRotation(0.4);
     this.duelCenter = new Vector3(base.x, deckY + 1.2, base.z);
@@ -1258,7 +1316,9 @@ export class Game {
     this.ui.updateDuelUI(duel);
     if (!duel.active && !this._duelEnded) {
       this._duelEnded = true;
+      const endingDuel = duel;
       setTimeout(() => {
+        if (this.duel !== endingDuel) return;
         const result = { outcome: duel.outcome };
         this.cleanupDuel();
         this.duel = null;
@@ -1300,9 +1360,24 @@ export class Game {
   }
 
   cleanupDuel() {
-    this.duelPlayerChar?.dispose(); this.duelPlayerChar = null;
-    this.duelEnemyChar?.dispose(); this.duelEnemyChar = null;
+    this.duelPlayerChar?.root.setEnabled(false);
+    this.duelEnemyChar?.root.setEnabled(false);
     this._duelEnded = false;
+  }
+
+  prewarmDuel() {
+    if (this.duelPlayerChar) return;
+    this.duelPlayerChar = createCharacter(this.scene, { kind: 'captain', name: 'duelPlayer' });
+    this.duelEnemyChar = createCharacter(this.scene, { kind: 'pirate', name: 'duelEnemy' });
+    // Draw them once out of sight so PBR pipelines compile before the first duel.
+    this.duelPlayerChar.root.position.set(0, -400, 0);
+    this.duelEnemyChar.root.position.set(2, -400, 0);
+    this.duelPlayerChar.root.setEnabled(true);
+    this.duelEnemyChar.root.setEnabled(true);
+    setTimeout(() => {
+      this.duelPlayerChar?.root.setEnabled(false);
+      this.duelEnemyChar?.root.setEnabled(false);
+    }, 700);
   }
 
   // ---------- Dance ----------
@@ -1458,8 +1533,13 @@ export class Game {
     this.ui.setControls(this.controlsHint());
     this.audio.setMode('tense', 0.8);
     w.time.hour = 22;
-    if (this.portVisual) { this.portVisual.dispose(); this.portVisual = null; }
-    this.portVisual = buildPortVisuals(this.scene, port, { quality: this.renderer.quality });
+    const _t0 = performance.now();
+    if (this.portVisual) this.portVisual.root.setEnabled(false);
+    const cached = this.portVisuals.has(port.id);
+    this.portVisual = this.getPortVisual(port, { full: true });
+    this.portVisual.root.setEnabled(true);
+    const _t1 = performance.now();
+    if (!cached) this.portVisual.populatePeople?.();
     this.portVisual.root.position.set(portPosition(port).x, 0, portPosition(port).z);
     this.portVisual.setNight(true);
     this.disposePortGI();
@@ -1557,8 +1637,8 @@ export class Game {
     const port = w.ports[this.stealthPortId] || w.nearestPort(this.body.x, this.body.z, 1000)?.port;
     if (port) this.placeShipAt(port.id, 1.2);
     this.playerChar?.root.setEnabled(false);
-    this.disposePortGI();
-    if (this.portVisual) { this.portVisual.dispose(); this.portVisual = null; }
+    if (this.portVisual) this.portVisual.root.setEnabled(false);
+    this.portVisual = null;
     this.setAllDistantIslandsVisible(true);
     if (success) {
       this.ui.banner('Away clean');
@@ -1596,7 +1676,8 @@ export class Game {
     this.ui.setControls(this.controlsHint());
     this.audio.setMode('combat', 0.9);
     if (!this.portVisual) {
-      this.portVisual = buildPortVisuals(this.scene, port, { quality: this.renderer.quality });
+      this.portVisual = this.getPortVisual(port);
+      this.portVisual.root.setEnabled(true);
       this.portVisual.root.position.set(portPosition(port).x, 0, portPosition(port).z);
       this.disposePortGI();
       this.portGI = createTownGI(this.scene, this.portVisual, { night: w.isNight() });
@@ -1703,8 +1784,8 @@ export class Game {
       this.placeShipAt(this.landPortId, 1.2);
     }
     this.landBattle = null;
-    this.disposePortGI();
-    if (this.portVisual) { this.portVisual.dispose(); this.portVisual = null; }
+    if (this.portVisual) this.portVisual.root.setEnabled(false);
+    this.portVisual = null;
     this.setAllDistantIslandsVisible(true);
   }
 
@@ -2154,6 +2235,7 @@ export class Game {
     }
     this.sky.setVisible(true);
     this._tutorialStep = 99;
+    this.prewarmDuel();
     this.lastReplay = data.replay ? BattleReplay.deserialize(data.replay) : null;
     if (data.mode === 'duel' && data.duel?.snapshot) this.restoreDuel(data.duel);
   }
@@ -2568,6 +2650,7 @@ export class Game {
     createHeir(w, { name: `${w.player.name.split(' ')[0]} II`, specialty, nation: w.player.nation });
     w.giveStartingShip('sloop');
     this._prepareScene();
+    this.prewarmDuel();
     this.ui.hideScreen();
     this.mode = 'sail';
     this.placeShipAt(w.homePort || Object.values(w.ports).find((p) => p.isPort).id);
@@ -2669,6 +2752,9 @@ export class Game {
       async theatre() { game.openTheatre(); return { mode: game.mode, frames: game.lastReplay?.frames.length, duration: game.lastReplay?.duration }; },
       async exitTheatre() { game.exitTheatre(); return game.mode; },
       async press(action) { game.input.pressedSet.add(action); return true; },
+      async frameStats() { return game.frameStats(); },
+      async resetFrameStats() { game.resetFrameStats(); return true; },
+      async enterTimings() { return { ...(game.enterTimings || {}), boardingMs: game.boardingMs }; },
       async giInfo() { return { probe: !!game.portGI?.probe, materials: game.portGI?.materials || 0, godRays: !!game.godRays, engine: game.renderer.engine.name }; },
       async oceanInfo() {
         const o = game.ocean;
