@@ -23,4 +23,7 @@ stealth, land, treasure, city, boarding) is in `scripts/e2e.mjs`.
 
 The processes are `setsid`/`nohup` detached and survive the shell. A detached
 watcher (`finalize-long-runs.mjs`, PID `303120`) validates the final reports and
-writes `LONG_RUNS_FINAL.md` / `LONG_RUNS_FINAL.json` when both complete.
+writes `LONG_RUNS_FINAL.md` / `LONG_RUNS_FINAL.json` when both complete. Two
+completion watchers (`wait-for-long-run.mjs`, PIDs `303814` soak and `303844`
+campaign) will notify this session as soon as each valid report exists, so the
+verification can resume without polling.
