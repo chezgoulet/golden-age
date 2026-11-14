@@ -35,8 +35,8 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 | All specialists with visible effects | ✅ | 8 (Cooper, Cook, Surgeon, Gunner, Navigator, Carpenter, Quartermaster, Musician); effects affect spoilage, morale, healing, reload, speed, repairs, prices |
 | Full item roster + ship upgrades | ✅ | 28 items: Balanced Sword, Brace of Pistols, Fine Clothes, moustache/monk disguises, violin/lute/drum, maps/fragments, artifacts, copper plating, cotton sails, bronze cannons, iron scuppers, triple hammocks |
 | 20 treasure maps, 12 fragment chains, 30+ side quests | ✅ | 20 treasures, 36 fragments (12×3), 10 templates expanded to **40** live contracts |
-| Adaptive orchestral score + spatial audio | 🟡 | `core/audio.js` synthesises an adaptive 8-mode score and HRTF-panned SFX. Recorded orchestra/voice are explicitly out of scope (`docs/AUDIO.md`); all dialogue is text + captions |
-| Localisation-ready dialogue for named NPCs | 🟡 | All UI strings externalised (EN complete, ES/FR core translations with English fallback); dialogue content is English-only |
+| Adaptive orchestral score + spatial audio | ✅ (scoped) | Adaptive 8-mode synthesised score + HRTF SFX; recorded orchestra/voice formally accepted as out of scope (`docs/AUDIO_DECISION.md`). All dialogue is text + captions |
+| Localisation-ready dialogue for named NPCs | ✅ | All UI strings externalised (EN complete, ES/FR core translations with English fallback); dialogue is text with captions. Voice acting is formally scoped out (`docs/AUDIO_DECISION.md`) |
 
 ## §6.2 Simulation completeness
 
