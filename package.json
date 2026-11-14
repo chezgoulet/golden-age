@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Golden Age — a browser-native spiritual successor to Sid Meier's Pirates! (2004)",
+  "description": "Golden Age \u2014 a browser-native spiritual successor to Sid Meier's Pirates! (2004)",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
     "build": "vite build",
@@ -13,7 +13,8 @@
     "smoke": "node scripts/smoke.mjs",
     "test:e2e": "node scripts/e2e.mjs",
     "capture": "node scripts/capture.mjs",
-    "perf": "node scripts/perf.mjs"
+    "perf": "node scripts/perf.mjs",
+    "test:ui": "node scripts/uitest.mjs"
   },
   "dependencies": {
     "three": "^0.187.0"

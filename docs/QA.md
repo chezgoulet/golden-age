@@ -66,6 +66,12 @@ save/load    {"goldBefore":1229,"goldAfter":1229,"mode":"sea"}
 E2E OK — all modes exercised, 0 console errors
 ```
 
+A separate UI pass (`npm run test:ui`) clicks **New Career**, enters a name,
+selects Swordfighting/Spain, starts the campaign, saves, reloads the page,
+clicks **Continue**, then opens the chart and selects Havana. Result: the career
+restores with the same name/nation/gold, 53 port markers render and the port
+panel opens; 0 console errors.
+
 Screenshots in `screenshots/`: title, sea, port, market, governor, daughter
 dialogue, ballroom, naval combat, chart, retirement.
 
