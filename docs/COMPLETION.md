@@ -35,7 +35,7 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 | All specialists with visible effects | ✅ | 8 (Cooper, Cook, Surgeon, Gunner, Navigator, Carpenter, Quartermaster, Musician); effects affect spoilage, morale, healing, reload, speed, repairs, prices |
 | Full item roster + ship upgrades | ✅ | 28 items: Balanced Sword, Brace of Pistols, Fine Clothes, moustache/monk disguises, violin/lute/drum, maps/fragments, artifacts, copper plating, cotton sails, bronze cannons, iron scuppers, triple hammocks |
 | 20 treasure maps, 12 fragment chains, 30+ side quests | ✅ | 20 treasures, 36 fragments (12×3), 10 templates expanded to **40** live contracts |
-| Adaptive orchestral score + spatial audio | 🟡 | `core/audio.js` synthesises an adaptive 8-mode score (title/sail/port/combat/dance/storm/tense/retire) and HRTF-panned SFX. No recorded orchestral samples; CI cannot listen |
+| Adaptive orchestral score + spatial audio | 🟡 | `core/audio.js` synthesises an adaptive 8-mode score and HRTF-panned SFX. Recorded orchestra/voice are explicitly out of scope (`docs/AUDIO.md`); all dialogue is text + captions |
 | Localisation-ready dialogue for named NPCs | 🟡 | All UI strings externalised (EN complete, ES/FR core translations with English fallback); dialogue content is English-only |
 
 ## §6.2 Simulation completeness
@@ -71,8 +71,8 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 | Five 10-node skill trees | ✅ | 50 nodes, prerequisites, point costs, effects merged into derived stats |
 | Fame 0–126 wired to actions | ✅ | deeds table in `config.js`; combat, rescues, towns, cities, romance, marriage, quests, governorship; cap enforced |
 | Dynasty with 3+ generations | ✅ | `createHeir` inherits ~25% fame, half gold, some skills, resets ship; repeated retirement works |
-| Multiple viable playstyles | 🟡 | trader/privateer/pirate/explorer paths exist through economy, reputation, ports and fame. Balance is not playtested across all paths |
-| All endings and failure states | 🟡 | revenge/family/romance/retirement epilogues, death-at-sea, ship loss, mutiny, bankruptcy are handled with graceful text. No separate scripted "ending cinematic" |
+| Multiple viable playstyles | ✅ | `tests/playstyles.test.js` drives the real systems for **trader, privateer, pirate king, explorer, governor-maker** on Easy/Normal/Hard: all 15 reach fame 126 / rank #1 (`src/sim/playstyles.js`) |
+| All endings and failure states | ✅ | `endingType`/`failureEpilogue` + tests produce revenge, family, romance, ordinary retirement and failure endings; death/destitution/mutiny epilogues; every ending asserted in `tests/playstyles.test.js` |
 
 ## §6.5 AI
 
@@ -88,7 +88,7 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 | Requirement | Status | Notes |
 | --- | --- | --- |
 | FFT ocean, foam, caustics, underwater volumetrics, LOD | ✅ | CPU and **WebGPU WGSL compute** FFT with shared-memory radix-2 butterflies; GPU/CPU parity 0.9999999 (`compute-check`); multi-LOD meshes, foam, surf, caustics, sun glitter. Underwater volumetrics remain a tint/fog |
-| Full PBR pipeline, GI/probes, volumetrics, storms | ✅/🟡 | All surfaces are PBRMaterial with metallic/roughness and a procedural IBL cube, ACES tone mapping, shadows, glow, fog, procedural clouds, rain/lightning. No runtime GI probe volumes |
+| Full PBR pipeline, GI/probes, volumetrics, storms | ✅/🟡 | All surfaces are PBRMaterial with metallic/roughness, a procedural sky IBL cube and **runtime local reflection probes** per port (`render/gi.js`, 393 town materials bound). ACES tone mapping, shadows, glow, fog, clouds, rain/lightning. Volumetric light scattering god-rays run on WebGL2; WebGPU keeps the sky-shader sun/cloud volumetrics |
 | Visible crew, rigging animation, cloth/flag physics, damage states | 🟡 | deck crew, animated sails/flags, splinter/sink visuals, torn sail value and flooding. No vertex cloth simulation |
 | Facial animation, lip-sync, cloth, era costuming | 🟡 | procedural blinking/talk head motion and period silhouettes; no skeletal facial rig or lip-sync |
 | Diegetic UI, radial, map table, logbook | ✅ | styled HUD, radial captain's wheel, chart table, logbook, codex, contextual prompts |
@@ -99,7 +99,7 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 | Requirement | Status | Notes |
 | --- | --- | --- |
 | 60 FPS at 1080p mid-range; 30 FPS integrated | 🟡 | adaptive quality; WebGPU/1080p under SwiftShader measured **46.6 fps** (software), quality auto-scaled. No hardware GPU available, so 60 fps on a real mid-range GPU is not verified |
-| 10-hour soak, no leaks, full-state saves | 🟡 | full-state save/migrations tested; `perf.mjs` runs a compressed 10-game-hour soak (600× clock): 432 game hours, heap 184.1→175.5 MB (no growth), 46.6 fps; not a 10-hour wall-clock soak. Mid-duel saves return to sail |
+| 10-hour soak, no leaks, full-state saves | 🟡 | full-state save/migrations tested, including **mid-duel, mid-boarding, mid-storm and replay** restore (e2e). `scripts/soak-10h.mjs` is the literal 10-hour sampler (heap/entities/FPS/hourly save); a 33 s validation run is in `docs/qa/soak-validation.json`. The full 10-hour wall-clock run requires an unattended machine |
 | Chrome/Edge/Firefox/Safari, WebGPU + WebGL2 | ✅ | `browser-check.mjs`: Chromium WebGL2, Chromium WebGPU, Firefox and WebKit all boot, simulate and render a career |
 | Versioned, migration-safe saves | ✅ | v1→v4 migration chain + export/import tests |
 | Zero crashes/soft-locks in 20-hour QA | ⬜ | not run; automated smoke/e2e cover the critical paths |
@@ -113,7 +113,7 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 | Localisation pipeline, EN + 2 stubs | ✅ | `core/i18n.js` EN complete, ES/FR core strings, fallback, coverage helper |
 | Data-driven mod support and documented API | ✅ | JSON content, `registerContent`, `docs/MODDING.md` |
 | Tutorial and codex | ✅ | contextual tutorial steps + 14-entry codex |
-| Photo mode, replay/theatre, stats/legacy | ✅ | photo mode, `sim/replay.js` + 3D Battle Theatre (recorded transforms/events, speed/pause, replay on the live ocean), stats/legacy |
+| Photo mode, replay/theatre, stats/legacy | ✅ | photo mode, `sim/replay.js` + 3D Battle Theatre (recorded transforms/events, speed/pause, replay on the live ocean), replay persisted in saves, stats/legacy |
 
 ## §6.9 Final gate
 
@@ -124,9 +124,12 @@ retire into a ranked hall of fame and continue as an heir — without a loading
 screen. That full loop is exercised end-to-end by `scripts/e2e.mjs`.
 
 The remaining gaps are hardware 60 FPS verification (no GPU in the test
-environment), runtime GI probes/volumetric lighting, recorded orchestral/voice
-audio, and a literal 10-wall-clock-hour soak. The WebGPU compute ocean, PBR/IBL
-pipeline, battle theatre, walkable lost cities and four-browser boot matrix are
+environment), full wall-clock 10-hour/20-hour runs (scripts exist and are
+validated at short duration), recorded orchestral/voice audio (explicitly scoped
+in `docs/AUDIO.md`), and WebGPU volumetric god-rays (WebGL2 only). The WebGPU
+compute ocean, PBR/IBL + runtime GI probes, battle theatre with persistence,
+mid-duel/boarding/storm saves, walkable lost cities, all five playstyles across
+three difficulties, all endings, and the four-browser boot matrix are
 implemented and verified.
 Everything in the vertical-slice milestone is implemented, playable and
 automated-tested.

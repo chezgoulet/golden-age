@@ -376,7 +376,7 @@ export function createShipInstance(cls, world) {
     crew: Math.min(crewCap, Math.round(cls.maxCrew * 0.5)),
     crewMax: crewCap,
     food: 20, morale: 70, powder: 30, shot: 40,
-    cargo: {}, upgrades: [], specialists: {},
+    cargo: {}, costBasis: {}, upgrades: [], specialists: {},
     gold: 0, prizeCrew: 0,
     sailState: 2, // 0 furled, 1 fighting sail, 2 full
     reload: 0, fire: 0, flooding: 0,

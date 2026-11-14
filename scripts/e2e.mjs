@@ -260,6 +260,15 @@ try {
   });
   await page.screenshot({ path: `${OUT}/theatre.png` }).catch(()=>{});
   check('battle theatre replays a recorded fight', theatre.info.frames >= 2 && theatre.mode === 'theatre' && theatre.final === 'sail', JSON.stringify(theatre));
+  const replaySave = await page.evaluate(async () => {
+    const g = window.__GAME__.game;
+    const frames = g.lastReplay?.frames.length;
+    await window.__GAME__.save('replay');
+    g.lastReplay = null;
+    await window.__GAME__.load('replay');
+    return { frames, restored: g.lastReplay?.frames.length || 0 };
+  });
+  check('replay persists across save/load', replaySave.restored === replaySave.frames && replaySave.frames >= 2, JSON.stringify(replaySave));
 
   console.log('• duel rules');
   const duel = await page.evaluate(async () => {
@@ -276,6 +285,38 @@ try {
   await page.evaluate(() => window.__GAME__.winDuel());
   await page.waitForTimeout(1500);
   check('duel attacks and parries resolve', duel.hits > 20 && duel.parried, JSON.stringify(duel));
+
+  console.log('• mid-duel and mid-boarding save/load');
+  const midsave = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    await window.__GAME__.startDuel({ enemySkill: 2, enemyHp: 300 });
+    g.duel.player.hp = 63; g.duel.enemy.hp = 211; g.duel.player.stamina = 42;
+    await window.__GAME__.save('duelmid');
+    const saved = { hp: g.duel.player.hp, ehp: g.duel.enemy.hp, stam: Math.round(g.duel.player.stamina) };
+    g.duel.player.hp = 1; g.duel.enemy.hp = 1;
+    const loaded = await window.__GAME__.load('duelmid');
+    return { saved, mode: loaded.mode, hp: g.duel?.player.hp, ehp: g.duel?.enemy.hp, stam: Math.round(g.duel?.player.stamina || 0) };
+  });
+  check('save/load mid-duel restores duel state', midsave.mode === 'duel' && midsave.hp === midsave.saved.hp && midsave.ehp === midsave.saved.ehp, JSON.stringify(midsave));
+  await page.evaluate(() => { const g = window.__GAME__.game; if (g.duel) { g.duel.enemy.hp = 0; g.duel.finish('win'); } });
+  await page.waitForTimeout(1400);
+  const midboard = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    const id = await window.__GAME__.spawnEnemy('pirate');
+    await window.__GAME__.step(1 / 30, 3);
+    const e = w.entities.find((x) => x.id === id);
+    e.hull = e.hullMax * 0.2; e.crew = 6;
+    g.enterBattle(e); g.startBoarding(e);
+    await new Promise((r) => setTimeout(r, 250));
+    const before = { context: g.duelContext?.context, hp: g.duel?.player.hp };
+    await window.__GAME__.save('boardmid');
+    g.duel = null;
+    const loaded = await window.__GAME__.load('boardmid');
+    return { before, mode: loaded.mode, context: g.duelContext?.context, hp: g.duel?.player.hp, board: !!g.boardContext };
+  });
+  check('save/load mid-boarding restores boarding duel', midboard.mode === 'duel' && midboard.context === 'boarding' && midboard.board === true, JSON.stringify(midboard));
+  await page.evaluate(() => { const g = window.__GAME__.game; if (g.duel) { g.duel.enemy.hp = 0; g.duel.finish('win'); } });
+  await page.waitForTimeout(1400);
 
   console.log('• dance scoring');
   const dance = await page.evaluate(async () => {
@@ -321,6 +362,15 @@ try {
     if (r.mode !== 'port' || !r.buildings) { failures.push(`port ${pid} failed`); }
   }
   check('representative ports of every style are explorable', portStyles.every((p) => p.mode === 'port' && p.buildings >= 5), JSON.stringify(portStyles));
+  const gi = await page.evaluate(async () => {
+    const g = window.__GAME__.game;
+    await window.__GAME__.sailTo('tortuga'); await window.__GAME__.step(1 / 30, 4); await window.__GAME__.dock();
+    await new Promise((r) => setTimeout(r, 600));
+    const info = await window.__GAME__.giInfo();
+    g.leavePort();
+    return info;
+  });
+  check('runtime port GI probe binds town materials', gi.probe === true && gi.materials > 20, JSON.stringify(gi));
   await page.evaluate(async () => { await window.__GAME__.dock(); await window.__GAME__.step(1 / 30, 3); });
 
   console.log('• nemesis hunt and family rescue');
@@ -355,6 +405,15 @@ try {
     return { snapshot, after: { gold: g.world.player.gold, fame: g.world.player.fame, mode: g.mode } };
   });
   check('save/load preserves world', save.after.gold === save.snapshot.gold && save.after.fame === save.snapshot.fame, JSON.stringify(save));
+  const storm = await page.evaluate(async () => {
+    const g = window.__GAME__.game, w = g.world;
+    w.weather.storm = 0.82; w.weather.windSpeed = 27; w.weather.windDir = 2.2;
+    await window.__GAME__.save('storm');
+    w.weather.storm = 0; w.weather.windSpeed = 3;
+    await window.__GAME__.load('storm');
+    return { storm: g.world.weather.storm, wind: g.world.weather.windSpeed, dir: g.world.weather.windDir };
+  });
+  check('mid-storm save/load restores weather', Math.abs(storm.storm - 0.82) < 1e-6 && Math.abs(storm.wind - 27) < 1e-6, JSON.stringify(storm));
 
   console.log('• retirement + heir');
   const ret = await page.evaluate(async () => {

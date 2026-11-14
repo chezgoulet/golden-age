@@ -285,6 +285,32 @@ export class DuelState {
     return true;
   }
 
+  serialize() {
+    return {
+      active: this.active, outcome: this.outcome, time: this.time, difficulty: this.difficulty,
+      player: JSON.parse(JSON.stringify(this.player)),
+      enemy: JSON.parse(JSON.stringify(this.enemy)),
+      history: JSON.parse(JSON.stringify(this.history)),
+    };
+  }
+
+  static from(data, { rng = Math.random, difficulty = 1 } = {}) {
+    if (!data) return null;
+    const d = new DuelState({
+      rng,
+      difficulty: data.difficulty ?? difficulty,
+      player: { skill: data.player?.skill ?? 5, hp: data.player?.maxHp ?? 100 },
+      enemy: { skill: data.enemy?.skill ?? 5, hp: data.enemy?.maxHp ?? 100, name: data.enemy?.name },
+    });
+    Object.assign(d.player, data.player || {});
+    Object.assign(d.enemy, data.enemy || {});
+    d.active = !!data.active;
+    d.outcome = data.outcome || null;
+    d.time = data.time || 0;
+    d.history = data.history || [];
+    return d;
+  }
+
   finish(outcome) {
     if (!this.active) return;
     this.active = false;

@@ -30,7 +30,7 @@ export function createPlayer({ name = 'Diego Valdez', specialty = 'Swordfighting
     stats: {
       shipsSunk: 0, shipsCaptured: 0, duelsWon: 0, portsTaken: 0, treasuresFound: 0,
       citiesFound: 0, goldEarned: 0, daysAtSea: 0, milesSailed: 0, crewLost: 0,
-      dancesWon: 0, stealthRuns: 0, landBattles: 0, questsDone: 0, generations: 1,
+      dancesWon: 0, stealthRuns: 0, landBattles: 0, questsDone: 0, generations: 1, tradeProfit: 0, wealthAwards: [],
     },
     retired: false,
     retirement: null,
@@ -172,6 +172,25 @@ export function hallOfFame(player) {
   };
 }
 
+export function endingType(world) {
+  const p = world.player;
+  const family = Object.values(p.family).filter((f) => f.rescued).length;
+  const defeated = Object.values(world.nemesisState || {}).filter((n) => n.defeated).length;
+  if (p.stats?.shipLost || p.stats?.mutinied) return 'failure';
+  if (family === 4 && defeated >= 4) return 'revenge';
+  if (p.marriedTo) return 'romance';
+  if (family === 4) return 'family';
+  return 'retirement';
+}
+
+export function failureEpilogue(reason) {
+  return {
+    death: 'You fall on a foreign deck. The sea closes over your name, and the Montalban debt is never paid.',
+    destitution: 'You end in a debtor\u2019s cell in Port Royale, with a rusted cutlass and a ledger of might-have-beens.',
+    mutiny: 'Your crew takes the ship. You are put ashore with a bottle, a compass and the sound of your own name being laughed at.',
+  }[reason] || 'The sea keeps what it takes. Your tale ends quietly, and the map closes over it.';
+}
+
 export function retirementSummary(world) {
   const p = world.player;
   const familyRescued = Object.entries(p.family).filter(([, v]) => v.rescued).map(([k]) => k);
@@ -190,6 +209,7 @@ export function retirementSummary(world) {
   if (p.stats.treasuresFound) parts.push(`You raised ${p.stats.treasuresFound} buried hoards from the sand.`);
   if (p.stats.citiesFound) parts.push(`You walked in ${p.stats.citiesFound} cities that no living map remembers.`);
   return {
+    ending: endingType(world),
     fame,
     title: fameTitle(fame),
     age: p.age,

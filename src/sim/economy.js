@@ -152,6 +152,8 @@ export function trade(world, portId, goodId, qty, side, { contraband = false } =
     const total = qty * unit;
     player.gold -= total;
     ship.cargo[goodId] = (ship.cargo[goodId] || 0) + qty;
+    ship.costBasis = ship.costBasis || {};
+    ship.costBasis[goodId] = (ship.costBasis[goodId] || 0) + total;
     m.stock -= qty;
     // Buying shifts price upward.
     m.price = Math.max(1, m.price * (1 + 0.006 * qty));
@@ -172,8 +174,18 @@ export function trade(world, portId, goodId, qty, side, { contraband = false } =
   // A glutted market pays less.
   const absorbed = Math.min(qty, Math.max(1, Math.floor(m.stock * 0.5)));
   const total = absorbed * unit;
+  const heldQty = Math.max(1, held);
+  ship.costBasis = ship.costBasis || {};
+  const basis = (ship.costBasis[goodId] || 0) * (absorbed / heldQty);
+  ship.costBasis[goodId] = Math.max(0, (ship.costBasis[goodId] || 0) - basis);
+  const profit = total - basis;
   player.gold += total;
   player.stats.goldEarned += total;
+  player.stats.tradeProfit = (player.stats.tradeProfit || 0) + profit;
+  const fameBefore = Math.floor(Math.max(0, player.stats.tradeProfit - profit) / 2500);
+  const fameAfter = Math.floor(Math.max(0, player.stats.tradeProfit) / 2500);
+  if (fameAfter > fameBefore) world.awardFame(fameAfter - fameBefore, 'Trade profits');
+  awardWealthMilestones(world);
   ship.cargo[goodId] = held - absorbed;
   if (ship.cargo[goodId] <= 0) delete ship.cargo[goodId];
   m.stock += absorbed;
@@ -285,6 +297,25 @@ export function bestSellPorts(world, goodId, limit = 4) {
     .sort((a, b) => b.price - a.price)
     .slice(0, limit);
 }
+
+export const WEALTH_MILESTONES = [10000, 50000, 100000, 250000, 500000];
+const WEALTH_FAME = [3, 6, 10, 15, 20];
+
+export function awardWealthMilestones(world) {
+  const p = world.player;
+  p.stats.wealthAwards = p.stats.wealthAwards || [];
+  let gained = 0;
+  for (let i = 0; i < WEALTH_MILESTONES.length; i++) {
+    if (p.gold >= WEALTH_MILESTONES[i] && !p.stats.wealthAwards.includes(WEALTH_MILESTONES[i])) {
+      p.stats.wealthAwards.push(WEALTH_MILESTONES[i]);
+      gained += WEALTH_FAME[i];
+    }
+  }
+  if (gained) world.awardFame(gained, `A fortune of ${fmtShort(p.gold)} gold`);
+  return gained;
+}
+
+function fmtShort(n) { return n >= 1000 ? `${Math.round(n / 1000)}k` : String(n); }
 
 export function availabilityForShipyard(world, port) {
   const year = world.time.year;

@@ -3,7 +3,7 @@
 ## Commands
 
 ```bash
-npm test                 # Vitest: 52 tests, pure simulation/content/saves
+npm test                 # Vitest: 55 tests, simulation/content/saves/replay/playstyles
 npm run build            # production bundle (Vite/Rolldown)
 npm run dev              # dev server
 GAME_URL=http://localhost:5173/ node scripts/smoke.mjs
@@ -27,8 +27,8 @@ state transitions rather than just "mode entered".
 
 ```
 $ npx vitest run
-Test Files  4 passed (4)
-     Tests  52 passed (52)
+Test Files  5 passed (5)
+     Tests  55 passed (55)
 
 $ node scripts/smoke.mjs
 PASS — 0 failure(s); 1 console error(s)
@@ -64,7 +64,11 @@ governor, duel, dance, battle, stealth, land, treasure, retirement, final).
 * WebGPU compute: WGSL compilation, dispatch, readback, GPU FFT vs CPU parity.
 * Cross-browser: Chromium WebGL2, Chromium WebGPU, Firefox, WebKit.
 * Performance/soak: 1080p frame sampling and a 432-game-hour compressed soak
-  (heap stable, no growth); software WebGPU measured 46.6 fps at 1080p.
+  (heap stable); software WebGPU measured 46.6 fps at 1080p.
+* Playstyles: all five styles × Easy/Normal/Hard reach fame 126 / rank #1.
+* Endings: revenge, family, romance, retirement and failure epilogues.
+* Long-run harnesses: `soak-10h.mjs` and `campaign-20h.mjs` are runnable for
+  literal 10/20-hour QA; short validation reports are in `docs/qa/`.
 
 ## Not yet verified here
 

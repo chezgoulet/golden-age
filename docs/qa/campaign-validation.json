@@ -1,0 +1,28 @@
+{
+ "kind": "campaign",
+ "requestedHours": 0.02,
+ "started": "2026-11-14T02:46:11.067Z",
+ "cycles": [
+  {
+   "seed": 1,
+   "mode": "sail",
+   "age": 20,
+   "gen": 2,
+   "fame": 15,
+   "boardOk": true,
+   "danceOk": true,
+   "stealthOk": true,
+   "landOk": true,
+   "treasureOk": true,
+   "cityOk": true,
+   "cityErr": null,
+   "danceMode": "dance",
+   "stealthMode": "stealth",
+   "port": null
+  }
+ ],
+ "errors": [],
+ "completedCycles": 1,
+ "completedHours": 0.005,
+ "finished": "2026-11-14T02:46:30.335Z"
+}

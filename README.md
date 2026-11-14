@@ -21,7 +21,7 @@ npm run preview
 Tests:
 
 ```bash
-npm test             # 52 unit tests (simulation, content, saves, replay)
+npm test             # 55 unit tests (simulation, content, saves, replay, playstyles)
 npm run smoke        # headless Chromium: boot + every mode + save/load
 node scripts/e2e.mjs # deep playthrough: 40 assertions across every system
 ```

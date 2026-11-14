@@ -13,6 +13,7 @@ import { SkySystem } from '../render/sky.js';
 import { buildShipMesh, ShipBody, pointOfSail } from '../render/ship.js';
 import { buildPortVisuals, buildDistantIsland, generateTownLayout, islandHeightAt } from '../render/port.js';
 import { createCharacter } from '../render/character.js';
+import { createTownGI, createGodRays } from '../render/gi.js';
 import { buildBallroom, buildRuinScene, buildDigSite, buildSimpleShip } from './scenes.js';
 import { Input } from '../core/input.js';
 import { AudioEngine } from '../core/audio.js';
@@ -74,6 +75,7 @@ export class Game {
     this.camera = this.renderer.camera;
     this.ocean = new FFTOcean(this.scene, { quality: this.renderer.quality });
     this.sky = new SkySystem(this.scene, { renderer: this.renderer });
+    this.godRays = createGodRays(this.scene, this.camera, this.renderer.engine);
     this.input = new Input(this.canvas);
     this.input.sensitivity = this.settings.data.sensitivity;
     this.input.load({ bindings: this.settings.data.bindings, sensitivity: this.settings.data.sensitivity });
@@ -202,6 +204,7 @@ export class Game {
   }
 
   _prepareScene() {
+    this.disposePortGI();
     // Dispose old scene content except ocean/sky.
     for (const key of [...this.aiVisuals.keys()]) { this.aiVisuals.get(key).root.dispose(false, true); this.aiVisuals.delete(key); }
     for (const key of [...this.islandVisuals.keys()]) { this.islandVisuals.get(key).dispose(); this.islandVisuals.delete(key); }
@@ -227,6 +230,11 @@ export class Game {
   setDistantIslandVisible(portId, visible) {
     const far = this.islandVisuals.get(portId);
     if (far) far.root.setEnabled(visible);
+  }
+
+  disposePortGI() {
+    this.portGI?.dispose();
+    this.portGI = null;
   }
 
   setAllDistantIslandsVisible(visible) {
@@ -273,6 +281,10 @@ export class Game {
     const skyState = this.sky.update(dt, this.world, this.camera, this.world.playerPos);
     this.ocean.applySun({ direction: skyState.sunDir, color: this.renderer.sun.diffuse, intensity: this.renderer.sun.intensity, night: skyState.night, skyColor: skyState.skyColor, fogDensity: this.scene.fogDensity, storm: this.world.weather.storm });
     this.audio.setWeatherAmbient({ wind: this.world.weather.windSpeed, storm: this.world.weather.storm });
+    if (this.godRays) {
+      if (this.renderer.quality === 'low') this.godRays.post.isEnabled = false;
+      else this.godRays.update(skyState.sunDir, { night: skyState.night, storm: this.world.weather.storm, camera: this.camera });
+    }
     this.audio.setListener({ x: this.camera.position.x, y: this.camera.position.y, z: this.camera.position.z }, this.camera.getForwardRay?.().direction);
 
     switch (this.mode) {
@@ -892,7 +904,14 @@ export class Game {
 
   updateEnvironmentVisuals(dt) {
     // Port visuals update when ashore.
-    if (this.portVisual) this.portVisual.update(dt, performance.now() / 1000, this.world.isNight());
+    if (this.portVisual) {
+      const night = this.world.isNight();
+      this.portVisual.update(dt, performance.now() / 1000, night);
+      if (this.portGI && this._giNight !== night) {
+        this._giNight = night;
+        this.portGI.refresh(night);
+      }
+    }
   }
 
   // ---------- Port mode ----------
@@ -914,6 +933,8 @@ export class Game {
     this.portVisual = buildPortVisuals(this.scene, port, { quality: this.renderer.quality });
     this.portVisual.root.position.set(portPosition(port).x, 0, portPosition(port).z);
     this.portVisual.setNight(w.isNight());
+    this.disposePortGI();
+    this.portGI = createTownGI(this.scene, this.portVisual, { night: w.isNight() });
     this.setAllDistantIslandsVisible(false);
     this.portOrigin = portPosition(port);
     this.landingPoint = this.portVisual.layout.points.dock;
@@ -950,6 +971,7 @@ export class Game {
     this.ui.hideScreen();
     this.ui.hideDialogue();
     this.ui.clearModeHud();
+    this.disposePortGI();
     if (this.portVisual) { this.portVisual.dispose(); this.portVisual = null; }
     this.setAllDistantIslandsVisible(true);
     this.playerChar?.root.setEnabled(false);
@@ -1175,6 +1197,7 @@ export class Game {
     this.preDuelMode = this.mode;
     this.mode = 'duel';
     this.duel = duel;
+    this.duelTitle = title;
     this.duelContext = { context, onEnd, deckOf };
     this.ui.clearModeHud();
     this.ui.duelUI(duel, deckOf?.name ? `Captain of the ${deckOf.name}` : 'Your enemy');
@@ -1439,6 +1462,8 @@ export class Game {
     this.portVisual = buildPortVisuals(this.scene, port, { quality: this.renderer.quality });
     this.portVisual.root.position.set(portPosition(port).x, 0, portPosition(port).z);
     this.portVisual.setNight(true);
+    this.disposePortGI();
+    this.portGI = createTownGI(this.scene, this.portVisual, { night: true });
     this.setAllDistantIslandsVisible(false);
     this.portVisual.crowd.forEach((c) => c.character.root.setEnabled(false));
     this.portOrigin = portPosition(port);
@@ -1532,6 +1557,7 @@ export class Game {
     const port = w.ports[this.stealthPortId] || w.nearestPort(this.body.x, this.body.z, 1000)?.port;
     if (port) this.placeShipAt(port.id, 1.2);
     this.playerChar?.root.setEnabled(false);
+    this.disposePortGI();
     if (this.portVisual) { this.portVisual.dispose(); this.portVisual = null; }
     this.setAllDistantIslandsVisible(true);
     if (success) {
@@ -1572,6 +1598,8 @@ export class Game {
     if (!this.portVisual) {
       this.portVisual = buildPortVisuals(this.scene, port, { quality: this.renderer.quality });
       this.portVisual.root.position.set(portPosition(port).x, 0, portPosition(port).z);
+      this.disposePortGI();
+      this.portGI = createTownGI(this.scene, this.portVisual, { night: w.isNight() });
       this.setAllDistantIslandsVisible(false);
     }
     this.portOrigin = portPosition(port);
@@ -1675,6 +1703,7 @@ export class Game {
       this.placeShipAt(this.landPortId, 1.2);
     }
     this.landBattle = null;
+    this.disposePortGI();
     if (this.portVisual) { this.portVisual.dispose(); this.portVisual = null; }
     this.setAllDistantIslandsVisible(true);
   }
@@ -2061,6 +2090,20 @@ export class Game {
 
   _saveState() {
     const state = this.world.serialize();
+    state.mode = this.mode;
+    state.replay = this.lastReplay?.serialize?.() || null;
+    if (this.mode === 'duel' && this.duel) {
+      state.duel = {
+        snapshot: this.duel.serialize(),
+        title: this.duelTitle || 'Duel',
+        context: this.duelContext?.context || 'test',
+        center: this.duelCenter ? { x: this.duelCenter.x, y: this.duelCenter.y, z: this.duelCenter.z } : null,
+        board: this.boardContext ? {
+          enemy: JSON.parse(JSON.stringify(this.boardContext.enemy)),
+          boarding: JSON.parse(JSON.stringify(this.boardContext.boarding)),
+        } : null,
+      };
+    }
     state.view = {
       x: this.body?.x ?? this.world.playerPos?.x, z: this.body?.z ?? this.world.playerPos?.z,
       heading: this.body?.heading ?? 0, atPort: this.world.flags.atPort, mode: this.mode === 'port' ? 'port' : 'sail',
@@ -2084,6 +2127,8 @@ export class Game {
       this.ui.toast(t('save.loaded'), 'good');
       this.audio.start().then(() => this.audio.setMode('sail', 0.4));
     } catch (err) {
+      this.lastLoadError = err.stack || err.message;
+      console.error('[load]', err);
       this.ui.toast(`Could not load: ${err.message}`, 'bad');
     }
   }
@@ -2109,6 +2154,25 @@ export class Game {
     }
     this.sky.setVisible(true);
     this._tutorialStep = 99;
+    this.lastReplay = data.replay ? BattleReplay.deserialize(data.replay) : null;
+    if (data.mode === 'duel' && data.duel?.snapshot) this.restoreDuel(data.duel);
+  }
+
+  restoreDuel(saved) {
+    const w = this.world;
+    if (saved.board) {
+      this.boardContext = { enemy: saved.board.enemy, boarding: saved.board.boarding };
+    }
+    const duel = DuelState.from(saved.snapshot, { rng: w.rng.next.bind(w.rng), difficulty: w.difficultyData.enemyAccuracy });
+    const context = saved.context || 'duel';
+    const onEnd = (result) => {
+      if (context === 'boarding') this.finishBoarding(result);
+      else this.mode = 'sail';
+    };
+    this.mode = 'sail';
+    this.startDuelMode({ duel, context, title: saved.title || 'Duel', onEnd });
+    if (saved.center) this.duelCenter = new Vector3(saved.center.x, saved.center.y, saved.center.z);
+    this.ui.toast('Duel restored from save.', 'info', 3000);
   }
 
   // ---------- UI action routing ----------
@@ -2597,12 +2661,15 @@ export class Game {
       async ageYears(n = 5) { const w = game.world; for (let i = 0; i < n * 45; i++) w.advanceClock(TIME.secondsPerDay); game._lastAgingDay = 0; w.checkAging(); return window.__GAME__.state(); },
       async retire() { game.retire(); return true; },
       async heir() { game.beginHeir(); return window.__GAME__.state(); },
+      async loadRaw(slot) { const d = await game.saves.load(slot); return { mode: d.mode, hasDuel: !!d.duel, snapshot: d.duel?.snapshot ? Object.keys(d.duel.snapshot) : null, context: d.duel?.context }; },
+      async lastLoadError() { return game.lastLoadError || null; },
       async save(slot = 'qa') { await game.saves.save(game._saveState(), { slot, name: 'QA Save' }); return true; },
       async load(slot = 'qa') { await game.loadFromSlot(slot); return window.__GAME__.state(); },
       async click(action, value) { game.onUIAction(action, value); return true; },
       async theatre() { game.openTheatre(); return { mode: game.mode, frames: game.lastReplay?.frames.length, duration: game.lastReplay?.duration }; },
       async exitTheatre() { game.exitTheatre(); return game.mode; },
       async press(action) { game.input.pressedSet.add(action); return true; },
+      async giInfo() { return { probe: !!game.portGI?.probe, materials: game.portGI?.materials || 0, godRays: !!game.godRays, engine: game.renderer.engine.name }; },
       async oceanInfo() {
         const o = game.ocean;
         return {
