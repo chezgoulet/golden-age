@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "nemeses": [
+    {
+      "id": "montalban", "name": "Marquis de Montalban", "nation": "Spain", "title": "The Marquis",
+      "flagship": "heavy_frigate", "flagshipName": "Le Courroux", "port": "havana",
+      "behavior": "hunter", "strength": 1.35, "gold": 6000, "fame": 18,
+      "family": "father", "color": "#7a2f38",
+      "taunt": "Your father begged so prettily, boy. Shall I fetch him to watch you die?",
+      "defeat": "The Marquis falls against his own gilded rail. Somewhere below, a prison door is unlocked.",
+      "desc": "The man who ruined your family and the reason you took to the sea. Cruel, patient, and very well armed."
+    },
+    {
+      "id": "raymondo", "name": "Baron Raymondo", "nation": "Spain", "title": "The Baron",
+      "flagship": "war_galleon", "flagshipName": "El Barón Dorado", "port": "cartagena",
+      "behavior": "raider", "strength": 1.2, "gold": 4500, "fame": 14,
+      "family": "mother", "color": "#8a6a2f",
+      "taunt": "Your mother's ransom was a bargain. You, I will take for free.",
+      "defeat": "The Baron's galleon strikes her colors. In his cabin, a letter in your mother's hand.",
+      "desc": "A Spanish grandee who buys men like cattle and sells them back by the pound."
+    },
+    {
+      "id": "mendoza", "name": "Colonel Mendoza", "nation": "Spain", "title": "The Butcher of San Juan",
+      "flagship": "ship_of_the_line", "flagshipName": "La Espada de Dios", "port": "san_juan",
+      "behavior": "patrol", "strength": 1.45, "gold": 7000, "fame": 20,
+      "family": "sister", "color": "#5b4a6e",
+      "taunt": "Rebels and whores' sons. I have broken better men than you before breakfast.",
+      "defeat": "Mendoza spits blood onto his own quarterdeck. His sword, offered hilt-first, is yours.",
+      "desc": "The officer who burned your childhood home. He has never lost a ship, and he knows it."
+    },
+    {
+      "id": "black_bart", "name": "Black Bart", "nation": "Pirate", "title": "The Terror of the Main",
+      "flagship": "frigate", "flagshipName": "Royal Fortune", "port": "nassau",
+      "behavior": "hunter", "strength": 1.3, "gold": 9000, "fame": 16,
+      "family": "brother", "color": "#2f3f4a",
+      "taunt": "There is no prize on this sea worth more than a brother's betrayal. Let us settle it.",
+      "defeat": "Black Bart laughs as he goes down, and tosses you a key before the sea takes him.",
+      "desc": "Your old first mate, who sold your brother to Montalban for a ship and a pardon. Now a legend in his own right."
+    }
+  ],
+  "legends": [
+    {"id":"blackbeard","name":"Blackbeard","ship":"ship_of_the_line","shipName":"Queen Anne's Revenge","port":"nassau","recruitCost":12000,"fame":22,"charm":0,"sword":9,"gunnery":10,"desc":"Edward Teach, smoke and dread. A beard braided with slow matches and a captain who has never lost a boarding action.","lines":["If I don't kill a man now and then, they'll forget who I am.","Your crew fears you. Mine worships the devil I keep in the hold."]},
+    {"id":"morgan","name":"Henry Morgan","ship":"frigate","shipName":"Oxford","port":"port_royale","recruitCost":15000,"fame":25,"charm":5,"sword":8,"gunnery":8,"desc":"The Welshman who sacked Panama and became a governor. Proof that a pirate can end respectable.","lines":["I take towns, not ships, and I leave the gold and take the glory.","A letter of marque is worth ten guns. Remember that."]},
+    {"id":"brasiliano","name":"Roche Brasiliano","ship":"brigantine","shipName":"La Trompeuse","port":"tortuga","recruitCost":6000,"fame":12,"charm":2,"sword":7,"gunnery":6,"desc":"A Dutch privateer with a taste for torture and a talent for disappearing into the shallows.","lines":["The Spanish call me a devil. I pay them the compliment.","Show me a fat merchantman and I'll show you a miracle."]},
+    {"id":"kidd","name":"Captain Kidd","ship":"frigate","shipName":"Adventure Galley","port":"eleuthera","recruitCost":8000,"fame":15,"charm":3,"sword":6,"gunnery":7,"desc":"A privateer turned pirate by paperwork and bad luck, still certain his fortune is buried somewhere.","lines":["I was a legal man once. The law is a matter of who writes the letter.","There's a map in my cabin worth more than this ship."]},
+    {"id":"bonny","name":"Anne Bonny","ship":"schooner","shipName":"Revenge","port":"nassau","recruitCost":7000,"fame":14,"charm":6,"sword":8,"gunnery":5,"desc":"Irish, furious and better with a cutlass than most men aboard. She did not ask for your opinion.","lines":["I fight like a woman. That is to say, to win.","Keep your eyes on the horizon, captain, not on me."]},
+    {"id":"read","name":"Mary Read","ship":"privateer","shipName":"Rover","port":"ile_a_vache","recruitCost":6500,"fame":13,"charm":4,"sword":8,"gunnery":6,"desc":"Fought as a man in Flanders and a privateer in the Indies. The finest blade in the Brethren.","lines":["I've been a soldier, a sailor and a ghost. A pirate is easy after that.","Your stance is too open. There. Now you're dead."]},
+    {"id":"roberts","name":"Bartholomew Roberts","ship":"heavy_frigate","shipName":"Royal Fortune","port":"st_eustatius","recruitCost":11000,"fame":20,"charm":5,"sword":7,"gunnery":9,"desc":"Black Bart: teetotal, elegantly dressed, and the most successful pirate of the age.","lines":["There is no life so sweet as a short one lived well.","Discipline, captain. A drunken crew is a dead crew."]},
+    {"id":"rackham","name":"Calico Jack","ship":"schooner_raider","shipName":"William","port":"nassau","recruitCost":5000,"fame":10,"charm":7,"sword":5,"gunnery":4,"desc":"Famous for his calico and his company. Not for his victories.","lines":["The ladies like the coat. The coat likes the ladies.","A short cruise, a fat prize, and home by Christmas."]}
+  ],
+  "family": [
+    {"id":"father","name":"your father, Don Álvaro", "desc":"A merchant prince who taught you the stars and the price of silver."},
+    {"id":"mother","name":"your mother, Doña Elvira", "desc":"She kept the ledgers, the household, and the family's courage."},
+    {"id":"sister","name":"your sister, Lucia", "desc":"Sixteen when they took her, and still leaving you riddles in her letters."},
+    {"id":"brother","name":"your brother, Diego", "desc":"Your rival, your shadow, and the only one who ever beat you at cards."}
+  ]
+}

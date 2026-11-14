@@ -1,0 +1,185 @@
+{
+  "version": 1,
+  "daughters": [
+    {
+      "id": "isabella",
+      "name": "Isabella",
+      "port": "barbados",
+      "personality": "Witty",
+      "likes": "perfume",
+      "color": "#e7c56b",
+      "hair": "#4a2f1f"
+    },
+    {
+      "id": "marguerite",
+      "name": "Marguerite",
+      "port": "martinique",
+      "personality": "Romantic",
+      "likes": "silk",
+      "color": "#c65b6a",
+      "hair": "#1b1715"
+    },
+    {
+      "id": "ysabel",
+      "name": "Ysabel",
+      "port": "havana",
+      "personality": "Proud",
+      "likes": "jewels",
+      "color": "#b03a48",
+      "hair": "#231a14"
+    },
+    {
+      "id": "anne",
+      "name": "Anne",
+      "port": "port_royale",
+      "personality": "Adventurous",
+      "likes": "pistols",
+      "color": "#4e8ea1",
+      "hair": "#8a5a2b"
+    },
+    {
+      "id": "catalina",
+      "name": "Catalina",
+      "port": "cartagena",
+      "personality": "Devout",
+      "likes": "relics",
+      "color": "#d9c9a3",
+      "hair": "#2a1c13"
+    },
+    {
+      "id": "marie",
+      "name": "Marie",
+      "port": "tortuga",
+      "personality": "Bold",
+      "likes": "rum",
+      "color": "#a66a4b",
+      "hair": "#2a2119"
+    },
+    {
+      "id": "elena",
+      "name": "Elena",
+      "port": "san_juan",
+      "personality": "Musical",
+      "likes": "lute",
+      "color": "#7b9d6b",
+      "hair": "#3a2418"
+    },
+    {
+      "id": "charlotte",
+      "name": "Charlotte",
+      "port": "antigua",
+      "personality": "Practical",
+      "likes": "spices",
+      "color": "#c9a86a",
+      "hair": "#c4a46a"
+    },
+    {
+      "id": "beatriz",
+      "name": "Beatriz",
+      "port": "santo_domingo",
+      "personality": "Haughty",
+      "likes": "pearls",
+      "color": "#8a5b8f",
+      "hair": "#1f1712"
+    },
+    {
+      "id": "soledad",
+      "name": "Soledad",
+      "port": "vera_cruz",
+      "personality": "Melancholy",
+      "likes": "poetry",
+      "color": "#5a6f8a",
+      "hair": "#241a15"
+    },
+    {
+      "id": "luciana",
+      "name": "Luciana",
+      "port": "maracaibo",
+      "personality": "Fiery",
+      "likes": "chocolate",
+      "color": "#b0503a",
+      "hair": "#33221a"
+    },
+    {
+      "id": "colette",
+      "name": "Colette",
+      "port": "petit_goave",
+      "personality": "Shy",
+      "likes": "flowers",
+      "color": "#c9a0b4",
+      "hair": "#5a3a24"
+    },
+    {
+      "id": "amara",
+      "name": "Amara",
+      "port": "curacao",
+      "personality": "Clever",
+      "likes": "maps",
+      "color": "#4f8f8b",
+      "hair": "#191411"
+    },
+    {
+      "id": "ines",
+      "name": "Inés",
+      "port": "campeche",
+      "personality": "Pious",
+      "likes": "rosaries",
+      "color": "#cbb98f",
+      "hair": "#2f1f16"
+    },
+    {
+      "id": "grace",
+      "name": "Grace",
+      "port": "nassau",
+      "personality": "Roguish",
+      "likes": "daggers",
+      "color": "#6c8a5e",
+      "hair": "#b08048"
+    },
+    {
+      "id": "rosalind",
+      "name": "Rosalind",
+      "port": "nevis",
+      "personality": "Bookish",
+      "likes": "books",
+      "color": "#9a8ab0",
+      "hair": "#3b2a1d"
+    },
+    {
+      "id": "theresa",
+      "name": "Theresa",
+      "port": "st_augustine",
+      "personality": "Stern",
+      "likes": "lace",
+      "color": "#8f8a7a",
+      "hair": "#4a3a2a"
+    },
+    {
+      "id": "jolie",
+      "name": "Jolie",
+      "port": "guadeloupe",
+      "personality": "Playful",
+      "likes": "sweets",
+      "color": "#d6a15a",
+      "hair": "#2c1e16"
+    },
+    {
+      "id": "constance",
+      "name": "Constance",
+      "port": "st_kitts",
+      "personality": "Loyal",
+      "likes": "tea",
+      "color": "#7d9aa8",
+      "hair": "#5a4a32"
+    },
+    {
+      "id": "bianca",
+      "name": "Bianca",
+      "port": "puerto_cabello",
+      "personality": "Artistic",
+      "likes": "paintings",
+      "color": "#b8768a",
+      "hair": "#1e1712"
+    }
+  ]
+}

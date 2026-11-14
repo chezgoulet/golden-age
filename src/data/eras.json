@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "eras": [
+    {
+      "id": "1600", "label": "1600 — The Age of Discovery", "startYear": 1600,
+      "desc": "Spain rules the Main unchallenged. England and the Netherlands are young at sea; France holds only a few fishing camps. The treasure fleets sail unescorted, and every man with a ship dreams of silver.",
+      "strength": {"Spain": 4, "England": 1, "France": 1, "Netherlands": 1},
+      "wars": [["Spain", "England"], ["Spain", "Netherlands"]],
+      "startFame": 0, "gold": 500, "ship": "sloop", "crew": 12, "food": 10,
+      "politics": "Spain at her zenith. English privateers and Dutch sea-beggars are the only check on her."
+    },
+    {
+      "id": "1615", "label": "1615 — The First Colonies", "startYear": 1615,
+      "desc": "Jamestown and Quebec stand; the Dutch have begun to trade in the Caribbean. Spain still claims the whole sea, but her grip is cracking. Piracy is becoming an industry.",
+      "strength": {"Spain": 4, "England": 2, "France": 2, "Netherlands": 2},
+      "wars": [["England", "Spain"], ["Netherlands", "Spain"]],
+      "startFame": 0, "gold": 600, "ship": "sloop", "crew": 15, "food": 12,
+      "politics": "English and Dutch privateers prey on Spanish shipping with quiet official blessing."
+    },
+    {
+      "id": "1630", "label": "1630 — The Sugar Boom", "startYear": 1630,
+      "desc": "Sugar makes small islands rich beyond dreams. England and France plant colonies everywhere; the Dutch carry the trade. The first great buccaneer settlements appear on Hispaniola.",
+      "strength": {"Spain": 3, "England": 3, "France": 3, "Netherlands": 3},
+      "wars": [["France", "Spain"], ["England", "Spain"]],
+      "startFame": 0, "gold": 700, "ship": "schooner", "crew": 20, "food": 16,
+      "politics": "Four crowns, four fleets, and no peace worth the parchment."
+    },
+    {
+      "id": "1645", "label": "1645 — The Buccaneer Wars", "startYear": 1645,
+      "desc": "Tortuga is a republic of cutthroats. The Brethren of the Coast raids every Spanish town that can be reached. Spain fortifies; the others sharpen their knives.",
+      "strength": {"Spain": 3, "England": 3, "France": 3, "Netherlands": 2},
+      "wars": [["France", "Spain"], ["Netherlands", "Spain"], ["England", "France"]],
+      "startFame": 5, "gold": 800, "ship": "brigantine", "crew": 25, "food": 20,
+      "politics": "The buccaneers are a third power now, and every governor bargains with them."
+    },
+    {
+      "id": "1660", "label": "1660 — The Age of the Privateer", "startYear": 1660,
+      "desc": "Morgan takes Port Royale from the Spanish and makes it a pirate capital. Letters of marque are traded like currency. The line between navy and pirate has never been thinner.",
+      "strength": {"England": 4, "France": 3, "Netherlands": 3, "Spain": 3},
+      "wars": [["England", "Spain"], ["England", "Netherlands"]],
+      "startFame": 10, "gold": 900, "ship": "brig", "crew": 30, "food": 24,
+      "politics": "England's star rising. Spain fights to hold the treasure road; France looks on."
+    },
+    {
+      "id": "1680", "label": "1680 — The Golden Age of Piracy", "startYear": 1680,
+      "desc": "The classic age. Port Royale is a den of wealth and vice, Nassau a pirate republic, and the Spanish treasure fleets still sail. Every legend you have heard is alive tonight.",
+      "strength": {"England": 3, "France": 3, "Spain": 3, "Netherlands": 3},
+      "wars": [["England", "Spain"], ["France", "Spain"], ["Netherlands", "England"]],
+      "startFame": 10, "gold": 1000, "ship": "brigantine", "crew": 35, "food": 28,
+      "politics": "A four-cornered knife fight for the wealth of the Indies."
+    }
+  ],
+  "nations": {
+    "England": {"color": "#c9463f", "flag": "⚑", "adj": "English"},
+    "France": {"color": "#4a6fbf", "flag": "⚜", "adj": "French"},
+    "Spain": {"color": "#d8b13c", "flag": "✠", "adj": "Spanish"},
+    "Netherlands": {"color": "#e08a3c", "flag": "✳", "adj": "Dutch"},
+    "Pirate": {"color": "#6c6c6c", "flag": "☠", "adj": "Pirate"},
+    "Native": {"color": "#5f8a4c", "flag": "❧", "adj": "Native"}
+  }
+}

@@ -1,0 +1,833 @@
+{
+  "version": 1,
+  "cities": [
+    {
+      "id": "xibalba",
+      "name": "Xibalba, the Place of Fear",
+      "culture": "Maya",
+      "lat": 17.6,
+      "lon": -89.9,
+      "danger": 3,
+      "desc": "A limestone city swallowed by jungle, its stairways descending into water and worse.",
+      "treasure": {
+        "gold": 9000,
+        "item": "jade_mask"
+      },
+      "theme": "#4f7d5e",
+      "coords": {
+        "x": 3.535,
+        "z": 5.04
+      }
+    },
+    {
+      "id": "templo_sol",
+      "name": "Templo del Sol",
+      "culture": "Aztec",
+      "lat": 20.4,
+      "lon": -87.6,
+      "danger": 4,
+      "desc": "A pyramid of black stone above the treeline, still warm at noon and always hungry.",
+      "treasure": {
+        "gold": 12000,
+        "item": "lost_artifact"
+      },
+      "theme": "#8a5a32",
+      "coords": {
+        "x": 4.34,
+        "z": 4.06
+      }
+    },
+    {
+      "id": "ciudad_oro",
+      "name": "Ciudad de Oro",
+      "culture": "Maya",
+      "lat": 14.8,
+      "lon": -91.2,
+      "danger": 4,
+      "desc": "The city the conquistadors never found, because the river hides its only road.",
+      "treasure": {
+        "gold": 15000,
+        "item": "jewels"
+      },
+      "theme": "#6a7d3f",
+      "coords": {
+        "x": 3.08,
+        "z": 6.02
+      }
+    },
+    {
+      "id": "templo_luna",
+      "name": "Templo de la Luna",
+      "culture": "Inca",
+      "lat": 9.6,
+      "lon": -79,
+      "danger": 5,
+      "desc": "A moon temple carried stone by stone into the isthmus by a people running from the sea.",
+      "treasure": {
+        "gold": 18000,
+        "item": "lost_artifact"
+      },
+      "theme": "#4a5f8a",
+      "coords": {
+        "x": 7.35,
+        "z": 7.84
+      }
+    }
+  ],
+  "treasures": [
+    {
+      "id": "treasure_1",
+      "name": "The Widow’s Dowry",
+      "lat": 12.166,
+      "lon": -68.974,
+      "coords": {
+        "x": 10.859,
+        "z": 6.942
+      },
+      "clue": "Bury your spade the cannon buried muzzle-up in the sand, within sight of Curacao.",
+      "nearPort": "curacao",
+      "gold": 3416,
+      "item": "gold",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_2",
+      "name": "The Silver Bell",
+      "lat": 10.471,
+      "lon": -66.904,
+      "coords": {
+        "x": 11.584,
+        "z": 7.535
+      },
+      "clue": "Bury your spade the cannon buried muzzle-up in the sand, within sight of Caracas.",
+      "nearPort": "caracas",
+      "gold": 3489,
+      "item": "pearls",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_3",
+      "name": "Morgan’s Last Chest",
+      "lat": 10.466,
+      "lon": -66.905,
+      "coords": {
+        "x": 11.583,
+        "z": 7.537
+      },
+      "clue": "Bury your spade the black rock that looks like a sleeping dog, within sight of Caracas.",
+      "nearPort": "caracas",
+      "gold": 1746,
+      "item": "lost_artifact",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_4",
+      "name": "The Drowned Altar",
+      "lat": 10.398,
+      "lon": -75.527,
+      "coords": {
+        "x": 8.566,
+        "z": 7.561
+      },
+      "clue": "Bury your spade where the reef breaks white at dusk, within sight of Cartagena.",
+      "nearPort": "cartagena",
+      "gold": 2877,
+      "item": "gold",
+      "depth": 2,
+      "found": false
+    },
+    {
+      "id": "treasure_5",
+      "name": "The Captain’s Confession",
+      "lat": 30.514,
+      "lon": -83.999,
+      "coords": {
+        "x": 5.6,
+        "z": 0.52
+      },
+      "clue": "Bury your spade the skeleton of the whale, within sight of Mission San Xavier.",
+      "nearPort": "mission_san_xavier",
+      "gold": 4364,
+      "item": "gold",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_6",
+      "name": "The Pearl of Cartagena",
+      "lat": 18.474,
+      "lon": -69.885,
+      "coords": {
+        "x": 10.54,
+        "z": 4.734
+      },
+      "clue": "Bury your spade the black rock that looks like a sleeping dog, within sight of Santo Domingo.",
+      "nearPort": "santo_domingo",
+      "gold": 1188,
+      "item": "pearls",
+      "depth": 2,
+      "found": false
+    },
+    {
+      "id": "treasure_7",
+      "name": "The False Bottom",
+      "lat": 11.231,
+      "lon": -74.209,
+      "coords": {
+        "x": 9.027,
+        "z": 7.269
+      },
+      "clue": "Bury your spade the skeleton of the whale, within sight of Santa Marta.",
+      "nearPort": "santa_marta",
+      "gold": 4706,
+      "item": "silver",
+      "depth": 2,
+      "found": false
+    },
+    {
+      "id": "treasure_8",
+      "name": "The Bishop’s Sin",
+      "lat": 17.927,
+      "lon": -76.829,
+      "coords": {
+        "x": 8.11,
+        "z": 4.926
+      },
+      "clue": "Bury your spade the third palm on the crescent beach, within sight of Port Royale.",
+      "nearPort": "port_royale",
+      "gold": 3502,
+      "item": "lost_artifact",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_9",
+      "name": "The Green Flash",
+      "lat": 16.785,
+      "lon": -62.176,
+      "coords": {
+        "x": 13.238,
+        "z": 5.325
+      },
+      "clue": "Bury your spade where the reef breaks white at dusk, within sight of Montserrat.",
+      "nearPort": "montserrat",
+      "gold": 4303,
+      "item": "silver",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_10",
+      "name": "The Iron Crown",
+      "lat": 18.465,
+      "lon": -69.909,
+      "coords": {
+        "x": 10.532,
+        "z": 4.737
+      },
+      "clue": "Bury your spade where the reef breaks white at dusk, within sight of Santo Domingo.",
+      "nearPort": "santo_domingo",
+      "gold": 3676,
+      "item": "jewels",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_11",
+      "name": "The Merchant’s Regret",
+      "lat": 19.914,
+      "lon": -72.77,
+      "coords": {
+        "x": 9.53,
+        "z": 4.23
+      },
+      "clue": "Bury your spade the cannon buried muzzle-up in the sand, within sight of Tortuga.",
+      "nearPort": "tortuga",
+      "gold": 1798,
+      "item": "jewels",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_12",
+      "name": "A Sailor’s Promise",
+      "lat": 25.143,
+      "lon": -76.156,
+      "coords": {
+        "x": 8.345,
+        "z": 2.4
+      },
+      "clue": "Bury your spade where the reef breaks white at dusk, within sight of Eleuthera.",
+      "nearPort": "eleuthera",
+      "gold": 3475,
+      "item": "pearls",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_13",
+      "name": "The Cane Cutters’ Hoard",
+      "lat": 19.84,
+      "lon": -90.518,
+      "coords": {
+        "x": 3.319,
+        "z": 4.256
+      },
+      "clue": "Bury your spade the third palm on the crescent beach, within sight of Campeche.",
+      "nearPort": "campeche",
+      "gold": 2473,
+      "item": "pearls",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_14",
+      "name": "The Broken Compass",
+      "lat": 18.432,
+      "lon": -72.881,
+      "coords": {
+        "x": 9.492,
+        "z": 4.749
+      },
+      "clue": "Bury your spade the skeleton of the whale, within sight of Petit-Goave.",
+      "nearPort": "petit_goave",
+      "gold": 800,
+      "item": "pearls",
+      "depth": 2,
+      "found": false
+    },
+    {
+      "id": "treasure_15",
+      "name": "The Governor’s Bribe",
+      "lat": 11.241,
+      "lon": -74.188,
+      "coords": {
+        "x": 9.034,
+        "z": 7.266
+      },
+      "clue": "Bury your spade the skeleton of the whale, within sight of Santa Marta.",
+      "nearPort": "santa_marta",
+      "gold": 1172,
+      "item": "gold",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_16",
+      "name": "The Last Pay Chest",
+      "lat": 18.078,
+      "lon": -73.646,
+      "coords": {
+        "x": 9.224,
+        "z": 4.873
+      },
+      "clue": "Bury your spade the black rock that looks like a sleeping dog, within sight of Île-à-Vache.",
+      "nearPort": "ile_a_vache",
+      "gold": 3945,
+      "item": "jewels",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_17",
+      "name": "The Sisters’ Dowry",
+      "lat": 18.068,
+      "lon": -73.625,
+      "coords": {
+        "x": 9.231,
+        "z": 4.876
+      },
+      "clue": "Bury your spade where the reef breaks white at dusk, within sight of Île-à-Vache.",
+      "nearPort": "ile_a_vache",
+      "gold": 4471,
+      "item": "silver",
+      "depth": 2,
+      "found": false
+    },
+    {
+      "id": "treasure_18",
+      "name": "The Lighthouse Keeper",
+      "lat": 20.003,
+      "lon": -76.504,
+      "coords": {
+        "x": 8.224,
+        "z": 4.199
+      },
+      "clue": "Bury your spade the cannon buried muzzle-up in the sand, within sight of Sierra Maestra Village.",
+      "nearPort": "sierra_village",
+      "gold": 2061,
+      "item": "pearls",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_19",
+      "name": "The Silent Bell",
+      "lat": 27.511,
+      "lon": -82.492,
+      "coords": {
+        "x": 6.128,
+        "z": 1.571
+      },
+      "clue": "Bury your spade the old careening posts, within sight of Mission San Luis.",
+      "nearPort": "mission_san_luis",
+      "gold": 4710,
+      "item": "jewels",
+      "depth": 1,
+      "found": false
+    },
+    {
+      "id": "treasure_20",
+      "name": "The Captain’s Widow",
+      "lat": 18.062,
+      "lon": -73.644,
+      "coords": {
+        "x": 9.225,
+        "z": 4.878
+      },
+      "clue": "Bury your spade where the reef breaks white at dusk, within sight of Île-à-Vache.",
+      "nearPort": "ile_a_vache",
+      "gold": 2223,
+      "item": "lost_artifact",
+      "depth": 2,
+      "found": false
+    }
+  ],
+  "fragments": [
+    {
+      "id": "fragment_1_1",
+      "chain": 1,
+      "part": 1,
+      "city": "xibalba",
+      "name": "The Feathered Serpent — part I",
+      "clue": "The first mark is cut into the harbour wall at Antigua.",
+      "coords": {
+        "x": 3.535,
+        "z": 5.04
+      }
+    },
+    {
+      "id": "fragment_1_2",
+      "chain": 1,
+      "part": 2,
+      "city": "xibalba",
+      "name": "The Feathered Serpent — part II",
+      "clue": "The second lies with a dying man in Grand Bahama.",
+      "coords": {
+        "x": 3.535,
+        "z": 5.04
+      }
+    },
+    {
+      "id": "fragment_1_3",
+      "chain": 1,
+      "part": 3,
+      "city": "xibalba",
+      "name": "The Feathered Serpent — part III",
+      "clue": "The last is kept by the governor of Florida Keys.",
+      "coords": {
+        "x": 3.535,
+        "z": 5.04
+      }
+    },
+    {
+      "id": "fragment_2_1",
+      "chain": 2,
+      "part": 1,
+      "city": "templo_sol",
+      "name": "The Sun Stone — part I",
+      "clue": "The first mark is cut into the harbour wall at Port Royale.",
+      "coords": {
+        "x": 4.34,
+        "z": 4.06
+      }
+    },
+    {
+      "id": "fragment_2_2",
+      "chain": 2,
+      "part": 2,
+      "city": "templo_sol",
+      "name": "The Sun Stone — part II",
+      "clue": "The second lies with a dying man in Tortuga.",
+      "coords": {
+        "x": 4.34,
+        "z": 4.06
+      }
+    },
+    {
+      "id": "fragment_2_3",
+      "chain": 2,
+      "part": 3,
+      "city": "templo_sol",
+      "name": "The Sun Stone — part III",
+      "clue": "The last is kept by the tavern keeper of Tortuga.",
+      "coords": {
+        "x": 4.34,
+        "z": 4.06
+      }
+    },
+    {
+      "id": "fragment_3_1",
+      "chain": 3,
+      "part": 1,
+      "city": "ciudad_oro",
+      "name": "The Moon Road — part I",
+      "clue": "The first mark is cut into the harbour wall at Tortuga.",
+      "coords": {
+        "x": 3.08,
+        "z": 6.02
+      }
+    },
+    {
+      "id": "fragment_3_2",
+      "chain": 3,
+      "part": 2,
+      "city": "ciudad_oro",
+      "name": "The Moon Road — part II",
+      "clue": "The second lies with a dying man in Puerto Bello.",
+      "coords": {
+        "x": 3.08,
+        "z": 6.02
+      }
+    },
+    {
+      "id": "fragment_3_3",
+      "chain": 3,
+      "part": 3,
+      "city": "ciudad_oro",
+      "name": "The Moon Road — part III",
+      "clue": "The last is kept by the mission priest of Cumana.",
+      "coords": {
+        "x": 3.08,
+        "z": 6.02
+      }
+    },
+    {
+      "id": "fragment_4_1",
+      "chain": 4,
+      "part": 1,
+      "city": "templo_luna",
+      "name": "The Jaguar Throne — part I",
+      "clue": "The first mark is cut into the harbour wall at Havana.",
+      "coords": {
+        "x": 7.35,
+        "z": 7.84
+      }
+    },
+    {
+      "id": "fragment_4_2",
+      "chain": 4,
+      "part": 2,
+      "city": "templo_luna",
+      "name": "The Jaguar Throne — part II",
+      "clue": "The second lies with a dying man in Villa Hermosa.",
+      "coords": {
+        "x": 7.35,
+        "z": 7.84
+      }
+    },
+    {
+      "id": "fragment_4_3",
+      "chain": 4,
+      "part": 3,
+      "city": "templo_luna",
+      "name": "The Jaguar Throne — part III",
+      "clue": "The last is kept by the harbour master of Nombre de Dios.",
+      "coords": {
+        "x": 7.35,
+        "z": 7.84
+      }
+    },
+    {
+      "id": "fragment_5_1",
+      "chain": 5,
+      "part": 1,
+      "city": "xibalba",
+      "name": "The Drowned Step — part I",
+      "clue": "The first mark is cut into the harbour wall at San Juan.",
+      "coords": {
+        "x": 3.535,
+        "z": 5.04
+      }
+    },
+    {
+      "id": "fragment_5_2",
+      "chain": 5,
+      "part": 2,
+      "city": "xibalba",
+      "name": "The Drowned Step — part II",
+      "clue": "The second lies with a dying man in Mission Santa Cruz.",
+      "coords": {
+        "x": 3.535,
+        "z": 5.04
+      }
+    },
+    {
+      "id": "fragment_5_3",
+      "chain": 5,
+      "part": 3,
+      "city": "xibalba",
+      "name": "The Drowned Step — part III",
+      "clue": "The last is kept by the governor of Santa Catalina.",
+      "coords": {
+        "x": 3.535,
+        "z": 5.04
+      }
+    },
+    {
+      "id": "fragment_6_1",
+      "chain": 6,
+      "part": 1,
+      "city": "templo_sol",
+      "name": "The Smoking Mirror — part I",
+      "clue": "The first mark is cut into the harbour wall at Vera Cruz.",
+      "coords": {
+        "x": 4.34,
+        "z": 4.06
+      }
+    },
+    {
+      "id": "fragment_6_2",
+      "chain": 6,
+      "part": 2,
+      "city": "templo_sol",
+      "name": "The Smoking Mirror — part II",
+      "clue": "The second lies with a dying man in Nassau.",
+      "coords": {
+        "x": 4.34,
+        "z": 4.06
+      }
+    },
+    {
+      "id": "fragment_6_3",
+      "chain": 6,
+      "part": 3,
+      "city": "templo_sol",
+      "name": "The Smoking Mirror — part III",
+      "clue": "The last is kept by the tavern keeper of Trinidad.",
+      "coords": {
+        "x": 4.34,
+        "z": 4.06
+      }
+    },
+    {
+      "id": "fragment_7_1",
+      "chain": 7,
+      "part": 1,
+      "city": "ciudad_oro",
+      "name": "The Quetzal Feather — part I",
+      "clue": "The first mark is cut into the harbour wall at Darien Village.",
+      "coords": {
+        "x": 3.08,
+        "z": 6.02
+      }
+    },
+    {
+      "id": "fragment_7_2",
+      "chain": 7,
+      "part": 2,
+      "city": "ciudad_oro",
+      "name": "The Quetzal Feather — part II",
+      "clue": "The second lies with a dying man in Caracas.",
+      "coords": {
+        "x": 3.08,
+        "z": 6.02
+      }
+    },
+    {
+      "id": "fragment_7_3",
+      "chain": 7,
+      "part": 3,
+      "city": "ciudad_oro",
+      "name": "The Quetzal Feather — part III",
+      "clue": "The last is kept by the mission priest of St. Martin.",
+      "coords": {
+        "x": 3.08,
+        "z": 6.02
+      }
+    },
+    {
+      "id": "fragment_8_1",
+      "chain": 8,
+      "part": 1,
+      "city": "templo_luna",
+      "name": "The Obsidian Knife — part I",
+      "clue": "The first mark is cut into the harbour wall at Mission San Xavier.",
+      "coords": {
+        "x": 7.35,
+        "z": 7.84
+      }
+    },
+    {
+      "id": "fragment_8_2",
+      "chain": 8,
+      "part": 2,
+      "city": "templo_luna",
+      "name": "The Obsidian Knife — part II",
+      "clue": "The second lies with a dying man in Rio de la Hacha.",
+      "coords": {
+        "x": 7.35,
+        "z": 7.84
+      }
+    },
+    {
+      "id": "fragment_8_3",
+      "chain": 8,
+      "part": 3,
+      "city": "templo_luna",
+      "name": "The Obsidian Knife — part III",
+      "clue": "The last is kept by the harbour master of Sierra Maestra Village.",
+      "coords": {
+        "x": 7.35,
+        "z": 7.84
+      }
+    },
+    {
+      "id": "fragment_9_1",
+      "chain": 9,
+      "part": 1,
+      "city": "xibalba",
+      "name": "The Golden Corn — part I",
+      "clue": "The first mark is cut into the harbour wall at Grand Bahama.",
+      "coords": {
+        "x": 3.535,
+        "z": 5.04
+      }
+    },
+    {
+      "id": "fragment_9_2",
+      "chain": 9,
+      "part": 2,
+      "city": "xibalba",
+      "name": "The Golden Corn — part II",
+      "clue": "The second lies with a dying man in St. Eustatius.",
+      "coords": {
+        "x": 3.535,
+        "z": 5.04
+      }
+    },
+    {
+      "id": "fragment_9_3",
+      "chain": 9,
+      "part": 3,
+      "city": "xibalba",
+      "name": "The Golden Corn — part III",
+      "clue": "The last is kept by the governor of Mission San Xavier.",
+      "coords": {
+        "x": 3.535,
+        "z": 5.04
+      }
+    },
+    {
+      "id": "fragment_10_1",
+      "chain": 10,
+      "part": 1,
+      "city": "templo_sol",
+      "name": "The Serpent’s Tail — part I",
+      "clue": "The first mark is cut into the harbour wall at Guadeloupe.",
+      "coords": {
+        "x": 4.34,
+        "z": 4.06
+      }
+    },
+    {
+      "id": "fragment_10_2",
+      "chain": 10,
+      "part": 2,
+      "city": "templo_sol",
+      "name": "The Serpent’s Tail — part II",
+      "clue": "The second lies with a dying man in Mission San Xavier.",
+      "coords": {
+        "x": 4.34,
+        "z": 4.06
+      }
+    },
+    {
+      "id": "fragment_10_3",
+      "chain": 10,
+      "part": 3,
+      "city": "templo_sol",
+      "name": "The Serpent’s Tail — part III",
+      "clue": "The last is kept by the tavern keeper of Barbados.",
+      "coords": {
+        "x": 4.34,
+        "z": 4.06
+      }
+    },
+    {
+      "id": "fragment_11_1",
+      "chain": 11,
+      "part": 1,
+      "city": "ciudad_oro",
+      "name": "The Priest’s Vision — part I",
+      "clue": "The first mark is cut into the harbour wall at Cartagena.",
+      "coords": {
+        "x": 3.08,
+        "z": 6.02
+      }
+    },
+    {
+      "id": "fragment_11_2",
+      "chain": 11,
+      "part": 2,
+      "city": "ciudad_oro",
+      "name": "The Priest’s Vision — part II",
+      "clue": "The second lies with a dying man in Port Royale.",
+      "coords": {
+        "x": 3.08,
+        "z": 6.02
+      }
+    },
+    {
+      "id": "fragment_11_3",
+      "chain": 11,
+      "part": 3,
+      "city": "ciudad_oro",
+      "name": "The Priest’s Vision — part III",
+      "clue": "The last is kept by the mission priest of Nevis.",
+      "coords": {
+        "x": 3.08,
+        "z": 6.02
+      }
+    },
+    {
+      "id": "fragment_12_1",
+      "chain": 12,
+      "part": 1,
+      "city": "templo_luna",
+      "name": "The Last Procession — part I",
+      "clue": "The first mark is cut into the harbour wall at Nombre de Dios.",
+      "coords": {
+        "x": 7.35,
+        "z": 7.84
+      }
+    },
+    {
+      "id": "fragment_12_2",
+      "chain": 12,
+      "part": 2,
+      "city": "templo_luna",
+      "name": "The Last Procession — part II",
+      "clue": "The second lies with a dying man in Coro.",
+      "coords": {
+        "x": 7.35,
+        "z": 7.84
+      }
+    },
+    {
+      "id": "fragment_12_3",
+      "chain": 12,
+      "part": 3,
+      "city": "templo_luna",
+      "name": "The Last Procession — part III",
+      "clue": "The last is kept by the harbour master of Martinique.",
+      "coords": {
+        "x": 7.35,
+        "z": 7.84
+      }
+    }
+  ]
+}

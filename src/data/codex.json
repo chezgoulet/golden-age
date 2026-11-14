@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "entries": [
+    {
+      "id": "sailing", "category": "Sailing", "title": "Wind & Sail",
+      "text": "Your ship makes speed from the wind over her quarter, not from her guns. A following wind (a run) is fastest; close-hauled into the wind is slowest. Press R to set more canvas, F to furl. Watch the point-of-sail gauge: green is fast, red is a dead beat to windward. Brace the yards with Q and Z to squeeze another knot from a quartering breeze."
+    },
+    {
+      "id": "combat", "category": "Combat", "title": "The Broadside",
+      "text": "Cannons fire to the side. Round shot smashes hulls and guns; chain shot shreds sails and rigging; grape shot sweeps decks and kills crew. Reload takes time: choose the shot, then hold your fire until the target is abeam. Ramming a shattered enemy lets you grapple and board."
+    },
+    {
+      "id": "boarding", "category": "Combat", "title": "To the Death",
+      "text": "Boarding is decided by your crew and by your blade. Crew fight automatically while you duel the enemy captain. Strike high, mid, low, left or right (I, J, K, U, O), parry with H, feint with N, and use a pistol with P. Watch stamina: a tired swordsman is a dead one."
+    },
+    {
+      "id": "economy", "category": "Economy", "title": "Buy Low, Sell High",
+      "text": "Every port produces and consumes goods. Sugar is cheap where it is grown and dear where it is drunk. Prices move as you and the AI traders buy and sell, and war or blockade turns a market upside down. Warehouses let you store cargo and time the market. Invest in one and hire a captain to run a route for you."
+    },
+    {
+      "id": "crew", "category": "Crew", "title": "The Ship's Company",
+      "text": "One ton of food feeds twenty men for a month. Food spoils; a cooper halves the loss. Morale rises with pay, rum and victory, and falls with hunger, unpaid wages and long cruises. Below twenty morale, mutiny brews. A cache of 1,000 gold per crewman makes mutiny impossible."
+    },
+    {
+      "id": "specialists", "category": "Crew", "title": "Specialists",
+      "text": "A cooper halves spoilage. A cook lifts morale. A surgeon speeds healing. A gunner improves reload and accuracy. A navigator finds the wind. A carpenter patches the hull. A quartermaster bargains for supplies. A musician raises spirits at sea. Hire them in taverns; their effects are immediate and visible."
+    },
+    {
+      "id": "dance", "category": "Courtship", "title": "The Governor's Daughter",
+      "text": "Courtship is a dance in three movements. Follow the steps as they fall, keep your grace high, and choose your words between movements. A daughter's preferences are her own: ask, listen, and gift accordingly. A successful courtship yields information about your enemies, lost cities and buried gold."
+    },
+    {
+      "id": "stealth", "category": "Stealth", "title": "In Hostile Streets",
+      "text": "A hostile town will not open its gates to you. Enter at night, keep to shadows, and watch the guards' lantern cones. Your suspicion rises when you are seen, and falls in darkness. A false moustache or a monk's habit buys time. Take a guard down quietly with E; a blade is louder than a cosh."
+    },
+    {
+      "id": "land", "category": "Land Battle", "title": "Boots on the Sand",
+      "text": "Land actions are fought in real time. Select a squad with the number keys or by clicking, then order it to move, charge or hold. Guns from the ship can bombard the fort if you are still in range. Break the garrison's morale and the town is yours."
+    },
+    {
+      "id": "treasure", "category": "Treasure", "title": "Buried Gold",
+      "text": "A treasure map names a landmark and a port. Sail to the marked water, go ashore, and dig where the clue says. Some hoards are two spadefuls down. Lost-city fragments come in threes; collect a chain to reveal a city the jungle swallowed."
+    },
+    {
+      "id": "fame", "category": "Legacy", "title": "Fame & Retirement",
+      "text": "Fame is the only currency that outlives you. Sink ships, take towns, rescue your family, defeat your enemies, find cities and marry well. At retirement your fame places you in the hall of the great captains. You may then continue as your heir, carrying a portion of your name into the next generation."
+    },
+    {
+      "id": "politics", "category": "World", "title": "The Four Crowns",
+      "text": "England, France, Spain and the Netherlands make war and peace without asking you. A port's flag follows its owner, and its wealth and defences follow its fortunes. Immigrant ships enrich a port; troop transports fortify it; pirates bleed it; new governors lift it; declarations of war set the sea alight. Intercept them, escort them, or let them pass."
+    },
+    {
+      "id": "lore", "category": "Lore", "title": "The Montalban Debt",
+      "text": "Your family were merchant princes until the Marquis de Montalban decided they were inconvenient. Your father, mother, sister and brother were taken. You escaped as a child and returned with a borrowed sloop and a long memory. Every one you rescue changes the ending of your story."
+    },
+    {
+      "id": "cities", "category": "Lore", "title": "The Cities That Wait",
+      "text": "Four cities are known to the old peoples and to no map: Xibalba beneath the limestone, the Templo del Sol above the treeline, the Ciudad de Oro behind its river, and the moon temple carried into the isthmus. Each holds a treasury and a guardian. Each requires a complete map."
+    }
+  ]
+}

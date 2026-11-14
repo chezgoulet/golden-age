@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+    <meta name="theme-color" content="#0b1622" />
+    <title>Golden Age — A Pirate's Tale</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E%E2%9A%93%3C/text%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene" aria-label="Game viewport"></canvas>
+      <div id="vignette"></div>
+      <div id="hud" aria-live="polite">
+        <div id="hud-top-left" class="panel">
+          <div class="ship-name"><span id="hud-ship">Sloop</span><span id="hud-flag" class="flag-badge">⚑</span></div>
+          <div class="bar-row"><label>Hull</label><div class="bar"><div id="bar-hull" class="fill hull"></div></div><span id="hud-hull">100%</span></div>
+          <div class="bar-row"><label>Sails</label><div class="bar"><div id="bar-sail" class="fill sail"></div></div><span id="hud-sail">100%</span></div>
+          <div class="bar-row"><label>Crew</label><div class="bar"><div id="bar-crew" class="fill crew"></div></div><span id="hud-crew">20/40</span></div>
+          <div class="bar-row"><label>Morale</label><div class="bar"><div id="bar-morale" class="fill morale"></div></div><span id="hud-morale">70</span></div>
+          <div class="bar-row"><label>Food</label><div class="bar"><div id="bar-food" class="fill food"></div></div><span id="hud-food">30t</span></div>
+        </div>
+        <div id="hud-top-right" class="panel">
+          <div id="hud-date">1 January 1680 · Dawn</div>
+          <div id="hud-wind"><span class="wind-arrow" id="wind-arrow">➤</span> <span id="hud-wind-text">NE 12kn</span></div>
+          <div id="hud-weather">Fair skies</div>
+          <div class="hud-account"><span id="hud-gold">500 🪙</span><span id="hud-fame">Fame 0</span></div>
+        </div>
+        <div id="hud-compass"><canvas id="minimap" width="150" height="150"></canvas><div id="hud-heading">N</div></div>
+        <div id="hud-objective" class="panel"></div>
+        <div id="hud-prompt"></div>
+        <div id="hud-banner"></div>
+        <div id="hud-controls"></div>
+        <div id="sail-gauge" class="panel">
+          <div class="gauge-title">POINT OF SAIL</div>
+          <div class="gauge-arc" id="sail-arc"><div class="needle" id="sail-needle"></div></div>
+          <div id="sail-point">Broad reach</div>
+        </div>
+        <div id="shot-selector" class="panel hidden">
+          <button data-shot="round" class="active">Round <kbd>1</kbd></button>
+          <button data-shot="chain">Chain <kbd>2</kbd></button>
+          <button data-shot="grape">Grape <kbd>3</kbd></button>
+        </div>
+        <div id="aiming-reticle" class="hidden"></div>
+      </div>
+      <div id="overlay" class="hidden"></div>
+      <div id="dialogue" class="hidden"></div>
+      <div id="toasts"></div>
+      <div id="fade"></div>
+      <div id="loading" class="show">
+        <div class="loading-inner">
+          <div class="crest">⚓</div>
+          <h1>GOLDEN AGE</h1>
+          <p>Charting the Spanish Main…</p>
+          <div class="loading-bar"><div id="loading-fill"></div></div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

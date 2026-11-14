@@ -1,0 +1,80 @@
+{
+  "version": 1,
+  "trees": {
+    "Swordfighting": {
+      "blurb": "The blade settles arguments that cannon cannot.",
+      "nodes": [
+        {"id":"sw1","name":"Footwork","desc":"+10% stamina and faster recovery between exchanges.","cost":1,"effect":{"stamina":0.1}},
+        {"id":"sw2","name":"Beat Attack","desc":"+8% attack speed.","cost":1,"requires":["sw1"],"effect":{"attackSpeed":0.08}},
+        {"id":"sw3","name":"Riposte","desc":"+15% parry window after a successful block.","cost":1,"requires":["sw2"],"effect":{"parry":0.15}},
+        {"id":"sw4","name":"Dirty Fighting","desc":"Kicks and throws do +25% damage.","cost":2,"requires":["sw1"],"effect":{"kick":0.25}},
+        {"id":"sw5","name":"Master of the Blade","desc":"+15% sword damage.","cost":2,"requires":["sw3"],"effect":{"damage":0.15}},
+        {"id":"sw6","name":"Pistolier","desc":"Reload pistols mid-duel; +1 pistol shot.","cost":2,"requires":["sw2"],"effect":{"pistol":1}},
+        {"id":"sw7","name":"Iron Nerve","desc":"Enemy feints no longer stagger you.","cost":2,"requires":["sw3"],"effect":{"feintResist":1}},
+        {"id":"sw8","name":"Flourish","desc":"Taunts drain enemy stamina 50% faster.","cost":2,"requires":["sw5"],"effect":{"taunt":0.5}},
+        {"id":"sw9","name":"Blade Dancer","desc":"+20% stamina, +10% attack speed.","cost":3,"requires":["sw6","sw8"],"effect":{"stamina":0.2,"attackSpeed":0.1}},
+        {"id":"sw10","name":"Swordmaster","desc":"Parries reflect 25% damage back at the attacker.","cost":4,"requires":["sw9"],"effect":{"reflect":0.25}}
+      ]
+    },
+    "Navigation": {
+      "blurb": "The sea rewards those who read her mood.",
+      "nodes": [
+        {"id":"nav1","name":"Dead Reckoning","desc":"+5% sailing speed.","cost":1,"effect":{"speed":0.05}},
+        {"id":"nav2","name":"Points of Sail","desc":"Sail closer to the wind with less penalty.","cost":1,"requires":["nav1"],"effect":{"windward":0.1}},
+        {"id":"nav3","name":"Weather Sense","desc":"Storms arrive with warning; +15% storm resistance.","cost":1,"requires":["nav1"],"effect":{"stormResist":0.15}},
+        {"id":"nav4","name":"Rigging Drill","desc":"Raise and furl sails twice as fast.","cost":2,"requires":["nav2"],"effect":{"sailSpeed":0.5}},
+        {"id":"nav5","name":"Chartwork","desc":"Reveals nearby shoals and wreck sites on the map.","cost":2,"requires":["nav2"],"effect":{"charts":1}},
+        {"id":"nav6","name":"Helmsman's Ear","desc":"+15% turn rate.","cost":2,"requires":["nav1"],"effect":{"turn":0.15}},
+        {"id":"nav7","name":"Trade Winds","desc":"+10% speed when running with the wind.","cost":3,"requires":["nav4","nav6"],"effect":{"speed":0.1,"running":0.1}},
+        {"id":"nav8","name":"Star Fix","desc":"Never lose your bearings; treasure bearings revealed.","cost":3,"requires":["nav5"],"effect":{"treasure":1}},
+        {"id":"nav9","name":"Master Navigator","desc":"+20% speed and perfect wind efficiency.","cost":4,"requires":["nav7","nav8"],"effect":{"speed":0.2,"windward":0.2}},
+        {"id":"nav10","name":"Ghost of the Passage","desc":"Ships hunting you lose your trail twice as fast.","cost":4,"requires":["nav9"],"effect":{"evasion":0.5}}
+      ]
+    },
+    "Wit & Charm": {
+      "blurb":"A tongue sharpened at court cuts deeper than steel.",
+      "nodes": [
+        {"id":"wc1","name":"Courtly Manners","desc":"+1 charm in all social encounters.","cost":1,"effect":{"charm":1}},
+        {"id":"wc2","name":"Dance Steps","desc":"+10% dance score.","cost":1,"requires":["wc1"],"effect":{"dance":0.1}},
+        {"id":"wc3","name":"Silver Tongue","desc":"Better prices in every market.","cost":1,"requires":["wc1"],"effect":{"haggle":0.05}},
+        {"id":"wc4","name":"Gift of the Gab","desc":"Gifts please 25% more.","cost":2,"requires":["wc2"],"effect":{"gift":0.25}},
+        {"id":"wc5","name":"Read the Room","desc":"See a suitor's true preference before speaking.","cost":2,"requires":["wc2"],"effect":{"insight":1}},
+        {"id":"wc6","name":"Bribery","desc":"Bribes cost 30% less; guards look away.","cost":2,"requires":["wc3"],"effect":{"bribe":0.3}},
+        {"id":"wc7","name":"Court Favourite","desc":"+2 charm; governors grant better missions.","cost":3,"requires":["wc4"],"effect":{"charm":2,"missions":1}},
+        {"id":"wc8","name":"The Masquerade","desc":"Disguises are never questioned in your nation's ports.","cost":3,"requires":["wc5"],"effect":{"disguise":0.3}},
+        {"id":"wc9","name":"Consummate Courtier","desc":"+50% romance progress from conversation.","cost":4,"requires":["wc7","wc8"],"effect":{"romance":0.5}},
+        {"id":"wc10","name":"King's Confidant","desc":"Can marry any governor's daughter; +5 fame.","cost":4,"requires":["wc9"],"effect":{"marry":1,"fame":5}}
+      ]
+    },
+    "Gunnery": {
+      "blurb":"The broadside is the final argument of kings and pirates.",
+      "nodes": [
+        {"id":"gun1","name":"Powder Monkey","desc":"+10% reload speed.","cost":1,"effect":{"reload":0.1}},
+        {"id":"gun2","name":"Range Finding","desc":"+10% cannon range.","cost":1,"requires":["gun1"],"effect":{"range":0.1}},
+        {"id":"gun3","name":"Hot Shot","desc":"Round shot has a 15% chance to start fires.","cost":1,"requires":["gun1"],"effect":{"fire":0.15}},
+        {"id":"gun4","name":"Chain Discipline","desc":"Chain shot tears 25% more sail.","cost":2,"requires":["gun2"],"effect":{"chain":0.25}},
+        {"id":"gun5","name":"Grape Doctrine","desc":"Grape shot kills 25% more crew.","cost":2,"requires":["gun2"],"effect":{"grape":0.25}},
+        {"id":"gun6","name":"Rolling Broadside","desc":"Fire as you bear: broadsides stagger into a rolling barrage.","cost":2,"requires":["gun3"],"effect":{"rolling":1}},
+        {"id":"gun7","name":"Master Gunner","desc":"+15% damage, +10% accuracy.","cost":3,"requires":["gun4","gun5"],"effect":{"damage":0.15,"accuracy":0.1}},
+        {"id":"gun8","name":"Double-Shotted","desc":"Point-blank broadsides do +40% damage.","cost":3,"requires":["gun6"],"effect":{"pointBlank":0.4}},
+        {"id":"gun9","name":"Fire Ship","desc":"Can rig a ship as a fire ship; +15% fire damage.","cost":4,"requires":["gun7"],"effect":{"fire":0.15,"fireship":1}},
+        {"id":"gun10","name":"Lord of the Line","desc":"+25% damage with ships of the line.","cost":4,"requires":["gun8","gun9"],"effect":{"lineDamage":0.25}}
+      ]
+    },
+    "Medicine": {
+      "blurb":"A healthy crew is a fighting crew.",
+      "nodes": [
+        {"id":"med1","name":"Field Dressing","desc":"Crew heal 25% faster.","cost":1,"effect":{"heal":0.25}},
+        {"id":"med2","name":"Physic Garden","desc":"+10% food efficiency.","cost":1,"requires":["med1"],"effect":{"food":0.1}},
+        {"id":"med3","name":"Quarantine","desc":"Disease outbreaks are half as likely.","cost":1,"requires":["med1"],"effect":{"disease":0.5}},
+        {"id":"med4","name":"Surgeon's Mate","desc":"+10 crew morale.","cost":2,"requires":["med2"],"effect":{"morale":10}},
+        {"id":"med5","name":"Anatomy","desc":"+15% boarding melee effectiveness.","cost":2,"requires":["med2"],"effect":{"crewFight":0.15}},
+        {"id":"med6","name":"Rum Ration","desc":"Spoilage reduced by 50% while morale stays high.","cost":2,"requires":["med1"],"effect":{"spoilage":0.5}},
+        {"id":"med7","name":"Ship's Surgeon","desc":"Crew casualties from grape shot reduced by 30%.","cost":3,"requires":["med4"],"effect":{"casualty":0.3}},
+        {"id":"med8","name":"The Black Draught","desc":"Once per battle, revive 20% of fallen crew.","cost":3,"requires":["med5"],"effect":{"revive":0.2}},
+        {"id":"med9","name":"Plague Doctor","desc":"Immune to port epidemics; +20% heal rate.","cost":4,"requires":["med7","med8"],"effect":{"heal":0.2,"epidemic":1}},
+        {"id":"med10","name":"Surgeon-General","desc":"+25% crew fight, +25 morale; mutiny practically impossible.","cost":4,"requires":["med9"],"effect":{"crewFight":0.25,"morale":25,"mutiny":-0.5}}
+      ]
+    }
+  }
+}

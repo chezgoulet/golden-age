@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "id": "escort_merchant", "type": "escort", "title": "Safe Passage",
+      "brief": "See the merchant {target} safely to {dest}. The Spanish would love to see her cargo at the bottom.",
+      "objective": "Escort {target} to {dest}",
+      "reward": { "gold": [400, 900], "fame": 2 },
+      "deadlineDays": 12, "risk": 2
+    },
+    {
+      "id": "intercept_dispatch", "type": "intercept", "title": "A Letter Never Delivered",
+      "brief": "A courier is carrying dispatches from {origin} to {dest}. Intercept the ship and bring the packet back.",
+      "objective": "Intercept the courier out of {origin}",
+      "reward": { "gold": [500, 1100], "fame": 3 },
+      "deadlineDays": 10, "risk": 3
+    },
+    {
+      "id": "rescue_prisoner", "type": "rescue", "title": "The Debtor's Cell",
+      "brief": "A friend of the governor rots in the prison at {dest}. Get them out, quietly or otherwise.",
+      "objective": "Free the prisoner at {dest}",
+      "reward": { "gold": [600, 1400], "fame": 4 },
+      "deadlineDays": 14, "risk": 4
+    },
+    {
+      "id": "smuggle_contraband", "type": "smuggle", "title": "A Quiet Cargo",
+      "brief": "Land {qty} tons of {good} at {dest} without a customs officer seeing your hold.",
+      "objective": "Smuggle {qty}t of {good} into {dest}",
+      "reward": { "gold": [700, 1600], "fame": 3 },
+      "deadlineDays": 8, "risk": 4, "contraband": true
+    },
+    {
+      "id": "bounty_pirate", "type": "bounty", "title": "A Head for the Governor",
+      "brief": "The pirate {target} has been preying on shipping near {orbit}. Bring their colours to {dest}.",
+      "objective": "Defeat the pirate {target}",
+      "reward": { "gold": [900, 2000], "fame": 6 },
+      "deadlineDays": 16, "risk": 4
+    },
+    {
+      "id": "bounty_nemesis", "type": "hunt", "title": "The Hunter Hunted",
+      "brief": "{target} was seen off {orbit}. Find them. End it.",
+      "objective": "Defeat {target}",
+      "reward": { "gold": [1500, 3000], "fame": 9 },
+      "deadlineDays": 20, "risk": 5
+    },
+    {
+      "id": "chart_fragment", "type": "explore", "title": "The Third Mark",
+      "brief": "A dying sailor in {origin} claims to know where one third of a lost city map lies. He will talk to a compassionate captain.",
+      "objective": "Recover the map fragment near {origin}",
+      "reward": { "gold": [200, 500], "fame": 4, "item": "map_fragment" },
+      "deadlineDays": 18, "risk": 2
+    },
+    {
+      "id": "treasure_voyage", "type": "treasure", "title": "X Marks Nothing",
+      "brief": "A chart bought in {origin} points to a hoard buried within sight of {dest}. Dig it up before anyone else does.",
+      "objective": "Find the buried treasure near {dest}",
+      "reward": { "gold": [500, 800], "fame": 3 },
+      "deadlineDays": 20, "risk": 2
+    },
+    {
+      "id": "take_port", "type": "conquest", "title": "The Governor's Ambition",
+      "brief": "{dest} has grown too rich and too careless. Take the town for the Crown and the Crown will remember you.",
+      "objective": "Capture {dest}",
+      "reward": { "gold": [1200, 2600], "fame": 8 },
+      "deadlineDays": 25, "risk": 5
+    },
+    {
+      "id": "deliver_immigrants", "type": "delivery", "title": "Passengers, Not Cargo",
+      "brief": "Forty settlers wait at {origin} for passage to {dest}. Keep them fed and keep them alive.",
+      "objective": "Carry settlers from {origin} to {dest}",
+      "reward": { "gold": [600, 1300], "fame": 3 },
+      "deadlineDays": 15, "risk": 2
+    }
+  ]
+}
