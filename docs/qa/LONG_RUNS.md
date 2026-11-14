@@ -12,15 +12,15 @@ production build at `http://127.0.0.1:5190/`.
 
 Live heartbeats:
 
-* soak: 60 fps, AMD gcn-4, heap 103–123 MB over the first 3 minutes, 28 AI
-  entities, no errors;
-* campaign: 32 full careers, every cycle `mode=sail`, mid-duel save/load
+* soak at 3 h: 60 fps, AMD gcn-4, heap 101→142 MB, 18 AI entities, no errors;
+  hourly screenshots `soak-hour-*.png`;
+* campaign at 3 h: 156 full careers, every cycle `mode=sail`, mid-duel save/load
   `boardSave=true`, no errors.
 
 The campaign cycle covers new career → sail/dock → market → governor contract →
 mid-duel save/load → retirement → heir. The exhaustive mode coverage (dance,
 stealth, land, treasure, city, boarding) is in `scripts/e2e.mjs`.
 
-The processes are `setsid`/`nohup` detached and survive the shell. On completion
-each script writes its final JSON and logs `PASS/FAIL`; those files are the
-acceptance evidence for GOAL §6.7.
+The processes are `setsid`/`nohup` detached and survive the shell. A detached
+watcher (`finalize-long-runs.mjs`, PID `303120`) validates the final reports and
+writes `LONG_RUNS_FINAL.md` / `LONG_RUNS_FINAL.json` when both complete.

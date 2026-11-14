@@ -4,15 +4,30 @@
 import fs from 'node:fs';
 import path from 'node:path';
 const OUT = 'docs/qa';
-const files = { soak: path.join(OUT, 'soak-10h.json'), campaign: path.join(OUT, 'campaign-20h.json') };
+const pick = (prefix, hours) => {
+  const candidates = [path.join(OUT, `${prefix}-latest.json`)];
+  try {
+    for (const f of fs.readdirSync(OUT)) if (f.startsWith(`${prefix}-`) && f.endsWith('.json') && !f.includes('inprogress') && !f.includes('validation')) candidates.push(path.join(OUT, f));
+  } catch { /* no dir */ }
+  let best = null;
+  for (const f of candidates) {
+    const d = read(f);
+    if (d && Number(d.requestedHours) === hours && Number(d.completedHours) >= hours - 0.1) {
+      if (!best || (d.completedHours || 0) > (best.data.completedHours || 0)) best = { file: f, data: d };
+    }
+  }
+  return best;
+};
 const deadline = Date.now() + 24 * 3600 * 1000;
 function read(f) { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } }
 while (Date.now() < deadline) {
-  const soak = read(files.soak);
-  const camp = read(files.campaign);
+  const soakEntry = pick('soak', 10);
+  const campEntry = pick('campaign', 20);
+  const soak = soakEntry?.data;
+  const camp = campEntry?.data;
   if (soak && camp) {
-    const soakOk = (soak.errors || []).length === 0 && soak.heapGrowthMB != null && soak.heapGrowthMB < 120;
-    const campOk = (camp.errors || []).length === 0 && (camp.completedCycles || 0) > 0;
+    const soakOk = (soak.errors || []).length === 0 && soak.heapGrowthMB != null && soak.heapGrowthMB < 120 && soak.completedHours >= 9.9;
+    const campOk = (camp.errors || []).length === 0 && (camp.completedCycles || 0) > 0 && camp.completedHours >= 19.9;
     const lines = [
       '# Literal long-run acceptance results', '',
       `Verified: ${new Date().toISOString()}`, '',
