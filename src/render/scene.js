@@ -7,14 +7,25 @@ import {
   ShadowGenerator, ArcRotateCamera, DefaultRenderingPipeline, GlowLayer, ImageProcessingConfiguration,
 } from '@babylonjs/core';
 
+export function autoQualityFor(backend) {
+  return backend === 'webgpu' ? 'high' : 'medium';
+}
+
 export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   let engine = null;
   let backend = 'webgl2';
   const wantWebGPU = quality !== 'low' && typeof navigator !== 'undefined' && navigator.gpu;
   if (wantWebGPU) {
+    let gpu = null;
     try {
+      // Probe for an adapter first: `navigator.gpu` can exist on a machine
+      // with no usable WebGPU adapter, and constructing WebGPUEngine in that
+      // case logs a fatal error before we can fall back to WebGL2.
+      const adapter = (await navigator.gpu.requestAdapter?.())
+        || (await navigator.gpu.requestAdapter?.({ powerPreference: 'high-performance' }));
+      if (!adapter) throw new Error('No WebGPU adapter');
       const { WebGPUEngine } = await import('@babylonjs/core/Engines/webgpuEngine');
-      const gpu = new WebGPUEngine(canvas, { antialias: true, stencil: true, adaptToDeviceRatio: true });
+      gpu = new WebGPUEngine(canvas, { antialias: true, stencil: true, adaptToDeviceRatio: true });
       await Promise.race([
         gpu.initAsync(),
         new Promise((_, reject) => setTimeout(() => reject(new Error('WebGPU init timeout')), 4000)),
@@ -23,6 +34,7 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
       backend = 'webgpu';
     } catch (err) {
       console.info('[render] WebGPU unavailable, falling back to WebGL2:', err?.message);
+      try { gpu?.dispose?.(); } catch { /* ignore cleanup errors */ }
       engine = null;
     }
   }
@@ -69,10 +81,14 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   sun.intensity = 1.25;
   sun.diffuse = new Color3(1, 0.92, 0.78);
   sun.position = new Vector3(200, 400, 200);
-  const shadows = new ShadowGenerator(1024, sun);
-  shadows.usePercentageCloserFiltering = true;
-  shadows.filteringQuality = ShadowGenerator.QUALITY_LOW;
-  shadows.bias = 0.002;
+  const createShadows = () => {
+    const generator = new ShadowGenerator(1024, sun);
+    generator.usePercentageCloserFiltering = true;
+    generator.filteringQuality = ShadowGenerator.QUALITY_LOW;
+    generator.bias = 0.002;
+    return generator;
+  };
+  let shadows = createShadows();
 
   const glow = new GlowLayer('glow', scene, { blurKernelSize: 16 });
   glow.intensity = 0.3;
@@ -89,12 +105,18 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   const renderer = {
     engine, scene, camera, sun, hemi, shadows, glow, pipeline, backend, env,
     quality: 'high',
+    autoQuality() { return autoQualityFor(backend); },
     applyQuality(level) {
       renderer.quality = level;
       const scale = { low: 0.6, medium: 0.8, high: 1 }[level] ?? 1;
       engine.setHardwareScalingLevel(1 / scale);
       scene.fogDensity = level === 'low' ? 0.00032 : 0.00016;
-      if (level === 'low') shadows.dispose();
+      if (level === 'low') {
+        if (shadows) { shadows.dispose(); shadows = null; renderer.shadows = null; }
+      } else if (!shadows) {
+        shadows = createShadows();
+        renderer.shadows = shadows;
+      }
     },
     setQuality: (level) => renderer.applyQuality(level),
     setGlow: (v) => { glow.isEnabled = !!v; },
@@ -102,7 +124,7 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
     render() { scene.render(); },
     dispose() { scene.dispose(); engine.dispose(); },
   };
-  renderer.applyQuality(quality === 'auto' ? 'high' : quality);
+  renderer.applyQuality(quality === 'auto' ? renderer.autoQuality() : quality);
   window.addEventListener('resize', () => engine.resize());
   return renderer;
 }

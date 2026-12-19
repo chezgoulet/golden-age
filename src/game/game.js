@@ -15,7 +15,7 @@ import { buildPortVisuals, buildDistantIsland, generateTownLayout, islandHeightA
 import { createCharacter, prewarmCharacters } from '../render/character.js';
 import { createTownGI, createGodRays } from '../render/gi.js';
 import { buildBallroom, buildRuinScene, buildDigSite, buildSimpleShip } from './scenes.js';
-import { Input } from '../core/input.js';
+import { Input, DEFAULT_BINDINGS } from '../core/input.js';
 import { AudioEngine } from '../core/audio.js';
 import { Settings } from '../core/settings.js';
 import { SaveManager, migrate } from '../core/save.js';
@@ -67,6 +67,7 @@ export class Game {
     this._autosaveClock = 0;
     this._fps = 60;
     this.allowEscapeClose = true;
+    this._panelReturn = null;
     this.frame = 0;
   }
 
@@ -153,18 +154,19 @@ export class Game {
   }
 
   // ---------- Setup / title ----------
-  toTitle() {
+  async toTitle() {
     this.mode = 'title';
+    this._panelReturn = null;
     this.ui.setHudVisible(false);
     this.ui.clearModeHud();
     this.ui.hideDialogue();
     this.audio.start().then(() => this.audio.setMode('title', 0.3));
-    this.ui.titleScreen({ hasSave: true });
-    this.saves.list().then((list) => {
-      this._hasSaves = list.length > 0;
-    });
+    const list = await this.saves.list().catch(() => []);
     this.camera.target = new Vector3(0, 20, 0);
     this.camera.alpha = -Math.PI / 2; this.camera.beta = 1.15; this.camera.radius = 120;
+    this._hasSaves = list.length > 0;
+    if (this.mode !== 'title') return;
+    this.ui.titleScreen({ hasSave: this._hasSaves });
   }
 
   async startNewGame(opts = {}) {
@@ -181,6 +183,7 @@ export class Game {
     const home = Object.values(world.ports).find((p) => p.isPort && p.owner === d.nation) || Object.values(world.ports).find((p) => p.isPort);
     world.homePort = home.id;
     this.bindWorld(world);
+    this._panelReturn = null;
     this._prepareScene();
     this.prewarmDuel();
     prewarmCharacters(this.scene);
@@ -450,7 +453,7 @@ export class Game {
       const p = this.dockCandidate;
       if (!this.portVisuals.has(p.id)) setTimeout(() => { try { const pv = this.getPortVisual(p, { full: true }); if (!pv.gi) setTimeout(() => { if (!pv.gi && !pv.isDisposed) pv.gi = createTownGI(this.scene, pv, { night: this.world.isNight() }); }, 700); } catch (e) { console.warn('[port] prebuild', e); } }, 0);
       const hostile = w.isHostile(p.owner, w.player.nation);
-      this.ui.prompt(hostile ? `<b>${p.name}</b> — hostile. <kbd>E</kbd> to sneak in at night · <kbd>G</kbd> attack the town` : `<b>${p.name}</b> · ${p.owner} · wealth ${p.wealth} · <kbd>E</kbd> go ashore`);
+      this.ui.prompt(hostile ? `<b>${p.name}</b> — hostile. <kbd>E</kbd> to sneak in at night · <kbd>X</kbd> attack the town` : `<b>${p.name}</b> · ${p.owner} · wealth ${p.wealth} · <kbd>E</kbd> go ashore`);
       if (this.input.consume('interact')) hostile ? this.startStealth(p.id) : this.enterPort(p.id);
       if (this.input.consume('attackTown') && hostile) this.startLandBattle(p.id);
     } else if (this.digCandidate) {
@@ -475,13 +478,13 @@ export class Game {
   }
 
   controlsHint() {
-    if (this.mode === 'sail') return '<kbd>W</kbd>/<kbd>S</kbd> sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> interact · <kbd>Space</kbd> fire · <kbd>M</kbd> chart · <kbd>L</kbd> log · <kbd>Esc</kbd> pause';
-    if (this.mode === 'port') return '<kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>E</kbd> interact · <kbd>M</kbd> chart · <kbd>Esc</kbd> pause';
-    if (this.mode === 'battle') return '<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> shot · <kbd>Space</kbd> broadside · <kbd>E</kbd> board · <kbd>Q</kbd>/<kbd>Z</kbd> yards · <kbd>Esc</kbd> pause';
-    if (this.mode === 'duel') return '<kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>U</kbd><kbd>O</kbd> strike · <kbd>H</kbd> parry · <kbd>P</kbd> pistol · <kbd>B</kbd> kick';
-    if (this.mode === 'dance') return 'Arrow keys / <kbd>WASD</kbd> in time with the music';
-    if (this.mode === 'stealth') return '<kbd>WASD</kbd> move · <kbd>Ctrl</kbd> crouch · <kbd>E</kbd> takedown / free prisoner · reach the boat to escape';
-    if (this.mode === 'land') return '<kbd>1</kbd>-<kbd>4</kbd> squad · click move · <kbd>C</kbd> charge · <kbd>H</kbd> hold · <kbd>B</kbd> bombard';
+    if (this.mode === 'sail') return '<kbd>R</kbd>/<kbd>F</kbd> raise/lower sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> interact · <kbd>M</kbd> chart · <kbd>L</kbd> log · <kbd>G</kbd> wheel · <kbd>Esc</kbd> pause';
+    if (this.mode === 'port') return '<kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>E</kbd> interact · <kbd>M</kbd> chart · <kbd>L</kbd> log · <kbd>Esc</kbd> pause';
+    if (this.mode === 'battle') return '<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> shot · <kbd>Space</kbd> broadside · <kbd>R</kbd>/<kbd>F</kbd> sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> board · <kbd>G</kbd> fleet · <kbd>M</kbd> chart · <kbd>Esc</kbd> pause';
+    if (this.mode === 'duel') return '<kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>U</kbd><kbd>O</kbd> strike · <kbd>H</kbd> parry · <kbd>N</kbd> feint · <kbd>P</kbd> pistol · <kbd>B</kbd> kick · <kbd>V</kbd> dodge · <kbd>WASD</kbd> guard · <kbd>Esc</kbd> pause';
+    if (this.mode === 'dance') return '<kbd>WASD</kbd> in time with the music';
+    if (this.mode === 'stealth') return '<kbd>WASD</kbd> move · <kbd>Ctrl</kbd>/<kbd>C</kbd> crouch · <kbd>E</kbd> takedown / free prisoner · reach the boat, then <kbd>E</kbd> to leave';
+    if (this.mode === 'land') return '<kbd>1</kbd>-<kbd>4</kbd> squad · click move · <kbd>Ctrl</kbd>/<kbd>C</kbd> hold · <kbd>Shift</kbd> charge · <kbd>E</kbd> bombard · <kbd>Esc</kbd> pause';
     if (this.mode === 'treasure') return '<kbd>Space</kbd> dig · <kbd>Esc</kbd> leave';
     if (this.mode === 'city') return '<kbd>WASD</kbd> explore · <kbd>E</kbd> advance · <kbd>Esc</kbd> leave';
     return '';
@@ -2122,6 +2125,7 @@ export class Game {
   }
   openMap() {
     if (!this.world) return;
+    this._rememberPanelReturn();
     this.ui.mapScreen(this.world);
     requestAnimationFrame(() => {
       const c = document.getElementById('worldmap');
@@ -2130,24 +2134,55 @@ export class Game {
   }
   openLog() {
     if (!this.world) return;
+    this._rememberPanelReturn();
     this.ui.logbook(this.world, this.uiState.logTab || 'journal');
   }
+  _rememberPanelReturn() {
+    if (this.mode === 'title') this._panelReturn = 'title';
+    else if (this.ui.currentPanel === 'pause') this._panelReturn = 'pause';
+  }
   openCodex() {
+    this._rememberPanelReturn();
     this.ui.codexScreen(this.uiState.codexTab || 'Sailing');
   }
   openSettings() {
+    this._rememberPanelReturn();
     this.ui.settingsScreen(this.settings);
   }
+  openControls() {
+    this._rememberPanelReturn();
+    this.ui.controlsScreen();
+  }
   openSaveMenu() {
-    this.saves.list().then((list) => this.ui.saveSlots(list, 'save'));
+    this._rememberPanelReturn();
+    const expectedMode = this.mode;
+    const expectedPanel = this.ui.currentPanel;
+    const request = this._saveMenuRequest = (this._saveMenuRequest || 0) + 1;
+    this.saves.list().then((list) => {
+      if (request !== this._saveMenuRequest) return;
+      if (this.mode !== expectedMode || this.ui.currentPanel !== expectedPanel) return;
+      this.ui.saveSlots(list, 'save');
+    }).catch(() => {});
   }
   openLoadMenu() {
-    this.saves.list().then((list) => this.ui.saveSlots(list, 'load'));
+    this._rememberPanelReturn();
+    const expectedMode = this.mode;
+    const expectedPanel = this.ui.currentPanel;
+    const request = this._saveMenuRequest = (this._saveMenuRequest || 0) + 1;
+    this.saves.list().then((list) => {
+      if (request !== this._saveMenuRequest) return;
+      if (this.mode !== expectedMode || this.ui.currentPanel !== expectedPanel) return;
+      this.ui.saveSlots(list, 'load');
+    }).catch(() => {});
   }
   closePanel() {
+    const back = this._panelReturn;
+    this._panelReturn = null;
     this.ui.hideScreen();
     this.ui.hideDialogue();
-    this.input.enabled = true;
+    if (this.input) this.input.enabled = true;
+    if (back === 'pause' && this.world && this.mode !== 'title') this.openPause();
+    else if (this.mode === 'title') this.toTitle();
   }
   openRadial() {
     const w = this.world;
@@ -2198,12 +2233,20 @@ export class Game {
     await this.saves.save(this._saveState(), { slot, name: `${this.world.player.name} — ${this.world.time.year}` });
     this.ui.toast(t('save.saved'), 'good');
     if (mode === 'title') return;
+    this._panelReturn = null;
     this.ui.hideScreen();
+  }
+
+  async continueGame() {
+    const list = await this.saves.list().catch(() => []);
+    const slot = list[0]?.id || 'auto';
+    await this.loadFromSlot(slot);
   }
 
   async loadFromSlot(slot) {
     try {
       const data = await this.saves.load(slot);
+      this._panelReturn = null;
       this.applyLoadedState(data);
       this.ui.hideScreen();
       this.ui.toast(t('save.loaded'), 'good');
@@ -2281,7 +2324,12 @@ export class Game {
       return;
     }
     if (name === 'subtitles') { this.settings.set(name, value === 'on' || value === true); return; }
-    if (name === 'quality') { this.settings.set(name, value); if (value !== 'auto') this.renderer.setQuality(value); return; }
+    if (name === 'quality') {
+      this.settings.set(name, value);
+      const level = value === 'auto' ? this.renderer.autoQuality() : value;
+      this.renderer.setQuality(level);
+      return;
+    }
     if (name === 'sensitivity') { this.settings.set(name, Number(value)); this.input.sensitivity = Number(value); return; }
     this.settings.set(name, value);
   }
@@ -2291,9 +2339,10 @@ export class Game {
     const w = this.world;
     switch (action) {
       case 'new-game': this.ui.createScreen(ERAS, NATIONS); break;
-      case 'continue': this.loadFromSlot('auto'); break;
-      case 'to-title': this.closePanel(); this.toTitle(); break;
+      case 'continue': this.continueGame(); break;
+      case 'to-title': this.toTitle(); break;
       case 'open-settings': this.openSettings(); break;
+      case 'open-controls': this.openControls(); break;
       case 'open-codex': this.openCodex(); break;
       case 'open-theatre': this.openTheatre(); break;
       case 'open-load': this.openLoadMenu(); break;
@@ -2308,7 +2357,7 @@ export class Game {
       case 'open-church': this.openChurch(w.flags.atPort); break;
       case 'close-panel': this.closePanel(); break;
       case 'resume': this.closePanel(); break;
-      case 'credits': this.closePanel(); this.ui.creditsScreen(); break;
+      case 'credits': this._rememberPanelReturn(); this.ui.creditsScreen(); break;
       case 'choose-create': {
         const [k, v] = String(value).split(':');
         this.createDraft[k] = v;
@@ -2676,7 +2725,7 @@ export class Game {
   _tutorialHtml() {
     if (!this.settings.data.showTutorial || this._tutorialStep > 5) return null;
     const steps = [
-      'Sail with <kbd>A</kbd>/<kbd>D</kbd>. <kbd>W</kbd>/<kbd>S</kbd> set more or less sail. Watch the point-of-sail gauge — green is fast.',
+      'Sail with <kbd>A</kbd>/<kbd>D</kbd>. <kbd>R</kbd>/<kbd>F</kbd> raise/lower sails. Watch the point-of-sail gauge — green is fast.',
       'Approach a port and press <kbd>E</kbd> to go ashore. The market, tavern, shipwright and governor are all in the town.',
       'Press <kbd>M</kbd> for the chart, <kbd>L</kbd> for your log. Governors and taverns offer commissions.',
       'In battle: <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> choose round, chain or grape; <kbd>Space</kbd> fires the broadside. <kbd>E</kbd> boards a shattered enemy.',
@@ -2826,16 +2875,6 @@ export class Game {
 import { ERAS as ERAS_DATA, NATIONS as NATIONS_DATA } from '../sim/content.js';
 const ERAS = ERAS_DATA;
 const NATIONS = NATIONS_DATA;
-const DEFAULT_BINDINGS = {
-  forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  sprint: ['ShiftLeft'], crouch: ['ControlLeft', 'KeyC'], interact: ['KeyE'], fire: ['Space'],
-  raiseSails: ['KeyR'], lowerSails: ['KeyF'], braceLeft: ['KeyQ'], braceRight: ['KeyZ'],
-  map: ['KeyM'], log: ['KeyL'], radial: ['KeyG'], pause: ['Escape'], timeSkip: ['KeyT'],
-  attackHigh: ['KeyI'], attackMid: ['KeyJ'], attackLow: ['KeyK'], attackLeft: ['KeyU'], attackRight: ['KeyO'],
-  parry: ['KeyH'], feint: ['KeyN'], pistol: ['KeyP'], kick: ['KeyB'], dodge: ['KeyV'],
-  danceUp: ['KeyW', 'ArrowUp'], danceDown: ['KeyS', 'ArrowDown'], danceLeft: ['KeyA', 'ArrowLeft'], danceRight: ['KeyD', 'ArrowRight'],
-  photo: ['F2'], shotRound: ['Digit1'], shotChain: ['Digit2'], shotGrape: ['Digit3'],
-};
 
 function makeDummyWorld() {
   return { time: { hour: 12 }, weather: { storm: 0, cloud: 0.2, rain: 0, lightning: 0 }, player: {} };
