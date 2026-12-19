@@ -1,6 +1,7 @@
 {
   "name": "golden-age",
   "version": "1.0.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "description": "Golden Age — a browser-native spiritual successor to Sid Meier's Pirates! (2004)",
