@@ -129,6 +129,10 @@ docs/        architecture, modding, completion report, screenshots
 * [`docs/COMPLETION.md`](docs/COMPLETION.md) — requirement-by-requirement status against GOAL.md, with evidence and known gaps.
 * [`docs/QA.md`](docs/QA.md) — how the game is tested and what the test output means.
 
+## Licence
+
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 Chez Goulet LLC (chezgoulet.org).
+
 ## Credits
 
 Design, code and procedural content by the Golden Age team. Inspired by
