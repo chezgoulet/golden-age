@@ -11,7 +11,8 @@
     "preview": "vite preview --host 0.0.0.0",
     "test": "vitest run",
     "test:watch": "vitest",
-    "smoke": "node scripts/smoke.mjs"
+    "smoke": "node scripts/smoke.mjs",
+    "e2e": "node scripts/e2e.mjs"
   },
   "dependencies": { "@babylonjs/core": "^9.36.0" },
   "devDependencies": { "playwright-core": "^1.65.1", "vite": "^8.3.8", "vitest": "^5.1.0" }

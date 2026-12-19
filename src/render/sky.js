@@ -1,7 +1,7 @@
 // Sky, sun, moon, stars, volumetric-looking clouds and weather. A single dome
-// shader does gradient, sun glow, fBm clouds, stars, lightning flashes and
-// storm darkening; particle systems add rain and spray. Lighting is driven from
-// the same solar model so ocean, ships and towns stay consistent.
+// shader does gradient, sun glow, layered fBm clouds, stars, lightning flashes
+// and storm darkening; particle systems add rain and spray. Lighting is driven
+// from the same solar model so ocean, ships and towns stay consistent.
 import {
   MeshBuilder, ShaderMaterial, Effect, Vector3, Color3, Color4,
   ParticleSystem, DynamicTexture, Texture, TransformNode,
@@ -40,39 +40,76 @@ float noise(vec2 p) {
 }
 float fbm(vec2 p) {
   float v = 0.0, a = 0.5;
-  for (int i = 0; i < 5; i++) { v += a * noise(p); p *= 2.03; a *= 0.5; }
+  for (int i = 0; i < 4; i++) { v += a * noise(p); p = p * 2.03 + 1.7; a *= 0.5; }
   return v;
 }
 
 void main() {
   vec3 dir = normalize(vDir);
   float h = clamp(dir.y, -1.0, 1.0);
-  float horizonMix = pow(clamp(1.0 - abs(h), 0.0, 1.0), 2.4);
-  vec3 col = mix(zenith, horizon, horizonMix);
-  col = mix(col, horizon * 0.4, night * 0.65);
+  float up = clamp(h, 0.0, 1.0);
 
-  // Sun disc and glow.
+  // Three-stop sky gradient: warm/teal horizon -> mid sky -> deep zenith.
+  vec3 mid = mix(horizon, zenith, 0.48);
+  vec3 col = mix(horizon, mid, smoothstep(0.0, 0.14, up));
+  col = mix(col, zenith, smoothstep(0.10, 0.68, up));
+
+  // Sun azimuth and layered horizon haze that blends into the ocean.
+  vec2 sunXZ = normalize(sunDir.xz + vec2(1e-4, 0.0));
+  vec2 dirXZ = normalize(dir.xz + vec2(1e-4, 0.0));
+  float azimuth = max(dot(dirXZ, sunXZ), 0.0);
+  float horizonHaze = exp(-up * 8.0);
+  vec3 warmHaze = mix(horizon, sunColor, 0.42);
+  col = mix(col, warmHaze, horizonHaze * (0.40 + 0.30 * azimuth) * (1.0 - night * 0.7));
+
+  // Sun disc, tight halo and broad golden glow.
   float sd = max(dot(dir, sunDir), 0.0);
-  col += sunColor * pow(sd, 900.0) * 6.0;
-  col += sunColor * pow(sd, 18.0) * 0.35 * (1.0 - night * 0.7);
+  float sunVisible = smoothstep(-0.04, 0.06, sunDir.y) * (1.0 - night * 0.95);
+  col += sunColor * pow(sd, 1400.0) * 14.0 * sunVisible;
+  col += sunColor * pow(sd, 130.0) * 1.35 * sunVisible * (1.0 - storm * 0.75);
+  col += sunColor * pow(sd, 11.0) * 0.38 * sunVisible * (1.0 - storm * 0.65);
+  // Warm sun-path reflection along the horizon.
+  col += sunColor * pow(azimuth, 9.0) * horizonHaze * 0.22 * (1.0 - night * 0.75) * (1.0 - storm * 0.6);
 
-  // Stars.
+  // Stars with subtle twinkle.
   if (night > 0.05 && h > -0.05) {
     vec2 sp = vec2(atan(dir.z, dir.x), asin(clamp(dir.y, -1.0, 1.0))) * 38.0;
+    float twinkle = 0.78 + 0.22 * sin(time * 2.1 + sp.x * 7.3 + sp.y * 3.1);
     float star = pow(noise(sp * 4.0), 18.0) * 3.0;
-    star += pow(noise(sp * 7.0 + 3.1), 24.0) * 2.0;
-    col += vec3(0.85, 0.92, 1.0) * star * night;
+    star += pow(noise(sp * 7.0 + 3.1), 24.0) * 2.2;
+    col += vec3(0.78, 0.88, 1.0) * star * night * twinkle;
+    // Faint Milky Way band.
+    float band = exp(-abs(dir.y - 0.35 + dir.x * 0.35) * 7.0) * 0.055;
+    col += vec3(0.34, 0.4, 0.58) * band * night;
   }
 
-  // Clouds on a virtual plane.
-  if (h > -0.02) {
-    vec2 cuv = dir.xz / max(0.08, h + 0.12) * 0.55 + vec2(time * 0.004, time * 0.002);
+  // Layered clouds on a virtual plane: low cumulus deck + high stretched wisps.
+  if (h > -0.03) {
+    float horizonFade = smoothstep(-0.02, 0.16, h);
+    vec2 cuv = dir.xz / max(0.11, h + 0.16) * 1.7 + vec2(time * 0.004, time * 0.002);
     float c = fbm(cuv);
     float c2 = fbm(cuv * 1.7 + 4.2);
-    float cover = smoothstep(0.62 - cloudCover * 0.35, 0.8, c * 0.65 + c2 * 0.35);
-    vec3 cc = mix(cloudColor, vec3(0.24, 0.26, 0.3), storm * 0.7);
-    cc += sunColor * pow(sd, 6.0) * 0.18 * (1.0 - storm);
-    col = mix(col, cc, cover * (0.55 + storm * 0.4) * smoothstep(-0.02, 0.16, h));
+    float density = c * 0.64 + c2 * 0.36;
+    float thresh = 0.54 - cloudCover * 0.34;
+    float cover = smoothstep(thresh, thresh + 0.12, density);
+
+    // High wispy layer (stretched, translucent, cool).
+    vec2 huv = cuv * vec2(1.8, 0.65) + vec2(17.3, 3.1) + vec2(-time * 0.006, time * 0.002);
+    float hc = fbm(huv);
+    float high = smoothstep(0.60 - cloudCover * 0.16, 0.86, hc) * 0.28 * (1.0 - storm * 0.5);
+
+    // Cloud shading: cool shaded base, warm sunlit top and silver lining.
+    float lit = smoothstep(thresh - 0.14, thresh + 0.28, density);
+    vec3 cloudBase = mix(cloudColor * 0.30, cloudColor * 1.16, lit);
+    vec3 viewDir = normalize(vec3(dir.x, max(h, 0.04), dir.z));
+    float sunEdge = pow(max(dot(viewDir, normalize(sunDir)), 0.0), 8.0);
+    cloudBase = mix(cloudBase, sunColor, sunEdge * 0.42 * (1.0 - night * 0.8));
+    cloudBase = mix(cloudBase, vec3(0.22, 0.25, 0.3), storm * 0.72);
+    cloudBase *= 1.0 - night * 0.5;
+
+    vec3 wispColor = mix(cloudColor * 0.74, sunColor, 0.22) * (1.0 - night * 0.55);
+    col = mix(col, wispColor, high * horizonFade * (1.0 - storm * 0.45));
+    col = mix(col, cloudBase, cover * horizonFade * (0.78 + storm * 0.2));
   }
 
   col += vec3(0.8, 0.85, 1.0) * flash * 0.5;
@@ -80,6 +117,11 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }
 `;
+
+function mixC3(a, b, t) {
+  const k = Math.max(0, Math.min(1, t));
+  return new Color3(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k);
+}
 
 export class SkySystem {
   constructor(scene, { renderer } = {}) {
@@ -179,16 +221,18 @@ export class SkySystem {
     const w = world.weather;
     const hour = world.time.hour;
     const solar = (hour - 6) / 24 * Math.PI * 2;
-    const elevation = Math.sin(solar);
-    const night = Math.max(0, Math.min(1, -elevation * 2.2 + 0.15));
-    const dawnDusk = Math.max(0, 1 - Math.abs(elevation) * 4);
-    const dir = new Vector3(Math.cos(solar) * 0.65, Math.max(-0.2, elevation), Math.sin(solar) * 0.4).normalize();
+    const sinElev = Math.sin(solar);
+    // Slightly lower solar arc plus stronger warm bias = golden-hour feel.
+    const elevation = Math.max(-0.2, sinElev * 0.88);
+    const night = Math.max(0, Math.min(1, -sinElev * 2.4 + 0.14));
+    const lowSun = Math.max(0, Math.min(1, 1 - Math.max(0, sinElev) * 1.85));
+    const dir = new Vector3(Math.cos(solar) * 0.65, elevation, Math.sin(solar) * 0.38).normalize();
     this.state.sunDir = dir;
     this.state.night = night;
 
-    const warm = new Color3(1, 0.55 + 0.35 * Math.max(0, elevation), 0.3);
-    const day = new Color3(1, 0.95, 0.86);
-    const sunColor = day.scale(1 - dawnDusk * 0.35).add(warm.scale(dawnDusk * 0.5));
+    const sunHigh = new Color3(1.0, 0.93, 0.81);
+    const sunGold = new Color3(1.0, 0.67, 0.36);
+    const sunColor = mixC3(sunHigh, sunGold, lowSun * 0.85 + night * 0.1);
     const stormDim = 1 - w.storm * 0.6;
 
     this.mat.setVector3('sunDir', dir);
@@ -198,24 +242,52 @@ export class SkySystem {
     this.mat.setFloat('cloudCover', Math.min(0.95, 0.25 + w.cloud * 0.6 + w.storm * 0.3));
     this.mat.setFloat('time', this.time);
 
-    const zenith = new Color3(0.06, 0.22, 0.48).scale(1 - night * 0.8);
-    const horizon = new Color3(0.62, 0.73, 0.8).scale(1 - night * 0.75);
+    const dayZenith = new Color3(0.045, 0.22, 0.49);
+    const duskZenith = new Color3(0.12, 0.23, 0.45);
+    const dayHorizon = new Color3(0.68, 0.80, 0.84);
+    const duskHorizon = new Color3(0.98, 0.66, 0.41);
+    const zenith = mixC3(dayZenith, duskZenith, lowSun).scale((1 - night * 0.82));
+    const horizon = mixC3(dayHorizon, duskHorizon, lowSun * 0.68).scale(1 - night * 0.76);
+    // Night keeps a faint cool horizon rather than going pure black.
+    horizon.addInPlace(new Color3(0.012, 0.02, 0.035).scale(night));
+    zenith.addInPlace(new Color3(0.004, 0.008, 0.02).scale(night));
     this.mat.setColor3('zenith', zenith);
     this.mat.setColor3('horizon', horizon);
-    this.mat.setColor3('cloudColor', new Color3(0.92, 0.94, 0.97).scale((1 - night * 0.65) * (1 - w.storm * 0.45)));
-    this.state.fogColor = horizon.clone().scale(0.9);
-    this.state.skyColor = horizon.clone();
+    const cloudDay = new Color3(0.94, 0.93, 0.90);
+    const cloudWarm = new Color3(1.0, 0.82, 0.64);
+    const cloudColor = mixC3(cloudDay, cloudWarm, lowSun * 0.6)
+      .scale((1 - night * 0.6) * (1 - w.storm * 0.42));
+    this.mat.setColor3('cloudColor', cloudColor);
+    const fogColor = mixC3(horizon, sunColor.scale(0.55), lowSun * 0.12 * (1 - night));
+    this.state.fogColor = fogColor;
+    this.state.skyColor = fogColor.clone();
 
     if (this.sunLight) {
       this.sunLight.direction = dir.scale(-1);
-      this.sunLight.intensity = (0.15 + Math.max(0, elevation) * 1.35) * stormDim;
-      this.sunLight.diffuse = sunColor.clone().scale(0.9 + 0.1);
+      const sunPower = 0.16 + Math.pow(Math.max(0, elevation), 0.62) * 1.72;
+      this.sunLight.intensity = sunPower * stormDim;
+      this.sunLight.diffuse = mixC3(sunColor.scale(0.95), new Color3(0.62, 0.72, 1.0), night * 0.55);
       this.sunLight.position = camera.position.add(dir.scale(300));
     }
     if (this.hemi) {
-      this.hemi.intensity = (0.12 + Math.max(0, elevation) * 0.5) * stormDim + 0.08;
-      this.hemi.diffuse = new Color3(0.55, 0.7, 0.95).scale(0.5 + Math.max(0, elevation) * 0.5);
-      this.hemi.groundColor = new Color3(0.08, 0.12, 0.16);
+      // Cool sky fill + warm sand/sea bounce so shadow sides aren't flat grey.
+      const fill = 0.34 + Math.pow(Math.max(0, elevation), 0.7) * 0.72;
+      this.hemi.intensity = (fill * stormDim + 0.10) * (1 - night * 0.35);
+      const skyFill = mixC3(new Color3(0.62, 0.77, 1.0), new Color3(0.76, 0.84, 1.0), lowSun * 0.35);
+      this.hemi.diffuse = mixC3(skyFill, new Color3(0.36, 0.45, 0.7), night * 0.7).scale(0.7 + Math.max(0, elevation) * 0.45);
+      this.hemi.groundColor = mixC3(new Color3(0.30, 0.25, 0.18), new Color3(0.06, 0.09, 0.13), night * 0.85);
+    }
+    // Time-of-day grade on PBR materials (custom sky/ocean shaders grade
+    // themselves). Only touch ImageProcessingConfiguration on coarse bucket
+    // changes: updating it marks every PBR material dirty.
+    const ip = this.scene.imageProcessingConfiguration;
+    if (ip) {
+      const bucket = Math.round(night * 4) * 10 + Math.round(lowSun * 4);
+      if (bucket !== this._gradeBucket) {
+        this._gradeBucket = bucket;
+        ip.exposure = 1.14 + lowSun * 0.04 - night * 0.26;
+        ip.contrast = 1.12 - night * 0.05;
+      }
     }
     // Lightning.
     if (w.lightning > 0.05) {
@@ -227,7 +299,9 @@ export class SkySystem {
     this.mat.setFloat('flash', this.flash);
 
     if (this.scene.fogColor) this.scene.fogColor.copyFrom(this.state.fogColor);
-    this.scene.fogDensity = 0.00016 + w.storm * 0.0004;
+    const quality = this.renderer?.quality;
+    const baseFog = quality === 'low' ? 0.00024 : 0.00011;
+    this.scene.fogDensity = baseFog + w.storm * 0.00030;
     this.dome.position.copyFrom(camera.position);
 
     // Rain.

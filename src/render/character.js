@@ -5,19 +5,19 @@ import { MeshBuilder, StandardMaterial, Color3, TransformNode, Vector3, Mesh } f
 import { Mat } from './materials.js';
 
 const PALETTES = {
-  captain: { coat: '#20303f', trim: '#d8b34a', skin: '#c98f6a', hat: '#1a1410' },
-  governor: { coat: '#5a2430', trim: '#e8c26a', skin: '#d0a17c', hat: '#2a1a18' },
-  daughter: { coat: '#7a3d52', trim: '#e8d6b0', skin: '#e0b48f', hat: null },
-  tavern: { coat: '#5a4632', trim: '#c9b48a', skin: '#c9916a', hat: '#3a2a1c' },
-  merchant: { coat: '#3f4a3a', trim: '#b89a5a', skin: '#c9906a', hat: '#2a2018' },
-  guard: { coat: '#8a2f2f', trim: '#d8b13c', skin: '#c08a62', hat: '#20242c' },
-  priest: { coat: '#2a2a30', trim: '#d8d0c0', skin: '#d0a17c', hat: null },
-  pirate: { coat: '#2a2320', trim: '#8a3a3a', skin: '#b07a52', hat: '#141010' },
-  native: { coat: '#6a5a3a', trim: '#8a7a4a', skin: '#a06a42', hat: null },
-  musician: { coat: '#3a2f52', trim: '#c8a86a', skin: '#c9916a', hat: '#241c2a' },
-  shipwright: { coat: '#4a3a28', trim: '#a08a5a', skin: '#c08058', hat: null },
-  guardian: { coat: '#2f4a34', trim: '#a8b060', skin: '#7a6a4a', hat: null },
-  noble: { coat: '#4a2a4a', trim: '#e8d6b0', skin: '#d8a882', hat: '#2a1a2a' },
+  captain: { coat: '#23406a', trim: '#e6bd55', skin: '#c98f6a', hat: '#1c1510' },
+  governor: { coat: '#74283c', trim: '#f0ca6a', skin: '#d0a17c', hat: '#2a1a18' },
+  daughter: { coat: '#a8436a', trim: '#f2dfc0', skin: '#e0b48f', hat: null },
+  tavern: { coat: '#7a5330', trim: '#d8c090', skin: '#c9916a', hat: '#3a2a1c' },
+  merchant: { coat: '#3f5c42', trim: '#d0b46a', skin: '#c9906a', hat: '#2a2018' },
+  guard: { coat: '#a63434', trim: '#e6bf4c', skin: '#c08a62', hat: '#20242c' },
+  priest: { coat: '#363640', trim: '#e6dece', skin: '#d0a17c', hat: null },
+  pirate: { coat: '#3c2b24', trim: '#b64a3a', skin: '#b07a52', hat: '#141010' },
+  native: { coat: '#8a6a3a', trim: '#c8a85a', skin: '#a06a42', hat: null },
+  musician: { coat: '#4c3a6c', trim: '#d8b870', skin: '#c9916a', hat: '#241c2a' },
+  shipwright: { coat: '#5c462c', trim: '#c0a068', skin: '#c08058', hat: null },
+  guardian: { coat: '#3c5c42', trim: '#b8c468', skin: '#7a6a4a', hat: null },
+  noble: { coat: '#5c2e5c', trim: '#f0dcc0', skin: '#d8a882', hat: '#2a1a2a' },
 };
 
 const STATIC_TEMPLATES = new Map();
@@ -99,6 +99,57 @@ export function createCharacter(scene, { kind = 'captain', name = 'figure', colo
     leg.parent = root;
     legs.push(leg);
   }
+  // Collar, belt + buckle, cuffs and boots add period silhouette/contrast.
+  const collar = MeshBuilder.CreateCylinder(`collar_${name}`, { height: 0.12, diameterTop: 0.3, diameterBottom: 0.38, tessellation: 10 }, scene);
+  collar.material = trim; collar.position.y = 1.46; collar.parent = root;
+  const belt = MeshBuilder.CreateCylinder(`belt_${name}`, { height: 0.09, diameterTop: 0.53, diameterBottom: 0.55, tessellation: 12 }, scene);
+  belt.material = hatMat; belt.position.y = 0.9; belt.parent = root;
+  const buckle = MeshBuilder.CreateBox(`buckle_${name}`, { width: 0.1, height: 0.09, depth: 0.04 }, scene);
+  buckle.material = trim; buckle.position.set(0, 0.9, 0.275); buckle.parent = root;
+
+  const officer = ['captain', 'governor', 'guard', 'noble', 'musician', 'priest'].includes(kind);
+  if (officer && !female) {
+    for (const s of [-1, 1]) {
+      const lapel = MeshBuilder.CreateBox(`lapel_${s}_${name}`, { width: 0.1, height: 0.46, depth: 0.04 }, scene);
+      lapel.material = trim; lapel.position.set(s * 0.11, 1.2, 0.245); lapel.rotation.z = s * 0.14; lapel.parent = root;
+    }
+  }
+  if (['captain', 'guard', 'pirate', 'native', 'noble'].includes(kind) && !female) {
+    const sash = MeshBuilder.CreateBox(`sash_${name}`, { width: 0.085, height: 0.84, depth: 0.05 }, scene);
+    sash.material = trim; sash.position.set(0.02, 1.08, 0.255); sash.rotation.z = 0.58; sash.parent = root;
+  }
+  if (officer || kind === 'captain') {
+    for (let i = 0; i < 3; i++) {
+      const btn = MeshBuilder.CreateSphere(`btn_${i}_${name}`, { diameter: 0.045, segments: 5 }, scene);
+      btn.material = trim; btn.position.set(female ? 0 : 0.065, 1.34 - i * 0.16, 0.27); btn.parent = root;
+    }
+  }
+  if (['captain', 'governor', 'guard', 'noble'].includes(kind)) {
+    for (const s of [-1, 1]) {
+      const ep = MeshBuilder.CreateBox(`epaulette_${s}_${name}`, { width: 0.17, height: 0.05, depth: 0.21 }, scene);
+      ep.material = trim; ep.position.set(s * 0.34, 1.55, 0); ep.parent = root;
+    }
+  }
+  for (const s of [-1, 1]) {
+    const cuff = MeshBuilder.CreateCylinder(`cuff_${s}_${name}`, { height: 0.09, diameterTop: 0.2, diameterBottom: 0.22, tessellation: 7 }, scene);
+    cuff.material = trim; cuff.position.set(s * 0.355, 0.9, 0); cuff.parent = root;
+  }
+  const bootMat = mat(scene, `boots_${name}`, '#2a1c14', 0.08);
+  if (!female) {
+    for (const s of [-1, 1]) {
+      const boot = MeshBuilder.CreateBox(`boot_${s}_${name}`, { width: 0.15, height: 0.18, depth: 0.28 }, scene);
+      boot.material = bootMat; boot.position.set(s * 0.13, 0.09, 0.05); boot.parent = root;
+    }
+  }
+  if (['captain', 'pirate', 'guard', 'tavern', 'governor'].includes(kind) && !female) {
+    const stache = MeshBuilder.CreateBox(`stache_${name}`, { width: 0.13, height: 0.03, depth: 0.04 }, scene);
+    stache.material = hairMat; stache.position.set(0, 1.62, 0.195); stache.parent = root;
+  }
+  if (pal.hat !== null) {
+    const band = MeshBuilder.CreateCylinder(`hatband_${name}`, { height: 0.055, diameterTop: 0.315, diameterBottom: 0.34, tessellation: 10 }, scene);
+    band.material = trim; band.position.y = 1.82; band.parent = root;
+  }
+
   // Sword.
   if (kind === 'captain' || kind === 'guard' || kind === 'pirate') {
     const blade = MeshBuilder.CreateCylinder(`sword_${name}`, { height: 0.8, diameterTop: 0.015, diameterBottom: 0.035, tessellation: 4 }, scene);
@@ -159,6 +210,8 @@ function mat(scene, name, hex, gloss = 0.1) {
   m.diffuseColor = Color3.FromHexString(hex);
   m.specularColor = new Color3(gloss, gloss, gloss * 1.05);
   m.specularPower = 24;
+  m.roughness = Math.max(0.28, Math.min(0.92, 1 - gloss * 0.62));
+  m.environmentIntensity = 0.5;
   CHAR_MATS.set(k, m);
   return m;
 }
