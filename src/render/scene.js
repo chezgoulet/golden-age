@@ -49,16 +49,20 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   scene.autoClear = true;
   scene.autoClearColor = true;
   scene.autoClearDepthAndStencil = true;
-  scene.clearColor = new Color4(0.07, 0.16, 0.24, 1);
-  scene.ambientColor = new Color3(0.12, 0.16, 0.2);
+  scene.clearColor = new Color4(0.16, 0.27, 0.36, 1);
+  scene.ambientColor = new Color3(0.16, 0.19, 0.22);
   scene.fogMode = Scene.FOGMODE_EXP2;
-  scene.fogDensity = 0.00016;
-  scene.fogColor = new Color3(0.55, 0.68, 0.78);
+  scene.fogDensity = 0.00011;
+  scene.fogColor = new Color3(0.74, 0.74, 0.68);
   const env = createEnvironment(scene);
-  scene.imageProcessingConfiguration.toneMappingEnabled = true;
-  scene.imageProcessingConfiguration.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
-  scene.imageProcessingConfiguration.exposure = 1.05;
-  scene.imageProcessingConfiguration.contrast = 1.08;
+  const ip = scene.imageProcessingConfiguration;
+  ip.toneMappingEnabled = true;
+  ip.toneMappingType = ImageProcessingConfiguration.TONEMAPPING_ACES;
+  ip.exposure = 1.14;
+  ip.contrast = 1.12;
+  // Dithering avoids banding in the golden-hour sky/haze gradient on PBR
+  // materials; sky/ocean are custom shaders and grade themselves.
+  ip.ditheringEnabled = true;
 
   const camera = new ArcRotateCamera('playerCamera', -Math.PI / 2, 1.18, 38, new Vector3(0, 6, 0), scene);
   camera.minZ = 0.4;
@@ -73,13 +77,13 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   camera.attachControl(canvas, true);
 
   const hemi = new HemisphericLight('hemi', new Vector3(0.3, 1, -0.2), scene);
-  hemi.intensity = 0.55;
-  hemi.diffuse = new Color3(0.72, 0.82, 1);
-  hemi.groundColor = new Color3(0.12, 0.18, 0.22);
+  hemi.intensity = 0.82;
+  hemi.diffuse = new Color3(0.66, 0.79, 1);
+  hemi.groundColor = new Color3(0.30, 0.25, 0.18);
 
   const sun = new DirectionalLight('sun', new Vector3(-0.4, -1, -0.3), scene);
-  sun.intensity = 1.25;
-  sun.diffuse = new Color3(1, 0.92, 0.78);
+  sun.intensity = 1.72;
+  sun.diffuse = new Color3(1, 0.84, 0.62);
   sun.position = new Vector3(200, 400, 200);
   const createShadows = () => {
     const generator = new ShadowGenerator(1024, sun);
@@ -90,11 +94,11 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   };
   let shadows = createShadows();
 
-  const glow = new GlowLayer('glow', scene, { blurKernelSize: 16 });
-  glow.intensity = 0.3;
-  // Glow is the single largest per-frame cost on mid-range GPUs (~13 fps at
-  // 1080p). Keep the layer available for photo mode, but default it off so the
-  // 60 fps target is met; emissive lanterns/windows still read as lit.
+  // Glow is the single largest per-frame cost on mid-range GPUs when run at
+  // full resolution. Render its intermediate target at 0.4x and a small blur
+  // kernel; it stays subtle and off on low/medium presets.
+  const glow = new GlowLayer('glow', scene, { mainTextureRatio: 0.4, blurKernelSize: 10 });
+  glow.intensity = 0.26;
   glow.isEnabled = false;
 
   // The DefaultRenderingPipeline in Babylon 9 can leave scene.autoClear
@@ -105,12 +109,16 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   const renderer = {
     engine, scene, camera, sun, hemi, shadows, glow, pipeline, backend, env,
     quality: 'high',
+    glowWanted: true,
     autoQuality() { return autoQualityFor(backend); },
     applyQuality(level) {
       renderer.quality = level;
       const scale = { low: 0.6, medium: 0.8, high: 1 }[level] ?? 1;
       engine.setHardwareScalingLevel(1 / scale);
-      scene.fogDensity = level === 'low' ? 0.00032 : 0.00016;
+      scene.fogDensity = level === 'low' ? 0.00024 : 0.00011;
+      // Keep the glow layer available on high (low-res target) for emissive
+      // lanterns/glints, but leave it off on low/medium where it costs frames.
+      glow.isEnabled = !!renderer.glowWanted && level === 'high';
       if (level === 'low') {
         if (shadows) { shadows.dispose(); shadows = null; renderer.shadows = null; }
       } else if (!shadows) {
@@ -119,7 +127,7 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
       }
     },
     setQuality: (level) => renderer.applyQuality(level),
-    setGlow: (v) => { glow.isEnabled = !!v; },
+    setGlow: (v) => { renderer.glowWanted = !!v; glow.isEnabled = renderer.glowWanted && renderer.quality === 'high'; },
     resize() { engine.resize(); },
     render() { scene.render(); },
     dispose() { scene.dispose(); engine.dispose(); },

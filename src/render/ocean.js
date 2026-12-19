@@ -78,6 +78,9 @@ uniform float uStorm;
 uniform float uFogDensity;
 uniform float uNight;
 uniform float uDebug;
+uniform vec2 uShipPos;
+uniform vec2 uShipDir;
+uniform float uWake;
 uniform vec4 islands[10];
 uniform int islandCount;
 
@@ -91,16 +94,23 @@ float noise(vec2 p) {
 void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(cameraPosition - vWorld);
-  float fres = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 3.0);
-  float sunDot = clamp(dot(N, sunDirection), 0.0, 1.0);
+  float NdotV = clamp(dot(N, V), 0.0, 1.0);
+  float fres = pow(1.0 - NdotV, 3.2);
+  float NdotL = clamp(dot(N, sunDirection), 0.0, 1.0);
   vec3 H = normalize(sunDirection + V);
-  float spec = pow(clamp(dot(N, H), 0.0, 1.0), 220.0) * 2.3;
-  float broad = pow(clamp(dot(N, H), 0.0, 1.0), 24.0) * 0.35;
+  float NdotH = clamp(dot(N, H), 0.0, 1.0);
+  float sparkle = noise(vWorld.xz * 1.25 + vec2(time * 0.55, -time * 0.35));
+  float spec = pow(NdotH, 320.0) * (1.05 + sparkle * 1.45);
+  float glint = pow(NdotH, 80.0) * 0.22;
+  float broad = pow(NdotH, 14.0) * 0.09;
 
-  float crest = smoothstep(0.55, 1.0, vHeight / 3.0 + vFoam * 0.6);
-  vec3 water = mix(deepColor, shallowColor, clamp(0.35 + vHeight * 0.16 + fres * 0.4, 0.0, 1.0));
-  water = mix(water, skyColor * 0.42, fres * 0.45);
-  water += sunColor * (spec + broad);
+  float crest = smoothstep(0.42, 1.0, vHeight / 3.1 + vFoam * 0.5);
+  float sss = pow(clamp(dot(V, sunDirection) * 0.5 + 0.5, 0.0, 1.0), 2.5) * crest;
+  vec3 water = mix(deepColor, shallowColor, clamp(0.20 + vHeight * 0.08 + fres * 0.38, 0.0, 1.0));
+  water += vec3(0.045, 0.34, 0.30) * sss * (0.28 + 0.72 * (1.0 - uNight));
+  vec3 reflTint = mix(vec3(0.10, 0.24, 0.33), skyColor, 0.52);
+  water = mix(water, reflTint, clamp(fres * 0.56, 0.0, 0.60));
+  water += sunColor * (spec + glint + broad);
 
   // Shoreline foam and caustic shimmer around islands.
   float shore = 0.0;
@@ -114,15 +124,36 @@ void main() {
     caustic += smoothstep(edge + 60.0, edge, d);
   }
   float foamPattern = noise(vWorld.xz * 0.22 + time * 0.35) * 0.6 + noise(vWorld.xz * 0.5 - time * 0.2) * 0.4;
-  float foam = clamp(crest * (0.55 + foamPattern * 0.8) + shore * (0.5 + foamPattern * 0.7), 0.0, 1.0);
-  water = mix(water, foamColor, foam * 0.9);
+
+  // Wake: churned trail + twin kelvin arms behind the moving ship.
+  float wakeFoam = 0.0;
+  if (uWake > 0.01) {
+    vec2 rel = vWorld.xz - uShipPos;
+    vec2 fwd = normalize(uShipDir + vec2(1e-4, 0.0));
+    vec2 right = vec2(-fwd.y, fwd.x);
+    float along = dot(rel, fwd);
+    float side = dot(rel, right);
+    float behind = -along;
+    float b = max(behind, 0.0);
+    float spread = 1.6 + b * 0.15;
+    float trail = smoothstep(spread, spread * 0.12, abs(side)) * smoothstep(-2.0, 3.5, behind) * exp(-b * 0.026);
+    float arm = exp(-abs(abs(side) - (1.2 + b * 0.32)) * 0.55) * smoothstep(0.0, 5.0, behind) * exp(-b * 0.020);
+    float streak = noise(vec2(side * 0.75, behind * 0.16 - time * 1.1) * 1.4);
+    float wash = 0.55 + 0.45 * sin(side * 1.2 + b * 0.38 + time * 1.7);
+    wakeFoam = clamp((trail * 0.95 + arm * 0.72) * mix(0.45, 1.0, streak) * uWake, 0.0, 1.0);
+    water = mix(water, vec3(0.055, 0.36, 0.37), trail * uWake * 0.38 * wash);
+  }
+
+  float foam = clamp(crest * (0.38 + foamPattern * 0.65) + shore * (0.5 + foamPattern * 0.7) + wakeFoam * 1.1, 0.0, 1.0);
+  vec3 foamTint = mix(foamColor, vec3(0.96, 0.94, 0.86), 0.22);
+  water = mix(water, foamTint, foam * 0.86);
 
   if (caustic > 0.01) {
     float c = noise(vWorld.xz * 0.5 + time * 0.5) * noise(vWorld.xz * 0.31 - time * 0.3);
     water += vec3(0.25, 0.45, 0.4) * c * caustic * 0.35;
   }
-  water = mix(water, vec3(0.05, 0.1, 0.14), uStorm * 0.45);
-  water *= (1.0 - uNight * 0.55);
+  water = mix(water, vec3(0.035, 0.08, 0.12), uStorm * 0.45);
+  water *= (1.0 - uNight * 0.58);
 
   float dist = distance(cameraPosition, vWorld);
   float fog = 1.0 - exp(-pow(dist * uFogDensity, 2.0));
@@ -164,6 +195,11 @@ export class FFTOcean {
     this._computeSeen = 0;
     this._computeLast = 0;
     this._computeSlow = 0;
+    this._wake = 0;
+    this._wakeDirX = 0;
+    this._wakeDirZ = 1;
+    this._lastFollowPos = null;
+    this._lastDt = 1 / 60;
     this.update(0.016);
     this._initCompute();
   }
@@ -336,8 +372,10 @@ export class FFTOcean {
   }
 
   update(dt, { wind, sun } = {}) {
+    this._lastDt = Math.min(0.25, Math.max(0.001, dt || 1 / 60));
     this.time += dt;
     this.acc += dt;
+    for (const m of this.materials) m.setFloat('time', this.time);
     if (wind && (Math.abs(wind.dir - this.wind.dir) > 0.05 || Math.abs(wind.speed - this.wind.speed) > 2)) {
       this.setWind(wind.dir, wind.speed);
       if (this.compute) this.compute.setWind({ dir: wind.dir, speed: wind.speed });
@@ -428,7 +466,7 @@ export class FFTOcean {
         vertex: 'gaOcean', fragment: 'gaOcean',
         uniforms: ['uOffset', 'worldViewProjection', 'cameraPosition', 'sunDirection', 'sunColor',
           'deepColor', 'shallowColor', 'foamColor', 'skyColor', 'time', 'uAmp', 'uTile', 'uLod',
-          'uStorm', 'uFogDensity', 'uNight', 'uDebug', 'islands', 'islandCount'],
+          'uStorm', 'uFogDensity', 'uNight', 'uDebug', 'uShipPos', 'uShipDir', 'uWake', 'islands', 'islandCount'],
         samplers: ['heightMap'],
         attributes: ['position', 'uv'],
         needAlphaBlending: false,
@@ -441,11 +479,15 @@ export class FFTOcean {
       mat.setFloat('uFogDensity', 0.00016);
       mat.setFloat('uNight', 0);
       mat.setFloat('uDebug', 0);
+      mat.setFloat('time', 0);
       mat.setVector2('uOffset', new Vector3(0, 0, 0));
-      mat.setColor3('deepColor', new Color3(0.015, 0.09, 0.17));
-      mat.setColor3('shallowColor', new Color3(0.04, 0.32, 0.38));
-      mat.setColor3('foamColor', new Color3(0.86, 0.93, 0.95));
-      mat.setColor3('skyColor', new Color3(0.55, 0.68, 0.78));
+      mat.setVector2('uShipPos', new Vector2(0, 0));
+      mat.setVector2('uShipDir', new Vector2(0, 1));
+      mat.setFloat('uWake', 0);
+      mat.setColor3('deepColor', new Color3(0.010, 0.065, 0.135));
+      mat.setColor3('shallowColor', new Color3(0.028, 0.25, 0.31));
+      mat.setColor3('foamColor', new Color3(0.90, 0.95, 0.97));
+      mat.setColor3('skyColor', new Color3(0.74, 0.74, 0.68));
       mat.setVector3('sunDirection', new Vector3(-0.4, 1, -0.3).normalize());
       mat.setColor3('sunColor', new Color3(1, 0.92, 0.78));
       mat.setArray4('islands', new Array(40).fill(0));
@@ -476,10 +518,32 @@ export class FFTOcean {
   sampleGround(x, z) { return this.sampleHeight(x, z); }
 
   follow(player) {
+    if (this._lastFollowPos) {
+      const dx = player.x - this._lastFollowPos.x, dz = player.z - this._lastFollowPos.z;
+      const dist = Math.hypot(dx, dz);
+      const dt = this._lastDt || 1 / 60;
+      if (dist > 80) {
+        this._wake = 0; // teleport / scene change
+      } else if (dist > 0.0005) {
+        const speed = dist / dt;
+        const nx = dx / dist, nz = dz / dist;
+        this._wakeDirX = this._wakeDirX * 0.72 + nx * 0.28;
+        this._wakeDirZ = this._wakeDirZ * 0.72 + nz * 0.28;
+        const target = Math.max(0, Math.min(1, (speed - 3.2) / 4.6));
+        this._wake += (target - this._wake) * Math.min(1, dt * 2.8);
+        if (speed < 1.0) this._wake += (0 - this._wake) * Math.min(1, dt * 1.5);
+      }
+    }
+    this._lastFollowPos = { x: player.x, z: player.z };
     for (const m of this.meshes) {
       m.position.x = player.x;
       m.position.z = player.z;
-      if (m.material) m.material.setVector2('uOffset', new Vector2(player.x, player.z));
+      if (m.material) {
+        m.material.setVector2('uOffset', new Vector2(player.x, player.z));
+        m.material.setVector2('uShipPos', new Vector2(player.x, player.z));
+        m.material.setVector2('uShipDir', new Vector2(this._wakeDirX, this._wakeDirZ));
+        m.material.setFloat('uWake', this._wake);
+      }
     }
   }
 

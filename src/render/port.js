@@ -5,10 +5,13 @@
 // forts, NPCs and night lighting are all built here. The layout object is also
 // used by stealth (obstacles, guard posts) and by interactions.
 import {
-  MeshBuilder, Mesh, VertexData, StandardMaterial, Color3, Vector3, TransformNode, Matrix, Quaternion,
+  MeshBuilder, Mesh, VertexData, Color3, Vector3, TransformNode, Matrix, Quaternion,
   DynamicTexture, Texture, PointLight, Color4,
 } from '@babylonjs/core';
-import { Mat } from './materials.js';
+import {
+  Mat, plasterTexture, stoneTexture, roofTileTexture, thatchTexture, woodPlankTexture,
+  woodGrainTexture, foliageTexture, grassTexture, windowTexture, cobbleTexture, awningTexture,
+} from './materials.js';
 import { RNG, hashString } from '../core/rng.js';
 import { createCharacter, createCrowd } from './character.js';
 
@@ -26,6 +29,22 @@ const STYLES = {
   mission: { wall: '#e8e0cc', wall2: '#d0c4a8', roof: '#8a4a32', trim: '#c8b088', road: '#a89878', awning: '#8a3a2f' },
   haven: { wall: '#6a5a46', wall2: '#4a3f32', roof: '#3a3028', trim: '#8a7a5a', road: '#6a5a45', awning: '#5a2a2a' },
 };
+
+function hexToRgb(hex) {
+  const h = String(hex).replace('#', '');
+  const s = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+  return [parseInt(s.slice(0, 2), 16), parseInt(s.slice(2, 4), 16), parseInt(s.slice(4, 6), 16)];
+}
+function mixHex(a, b, t) {
+  const A = hexToRgb(a), B = hexToRgb(b);
+  const f = (i) => Math.round(A[i] + (B[i] - A[i]) * t).toString(16).padStart(2, '0');
+  return `#${f(0)}${f(1)}${f(2)}`;
+}
+function shadeHex(hex, amount) {
+  const [r, g, b] = hexToRgb(hex);
+  const f = (v) => Math.max(0, Math.min(255, Math.round(amount >= 0 ? v + (255 - v) * amount : v * (1 + amount))));
+  return `#${[f(r), f(g), f(b)].map((v) => v.toString(16).padStart(2, '0')).join('')}`;
+}
 
 function mergeStaticTown(root, portId) {
   const list = root.getChildMeshes().filter((m) => m.getTotalVertices() > 0 && m.material && !m.metadata?.noMerge
@@ -56,6 +75,7 @@ function styleFor(port) {
 // ---- Deterministic island + town layout ----
 export function generateTownLayout(port) {
   const rng = new RNG(port.id, 'layout');
+  const deco = new RNG(port.id, 'deco');
   const style = styleFor(port);
   const size = port.size || 2;
   const islandRadius = 150 + size * 24;
@@ -135,9 +155,42 @@ export function generateTownLayout(port) {
       ],
     });
   }
+
+  // ---- Visual dressing (separate RNG stream so gameplay layout stays put) ----
+  for (const b of buildings) {
+    b.wallVariant = deco.int(0, 2);
+    b.roofVariant = deco.int(0, 1);
+    b.chimney = b.roof !== 'flat' && b.roof !== 'thatch' && deco.next() < 0.72;
+    b.timber = !b.open && b.kind !== 'native' && (b.type === 'tavern' || b.type === 'shipwright' || (b.house && deco.next() < 0.38));
+    b.awning = !b.open && (b.type === 'tavern' || b.type === 'shipwright' || (b.house && deco.next() < 0.28));
+    b.doorX = b.type === 'church' ? b.w * 0.08 : deco.float(-0.18, 0.18) * b.w;
+  }
+  if (!isVillage) {
+    const market = buildings.find((b) => b.type === 'market');
+    const mx = market?.x ?? -28, mz = market?.z ?? 12;
+    const spots = [
+      [mx - 8, mz + 7], [mx + 8, mz + 7], [mx - 8, mz - 7], [mx + 8, mz - 7],
+      [mx - 1, mz + 8], [mx - 1, mz - 8], [-9, 30], [9, 26], [-6, 40], [12, 18],
+    ];
+    for (const [x, z] of spots) {
+      props.push({ type: deco.pick(['barrel', 'crate', 'crate', 'barrel']), x: x + deco.float(-1.2, 1.2), z: z + deco.float(-1.2, 1.2) });
+    }
+  }
+  const bushes = [];
+  for (let i = 0; i < 18 + size * 3; i++) {
+    const a = deco.float(0, Math.PI * 2);
+    const r = deco.float(18, plateau * 0.94);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.95 - 4;
+    if (buildings.some((b) => Math.abs(x - b.x) < b.w / 2 + 1.6 && Math.abs(z - b.z) < b.d / 2 + 1.6)) continue;
+    bushes.push({ x, z, s: deco.float(0.75, 1.7), c: deco.int(0, 1) });
+  }
+  const lanterns = [
+    { x: -9, z: 27 }, { x: 9, z: 24 }, { x: -38, z: 4 }, { x: 22, z: 10 },
+    { x: -6, z: 46 }, { x: 6, z: 46 }, { x: 30, z: -12 }, { x: -26, z: -34 },
+  ];
   return {
     portId: port.id, name: port.name, style, isVillage, isMission, isHaven,
-    islandRadius, plateau, buildings, points, palms, props, guards,
+    islandRadius, plateau, buildings, points, palms, props, guards, bushes, lanterns,
     houses: buildings.filter((b) => b.house),
     obstacles: buildings.filter((b) => !b.open && b.h > 2).map((b) => ({ x: b.x, z: b.z, w: b.w + 1, d: b.d + 1 })),
   };
@@ -203,23 +256,33 @@ function islandMesh(scene, layout, style) {
   mesh.useVertexColors = true;
   const mat = new Mat(`islandMat_${layout.portId}`, scene);
   mat.diffuseColor = new Color3(0.95, 0.95, 0.9);
-  mat.specularColor = new Color3(0.03, 0.03, 0.03);
+  mat.diffuseTexture = grassTexture(scene);
+  mat.roughness = 0.92;
+  mat.metallic = 0;
+  mat.environmentIntensity = 0.35;
   mesh.material = mat;
   mesh.receiveShadows = true;
   return mesh;
 }
 
-function mat(scene, name, hex, gloss = 0.08) {
+function mat(scene, name, hex, gloss = 0.08, opts = {}) {
   const m = new Mat(name, scene);
-  m.diffuseColor = Color3.FromHexString(hex);
-  m.specularColor = new Color3(gloss, gloss, gloss);
-  m.specularPower = 32;
+  m.diffuseColor = opts.tintWhite ? new Color3(1, 1, 1) : Color3.FromHexString(hex);
+  if (opts.texture) m.diffuseTexture = opts.texture;
+  if (opts.roughness != null) m.roughness = opts.roughness;
+  if (opts.metallic != null) m.metallic = opts.metallic;
+  if (opts.roughness == null && opts.metallic == null) {
+    m.specularColor = new Color3(gloss, gloss, gloss);
+    m.specularPower = 32;
+  }
+  if (opts.environmentIntensity != null) m.environmentIntensity = opts.environmentIntensity;
   return m;
 }
 
 function roofFor(scene, b, mats, layout) {
   const { w, d, h, roof } = b;
   const root = new TransformNode(`roof_${layout.portId}_${b.id}`, scene);
+  const roofMat = (b.roofVariant && mats.roof2) ? mats.roof2 : mats.roof;
   if (roof === 'thatch') {
     const cone = MeshBuilder.CreateCylinder(`thatch`, { height: h * 0.7, diameterTop: 0.4, diameterBottom: Math.max(w, d) * 1.25, tessellation: 10 }, scene);
     cone.material = mats.thatch;
@@ -228,13 +291,13 @@ function roofFor(scene, b, mats, layout) {
   } else if (roof === 'hip' || b.tower) {
     const cone = MeshBuilder.CreateCylinder(`hip`, { height: Math.min(w, d) * 0.55, diameterTop: 0.2, diameterBottom: Math.max(w, d) * 1.18, tessellation: 4 }, scene);
     cone.rotation.y = Math.PI / 4;
-    cone.material = mats.roof;
+    cone.material = roofMat;
     cone.position.y = (b.tower ? h * 1.15 : h * 0.55);
     cone.parent = root;
   } else if (roof === 'tile') {
     const cone = MeshBuilder.CreateCylinder(`tile`, { height: Math.min(w, d) * 0.42, diameterTop: 0.3, diameterBottom: Math.max(w, d) * 1.15, tessellation: 4 }, scene);
     cone.rotation.y = Math.PI / 4;
-    cone.material = mats.roof;
+    cone.material = roofMat;
     cone.position.y = h * 0.54;
     cone.parent = root;
   } else if (roof === 'flat') {
@@ -243,14 +306,18 @@ function roofFor(scene, b, mats, layout) {
     parapet.position.y = h + 0.3;
     parapet.parent = root;
   } else {
-    // Gable roof: two slanted boxes.
+    // Gable roof: two slanted boxes + a ridge cap.
     for (const s of [-1, 1]) {
       const slab = MeshBuilder.CreateBox('gable', { width: w * 1.18, height: 0.22, depth: d * 0.62 }, scene);
-      slab.material = mats.roof;
+      slab.material = roofMat;
       slab.position.set(0, h + d * 0.16, s * d * 0.22);
       slab.rotation.x = s * 0.55;
       slab.parent = root;
     }
+    const ridge = MeshBuilder.CreateBox('ridge', { width: w * 1.2, height: 0.24, depth: 0.32 }, scene);
+    ridge.material = roofMat;
+    ridge.position.y = h + d * 0.31;
+    ridge.parent = root;
   }
   return root;
 }
@@ -259,23 +326,39 @@ function buildBuilding(scene, b, layout, mats, nightLights) {
   const root = new TransformNode(`b_${layout.portId}_${b.id}`, scene);
   const style = layout.style;
   if (b.open) {
-    // Market square: stalls and awnings.
+    // Market square: striped stalls, crates, barrels and hanging lanterns.
     for (let i = 0; i < 4; i++) {
+      const sx = b.x + (i - 1.5) * 5.2 + (i > 1 ? 0.4 : -0.2);
+      const sz = b.z + (i % 2 ? 2 : -2);
       const stall = MeshBuilder.CreateBox(`stall${i}`, { width: 4.2, height: 1.1, depth: 2.6 }, scene);
-      stall.material = mats.wood; stall.position.set(b.x + (i - 1.5) * 5, 2.2 + 0.55, b.z + (i % 2 ? 2 : -2)); stall.parent = root;
-      const canopy = MeshBuilder.CreateBox(`canopy${i}`, { width: 5, height: 0.12, depth: 3.4 }, scene);
-      canopy.material = mats.awning; canopy.position.set(b.x + (i - 1.5) * 5, 2.2 + 2.9, b.z + (i % 2 ? 2 : -2)); canopy.rotation.z = 0.12; canopy.parent = root;
-      for (const px of [-2, 2]) for (const pz of [-1.4, 1.4]) {
+      stall.material = mats.wood; stall.position.set(sx, 2.2 + 0.55, sz); stall.parent = root;
+      const canopy = MeshBuilder.CreateBox(`canopy${i}`, { width: 5.2, height: 0.14, depth: 3.6 }, scene);
+      canopy.material = i % 2 ? mats.awningAlt : mats.awning;
+      canopy.position.set(sx, 2.2 + 2.9, sz); canopy.rotation.z = 0.12; canopy.parent = root;
+      const valance = MeshBuilder.CreateBox(`valance${i}`, { width: 5.2, height: 0.42, depth: 0.08 }, scene);
+      valance.material = i % 2 ? mats.awningAlt : mats.awning;
+      valance.position.set(sx, 2.2 + 2.62, sz + 1.75); valance.parent = root;
+      for (const px of [-2.05, 2.05]) for (const pz of [-1.4, 1.4]) {
         const post = MeshBuilder.CreateCylinder('post', { height: 3, diameter: 0.12, tessellation: 5 }, scene);
-        post.material = mats.wood; post.position.set(b.x + (i - 1.5) * 5 + px, 2.2 + 1.5, b.z + (i % 2 ? 2 : -2) + pz); post.parent = root;
+        post.material = mats.wood; post.position.set(sx + px, 2.2 + 1.5, sz + pz); post.parent = root;
       }
       const crate = MeshBuilder.CreateBox('mcrate', { size: 0.8 }, scene);
-      crate.material = mats.wood2; crate.position.set(b.x + (i - 1.5) * 5 + 1, 2.2 + 1.4, b.z); crate.parent = root;
+      crate.material = mats.wood2; crate.position.set(sx + 1.05, 2.2 + 1.4, sz + 0.15); crate.rotation.y = 0.22; crate.parent = root;
+      const crate2 = MeshBuilder.CreateBox('mcrate', { size: 0.55 }, scene);
+      crate2.material = mats.wood2; crate2.position.set(sx + 0.35, 2.2 + 1.28, sz + 1.05); crate2.rotation.y = -0.3; crate2.parent = root;
+      const barrel = MeshBuilder.CreateCylinder('mbarrel', { height: 1.0, diameterTop: 0.66, diameterBottom: 0.78, tessellation: 9 }, scene);
+      barrel.material = mats.wood; barrel.position.set(sx - 1.25, 2.2 + 0.95, sz + 0.7); barrel.parent = root;
+      // Hanging lantern from the stall corner.
+      const lamp = MeshBuilder.CreateSphere(`stallLamp${i}`, { diameter: 0.26, segments: 6 }, scene);
+      lamp.material = mats.lantern;
+      lamp.position.set(sx - 2.05, 2.2 + 2.45, sz + 1.4);
+      lamp.parent = root;
     }
     return { root };
   }
   const base = MeshBuilder.CreateBox(`body_${b.id}`, { width: b.w, height: b.h, depth: b.d }, scene);
-  base.material = b.house && Math.random() < 0.4 ? mats.wall2 : mats.wall;
+  const wallMats = [mats.wall, mats.wall2, mats.wall3 || mats.wall];
+  base.material = wallMats[(b.wallVariant || 0) % wallMats.length];
   base.position.set(b.x, 2.2 + b.h / 2, b.z);
   base.parent = root;
   // Plinth.
@@ -292,28 +375,111 @@ function buildBuilding(scene, b, layout, mats, nightLights) {
     roof.parent = root;
   }
 
-  // Windows (emissive at night).
-  const winMat = mats.window;
-  const rows = 0;
-  const cols = 0;
+  // Facade trim band and optional timber framing.
+  if (b.h > 3) {
+    const band = MeshBuilder.CreateBox('trimband', { width: b.w + 0.18, height: 0.2, depth: b.d + 0.18 }, scene);
+    band.material = b.timber ? mats.wood : mats.trim;
+    band.position.set(b.x, 2.2 + b.h * 0.58, b.z);
+    band.parent = root;
+    if (b.timber) {
+      for (const s of [-1, 1]) {
+        const post = MeshBuilder.CreateBox('timber', { width: 0.2, height: b.h, depth: 0.2 }, scene);
+        post.material = mats.wood;
+        post.position.set(b.x + s * (b.w / 2 - 0.05), 2.2 + b.h / 2, b.z + b.d / 2 + 0.06);
+        post.parent = root;
+      }
+      const beam = MeshBuilder.CreateBox('timber', { width: b.w + 0.1, height: 0.22, depth: 0.22 }, scene);
+      beam.material = mats.wood;
+      beam.position.set(b.x, 2.2 + b.h - 0.24, b.z + b.d / 2 + 0.08);
+      beam.parent = root;
+    }
+  }
+
+  // Windows: painted warm panes with frames; lit by the shared emissive map at night.
+  const addWindow = (wx, wy, wz, ry, sw = 1.05, sh = 1.55) => {
+    const win = MeshBuilder.CreatePlane(`win_${b.id}`, { width: sw, height: sh, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    win.material = mats.window;
+    win.position.set(wx, wy, wz);
+    win.rotation.y = ry;
+    win.parent = root;
+  };
+  const isChurch = b.type === 'church';
+  const rows = Math.min(3, Math.max(1, Math.floor((b.h - 1.3) / 3.1)));
+  const colsFront = Math.min(4, Math.max(1, Math.floor((b.w - 1.4) / 3.4)));
+  const frontZ = b.z + b.d / 2 + 0.045;
+  const backZ = b.z - b.d / 2 - 0.045;
   for (let r = 0; r < rows; r++) {
-    for (let c = 0; c < cols; c++) {
+    const wy = 2.2 + 2.25 + r * 3.05;
+    if (wy + 0.9 > 2.2 + b.h) break;
+    for (let c = 0; c < colsFront; c++) {
+      const wx = b.x + (c - (colsFront - 1) / 2) * (b.w / (colsFront + 0.45));
+      if (Math.abs(wx - (b.x + (b.doorX || 0))) < 1.0 && r === 0 && !isChurch) continue;
+      addWindow(wx, wy, frontZ, 0, isChurch ? 0.85 : 1.05, isChurch ? 2.3 : 1.55);
+      if (!b.house) addWindow(wx, wy, backZ, Math.PI, isChurch ? 0.85 : 1.05, isChurch ? 2.3 : 1.55);
+    }
+    if (!isChurch) {
       for (const side of [-1, 1]) {
-        const win = MeshBuilder.CreatePlane(`win`, { width: 1.1, height: 1.6 }, scene);
-        win.material = winMat;
-        win.position.set(b.x + (c - (cols - 1) / 2) * 3.1, 2.2 + 2.2 + r * 3.4, b.z + side * (b.d / 2 + 0.03));
-        win.rotation.y = side > 0 ? 0 : Math.PI;
-        win.parent = root;
+        const colsSide = Math.max(1, Math.min(2, Math.floor((b.d - 1.4) / 3.6)));
+        for (let c = 0; c < colsSide; c++) {
+          const wz = b.z + (c - (colsSide - 1) / 2) * (b.d / (colsSide + 0.6));
+          addWindow(b.x + side * (b.w / 2 + 0.045), wy, wz, side > 0 ? Math.PI / 2 : -Math.PI / 2);
+        }
       }
     }
   }
+  // Door + stone step on the front facade.
+  if (b.type !== 'fort' && !b.bars) {
+    const doorX = b.x + (b.doorX || 0);
+    const door = MeshBuilder.CreatePlane(`door_${b.id}`, { width: isChurch ? 1.55 : 1.15, height: isChurch ? 2.6 : 2.2, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    door.material = mats.wood2;
+    door.position.set(doorX, 2.2 + (isChurch ? 1.3 : 1.1), frontZ + 0.02);
+    door.parent = root;
+    const step = MeshBuilder.CreateBox('step', { width: 1.75, height: 0.22, depth: 0.55 }, scene);
+    step.material = mats.stone;
+    step.position.set(doorX, 2.2 + 0.11, frontZ + 0.28);
+    step.parent = root;
+    const lintel = MeshBuilder.CreateBox('lintel', { width: isChurch ? 2.0 : 1.5, height: 0.18, depth: 0.16 }, scene);
+    lintel.material = b.timber ? mats.wood : mats.trim;
+    lintel.position.set(doorX, 2.2 + (isChurch ? 2.68 : 2.28), frontZ + 0.02);
+    lintel.parent = root;
+    if (b.awning) {
+      const canopy = MeshBuilder.CreateBox('bAwning', { width: 3.1, height: 0.12, depth: 1.75 }, scene);
+      canopy.material = (b.wallVariant % 2) ? mats.awningAlt : mats.awning;
+      canopy.position.set(doorX, 2.2 + 2.86, frontZ + 0.72);
+      canopy.rotation.x = 0.24;
+      canopy.parent = root;
+      for (const s of [-1, 1]) {
+        const post = MeshBuilder.CreateCylinder('awnpost', { height: 2.75, diameter: 0.1, tessellation: 5 }, scene);
+        post.material = mats.wood;
+        post.position.set(doorX + s * 1.42, 2.2 + 1.38, frontZ + 1.46);
+        post.parent = root;
+      }
+    }
+  }
+  if (b.chimney) {
+    const chH = 2.2;
+    const roofH = Math.min(b.w, b.d) * 0.38;
+    const chimney = MeshBuilder.CreateBox('chimney', { width: 0.75, height: chH, depth: 0.75 }, scene);
+    chimney.material = mats.stone;
+    chimney.position.set(b.x + b.w * 0.26, 2.2 + b.h + roofH * 0.45, b.z - b.d * 0.12);
+    chimney.parent = root;
+    const cap = MeshBuilder.CreateBox('chimneyCap', { width: 0.95, height: 0.18, depth: 0.95 }, scene);
+    cap.material = mats.trim;
+    cap.position.set(chimney.position.x, chimney.position.y + chH / 2 + 0.08, chimney.position.z);
+    cap.parent = root;
+  }
+
   if (b.grand) {
-    // Portico and steps.
+    // Portico, steps and flanking lanterns.
     const portico = MeshBuilder.CreateBox('portico', { width: b.w * 0.55, height: 3.6, depth: 1.4 }, scene);
     portico.material = mats.trim; portico.position.set(b.x, 2.2 + 1.8, b.z + b.d / 2 + 0.7); portico.parent = root;
     for (const s of [-1, 1]) {
       const col = MeshBuilder.CreateCylinder('col', { height: 3.6, diameter: 0.5, tessellation: 8 }, scene);
       col.material = mats.trim; col.position.set(b.x + s * b.w * 0.22, 2.2 + 1.8, b.z + b.d / 2 + 1.2); col.parent = root;
+      const lamp = MeshBuilder.CreateSphere('govLamp', { diameter: 0.34, segments: 6 }, scene);
+      lamp.material = mats.lantern;
+      lamp.position.set(b.x + s * b.w * 0.28, 2.2 + 3.25, b.z + b.d / 2 + 1.32);
+      lamp.parent = root;
     }
     const flagPole = MeshBuilder.CreateCylinder('flagpole', { height: 10, diameter: 0.12, tessellation: 6 }, scene);
     flagPole.material = mats.wood; flagPole.position.set(b.x, 2.2 + b.h + 5, b.z - b.d / 2); flagPole.parent = root;
@@ -351,7 +517,7 @@ function buildBuilding(scene, b, layout, mats, nightLights) {
     nightLights.push(new Vector3(b.x, 6, b.z));
   }
   if (b.sign) {
-    const sign = MeshBuilder.CreatePlane('sign', { width: 4.6, height: 1.2 }, scene);
+    const sign = MeshBuilder.CreatePlane('sign', { width: 4.6, height: 1.2, sideOrientation: Mesh.DOUBLESIDE }, scene);
     const dt = new DynamicTexture(`sign_${b.id}`, { width: 512, height: 128 }, scene, true);
     const ctx = dt.getContext();
     ctx.fillStyle = '#2a1c12'; ctx.fillRect(0, 0, 512, 128);
@@ -377,10 +543,10 @@ export function buildDistantIsland(scene, port) {
   const terrain = islandMesh(scene, layout, style);
   terrain.name = `farTerrain_${port.id}`;
   terrain.parent = root;
-  // A town silhouette that reads from the sea: cream walls, dark roofs, a tower.
-  const wallM = mat(scene, `farWall_${port.id}`, style.wall);
-  const roofM = mat(scene, `farRoof_${port.id}`, style.roof);
-  const stoneM = mat(scene, `farStone_${port.id}`, '#8a8272');
+  // A town silhouette that reads from the sea: cream walls, warm roofs, a tower.
+  const wallM = mat(scene, `farWall_${port.id}`, style.wall, 0.06, { texture: plasterTexture(scene), roughness: 0.86 });
+  const roofM = mat(scene, `farRoof_${port.id}`, style.roof, 0.06, { texture: roofTileTexture(scene), roughness: 0.8 });
+  const stoneM = mat(scene, `farStone_${port.id}`, '#8a8272', 0.05, { texture: stoneTexture(scene), roughness: 0.9 });
   const rng = new RNG(port.id, 'far');
   const count = 7 + (port.size || 2) * 3;
   for (let i = 0; i < count; i++) {
@@ -403,8 +569,8 @@ export function buildDistantIsland(scene, port) {
   spire.rotation.y = Math.PI / 4; spire.material = roofM; spire.position.set(0, 24.5, -24); spire.parent = root;
   // Palms / trees.
   const leafM = new Mat(`farLeaf_${port.id}`, scene);
-  leafM.diffuseColor = new Color3(0.16, 0.36, 0.14); leafM.specularColor = new Color3(0, 0, 0); leafM.backFaceCulling = false;
-  const trunkM = mat(scene, `farTrunk_${port.id}`, '#4a3522');
+  leafM.diffuseColor = new Color3(1, 1, 1); leafM.diffuseTexture = foliageTexture(scene); leafM.roughness = 0.9; leafM.metallic = 0; leafM.backFaceCulling = false;
+  const trunkM = mat(scene, `farTrunk_${port.id}`, '#4a3522', 0.02, { texture: woodGrainTexture(scene), roughness: 0.9 });
   for (let i = 0; i < 24; i++) {
     const a = rng.float(0, Math.PI * 2);
     const r = rng.float(layout.plateau * 0.8, layout.islandRadius * 0.68);
@@ -439,49 +605,55 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
   let disposedFlag = false;
   const style = layout.style;
   const key = layout.style;
+  const woodTex = woodPlankTexture(scene, 'townwood', { base: '#5a4128', plank: '#7a5a36', grain: '#2e1e12' });
+  const woodTex2 = woodPlankTexture(scene, 'towndock', { base: '#7a6246', plank: '#98805c', grain: '#3a2a19' });
+  const cobble = cobbleTexture(scene, key, style.road);
+  cobble.uScale = 10; cobble.vScale = 10;
   const mats = {
-    wall: sharedMat(`${key}_wall`, () => mat(scene, `wall_${key}`, style.wall)),
-    wall2: sharedMat(`${key}_wall2`, () => mat(scene, `wall2_${key}`, style.wall2)),
-    roof: sharedMat(`${key}_roof`, () => mat(scene, `roof_${key}`, style.roof)),
-    trim: sharedMat(`${key}_trim`, () => mat(scene, `trim_${key}`, style.trim, 0.2)),
-    stone: sharedMat('stone', () => mat(scene, 'townStone', '#8a8272', 0.05)),
-    wood: sharedMat('wood', () => mat(scene, 'townWood', '#5a4128')),
-    wood2: sharedMat('wood2', () => mat(scene, 'townWood2', '#7a5a36')),
-    thatch: sharedMat('thatch', () => mat(scene, 'townThatch', '#8a7442')),
-    awning: sharedMat(`${key}_awning`, () => mat(scene, `awn_${key}`, style.awning)),
-    iron: sharedMat('iron', () => mat(scene, 'townIron', '#2c2c30', 0.6)),
+    wall: sharedMat(`${key}_wall`, () => mat(scene, `wall_${key}`, style.wall, 0.07, { texture: plasterTexture(scene), roughness: 0.86, environmentIntensity: 0.5 })),
+    wall2: sharedMat(`${key}_wall2`, () => mat(scene, `wall2_${key}`, style.wall2, 0.07, { texture: plasterTexture(scene), roughness: 0.88, environmentIntensity: 0.45 })),
+    wall3: sharedMat(`${key}_wall3`, () => mat(scene, `wall3_${key}`, mixHex(style.wall, style.trim, 0.32), 0.07, { texture: plasterTexture(scene), roughness: 0.84, environmentIntensity: 0.5 })),
+    roof: sharedMat(`${key}_roof`, () => mat(scene, `roof_${key}`, style.roof, 0.07, { texture: roofTileTexture(scene), roughness: 0.8, environmentIntensity: 0.45 })),
+    roof2: sharedMat(`${key}_roof2`, () => mat(scene, `roof2_${key}`, shadeHex(style.roof, -0.15), 0.07, { texture: roofTileTexture(scene), roughness: 0.82, environmentIntensity: 0.45 })),
+    trim: sharedMat(`${key}_trim`, () => mat(scene, `trim_${key}`, style.trim, 0.18, { texture: plasterTexture(scene), roughness: 0.62, environmentIntensity: 0.55 })),
+    stone: sharedMat('stone', () => mat(scene, 'townStone', '#8a8272', 0.05, { texture: stoneTexture(scene), roughness: 0.9, environmentIntensity: 0.45 })),
+    wood: sharedMat('wood', () => mat(scene, 'townWood', '#5a4128', 0.04, { texture: woodTex, tintWhite: true, roughness: 0.72, environmentIntensity: 0.45 })),
+    wood2: sharedMat('wood2', () => mat(scene, 'townWood2', '#7a5a36', 0.04, { texture: woodTex2, tintWhite: true, roughness: 0.74, environmentIntensity: 0.45 })),
+    thatch: sharedMat('thatch', () => mat(scene, 'townThatch', '#8a7442', 0.02, { texture: thatchTexture(scene), roughness: 0.96, environmentIntensity: 0.35 })),
+    awning: sharedMat(`${key}_awning`, () => mat(scene, `awn_${key}`, style.awning, 0.04, { texture: awningTexture(scene, key, style.awning), tintWhite: true, roughness: 0.82, environmentIntensity: 0.4 })),
+    awningAlt: sharedMat(`${key}_awning2`, () => mat(scene, `awn2_${key}`, style.awning, 0.04, { texture: awningTexture(scene, `${key}2`, shadeHex(style.awning, -0.3)), tintWhite: true, roughness: 0.82, environmentIntensity: 0.4 })),
+    iron: sharedMat('iron', () => mat(scene, 'townIron', '#2c2c30', 0.6, { roughness: 0.42, metallic: 0.72, environmentIntensity: 0.6 })),
     window: sharedMat('window', () => {
+      const dt = windowTexture(scene);
       const m = new Mat('townWindow', scene);
-      m.diffuseColor = new Color3(0.12, 0.14, 0.16);
-      m.emissiveColor = new Color3(0.9, 0.62, 0.24).scale(0.25);
-      m.specularColor = new Color3(0.4, 0.45, 0.5);
+      m.diffuseColor = new Color3(1, 1, 1);
+      m.diffuseTexture = dt;
+      m.emissiveTexture = dt;
+      m.emissiveColor = new Color3(1, 0.82, 0.5).scale(0.18);
+      m.roughness = 0.28;
+      m.metallic = 0;
+      m.environmentIntensity = 0.7;
+      return m;
+    }),
+    lantern: sharedMat('lantern', () => {
+      const m = new Mat('townLantern', scene);
+      m.diffuseColor = Color3.FromHexString('#ffd28a');
+      m.emissiveColor = new Color3(1, 0.72, 0.34).scale(0.85);
+      m.roughness = 0.45;
+      m.metallic = 0;
       return m;
     }),
     leaf: sharedMat('leaf', () => {
       const m = new Mat('townLeaf', scene);
-      m.diffuseColor = new Color3(0.18, 0.42, 0.16);
-      m.specularColor = new Color3(0, 0, 0);
+      m.diffuseColor = new Color3(1, 1, 1);
+      m.diffuseTexture = foliageTexture(scene);
+      m.roughness = 0.86;
+      m.metallic = 0;
       m.backFaceCulling = false;
       return m;
     }),
     road: sharedMat(`${key}_road`, () => {
-      const m = new Mat(`road_${key}`, scene);
-      const dt = new DynamicTexture(`cobble_${key}`, { width: 256, height: 256 }, scene, true);
-      const ctx = dt.getContext();
-      ctx.fillStyle = style.road; ctx.fillRect(0, 0, 256, 256);
-      const rng2 = new RNG(`${key}-cobble`);
-      for (let y = 0; y < 256; y += 16) {
-        for (let x = 0; x < 256; x += 16) {
-          const o = (y / 16) % 2 ? 8 : 0;
-          ctx.fillStyle = `rgba(0,0,0,${0.05 + rng2.next() * 0.12})`;
-          ctx.fillRect(x + o + 1, y + 1, 14, 14);
-          ctx.fillStyle = `rgba(255,255,255,${0.02 + rng2.next() * 0.06})`;
-          ctx.fillRect(x + o + 1, y + 1, 14, 3);
-        }
-      }
-      dt.update(); dt.wrapU = Texture.WRAP_ADDRESSMODE; dt.wrapV = Texture.WRAP_ADDRESSMODE;
-      dt.uScale = 14; dt.vScale = 14;
-      m.diffuseTexture = dt; m.specularColor = new Color3(0.05, 0.05, 0.05);
+      const m = mat(scene, `road_${key}`, style.road, 0.04, { texture: cobble, tintWhite: true, roughness: 0.9, environmentIntensity: 0.4 });
       return m;
     }),
   };
@@ -495,7 +667,7 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
   plaza.material = mats.road; plaza.position.y = 2.2; plaza.parent = root;
   const road = MeshBuilder.CreateBox(`road_${port.id}`, { width: 10, height: 0.2, depth: 58 }, scene);
   road.material = mats.road; road.position.set(0, 2.2, 32); road.parent = root;
-  // Dock.
+  // Dock: weathered planks, bollards, crates and lantern posts.
   const dock = new TransformNode(`dock_${port.id}`, scene);
   const planks = MeshBuilder.CreateBox('dockplanx', { width: 9, height: 0.35, depth: 40 }, scene);
   planks.material = mats.wood2; planks.position.set(0, 1.4, 62); planks.parent = dock;
@@ -503,7 +675,26 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
     for (const s of [-1, 1]) {
       const pile = MeshBuilder.CreateCylinder('pile', { height: 5, diameter: 0.35, tessellation: 6 }, scene);
       pile.material = mats.wood; pile.position.set(s * 4.2, -0.9, 46 + i * 4.4); pile.parent = dock;
+      if (i % 2 === 0) {
+        const bollard = MeshBuilder.CreateCylinder('bollard', { height: 0.7, diameter: 0.42, tessellation: 7 }, scene);
+        bollard.material = mats.wood; bollard.position.set(s * 4.0, 1.95, 46 + i * 4.4); bollard.parent = dock;
+      }
     }
+  }
+  for (const [dx, dz, ry] of [[-2.6, 58, 0.2], [2.4, 66, -0.3], [1.5, 50, 0.1]]) {
+    const crate = MeshBuilder.CreateBox('dockCrate', { size: 1.0 }, scene);
+    crate.material = mats.wood2; crate.position.set(dx, 2.22, dz); crate.rotation.y = ry; crate.parent = dock;
+  }
+  {
+    const barrel = MeshBuilder.CreateCylinder('dockBarrel', { height: 1.1, diameterTop: 0.72, diameterBottom: 0.86, tessellation: 9 }, scene);
+    barrel.material = mats.wood; barrel.position.set(-2.2, 2.26, 68); barrel.parent = dock;
+  }
+  for (const s of [-1, 1]) {
+    const post = MeshBuilder.CreateCylinder('dockLampPost', { height: 3.2, diameter: 0.16, tessellation: 6 }, scene);
+    post.material = mats.wood; post.position.set(s * 4.4, 3.2, 80); post.parent = dock;
+    const lamp = MeshBuilder.CreateSphere('dockLamp', { diameter: 0.42, segments: 6 }, scene);
+    lamp.material = mats.lantern; lamp.position.set(s * 4.4, 4.85, 80); lamp.parent = dock;
+    nightLights.push(new Vector3(s * 4.4, 4.5, 80));
   }
   dock.parent = root;
 
@@ -518,7 +709,15 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
   }
 
   timings.buildings = performance.now() - _t; _t = performance.now();
-  timings.buildings = performance.now() - _t; _t = performance.now();
+  // Lantern posts around the plaza and harbour road.
+  for (const l of layout.lanterns || []) {
+    const post = MeshBuilder.CreateCylinder('lampPost', { height: 3.1, diameter: 0.14, tessellation: 5 }, scene);
+    post.material = mats.wood; post.position.set(l.x, 2.2 + 1.55, l.z); post.parent = root;
+    const lamp = MeshBuilder.CreateSphere('lamp', { diameter: 0.38, segments: 6 }, scene);
+    lamp.material = mats.lantern; lamp.position.set(l.x, 2.2 + 3.2, l.z); lamp.parent = root;
+    const cap = MeshBuilder.CreateCylinder('lampCap', { height: 0.16, diameterTop: 0.06, diameterBottom: 0.42, tessellation: 6 }, scene);
+    cap.material = mats.iron; cap.position.set(l.x, 2.2 + 3.44, l.z); cap.parent = root;
+  }
   // Palms: two thin-instanced meshes (trunk + crown) instead of ~200 objects.
   const trunkGeo = MeshBuilder.CreateCylinder('palmTrunk', { height: 1, diameterTop: 0.04, diameterBottom: 0.09, tessellation: 5 }, scene);
   trunkGeo.material = mats.wood;
@@ -547,13 +746,32 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
   trunkGeo.thinInstanceRefreshBoundingInfo(false);
   crownGeo.thinInstanceRefreshBoundingInfo(false);
   trunkGeo.parent = root; crownGeo.parent = root;
+  // Low bushes / tropical foliage clusters (thin-instanced blobs).
+  const bushBase = MeshBuilder.CreateSphere('bushBase', { diameter: 1.7, segments: 6 }, scene);
+  bushBase.material = mats.leaf;
+  bushBase.isPickable = false;
+  let bushCount = 0;
+  for (const b of layout.bushes || []) {
+    const y = islandHeightAt(layout, b.x, b.z);
+    if (y < 0.55) continue;
+    const s = b.s;
+    const M = Matrix.Compose(new Vector3(s, s * 0.7, s), Quaternion.RotationYawPitchRoll(b.c * 0.7, b.c * 2.1, 0), new Vector3(b.x, y + 0.35 * s, b.z));
+    bushBase.thinInstanceAdd(M);
+    bushCount++;
+  }
+  if (bushCount) {
+    bushBase.thinInstanceRefreshBoundingInfo(false);
+    bushBase.parent = root;
+  } else {
+    bushBase.dispose();
+  }
 
   timings.palms = performance.now() - _t; _t = performance.now();
   // Props (deferred with the crowd when transitioning).
   const buildProp = (p) => {
     let m;
     if (p.type === 'barrel') {
-      m = MeshBuilder.CreateCylinder('barrel', { height: 1.2, diameter: 0.9, tessellation: 10 }, scene);
+      m = MeshBuilder.CreateCylinder('barrel', { height: 1.2, diameterTop: 0.82, diameterBottom: 0.98, tessellation: 10 }, scene);
     } else if (p.type === 'cannon') {
       m = MeshBuilder.CreateCylinder('cannon', { height: 1.8, diameter: 0.4, tessellation: 8 }, scene);
       m.rotation.x = Math.PI / 2;
@@ -571,6 +789,12 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
   if (!layout.isVillage) {
     const well = MeshBuilder.CreateCylinder('well', { height: 1.2, diameter: 3, tessellation: 12 }, scene);
     well.material = mats.stone; well.position.set(-10, 2.8, 18); well.parent = root;
+    const wellPostL = MeshBuilder.CreateCylinder('wellPost', { height: 2.4, diameter: 0.16, tessellation: 5 }, scene);
+    wellPostL.material = mats.wood; wellPostL.position.set(-11.2, 4.4, 18); wellPostL.parent = root;
+    const wellPostR = MeshBuilder.CreateCylinder('wellPost', { height: 2.4, diameter: 0.16, tessellation: 5 }, scene);
+    wellPostR.material = mats.wood; wellPostR.position.set(-8.8, 4.4, 18); wellPostR.parent = root;
+    const wellBeam = MeshBuilder.CreateBox('wellBeam', { width: 3.0, height: 0.18, depth: 0.18 }, scene);
+    wellBeam.material = mats.wood; wellBeam.position.set(-10, 5.55, 18); wellBeam.parent = root;
   }
   // Town wall segments near the landward side.
   if (!layout.isVillage && !layout.isMission) {
@@ -660,7 +884,7 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
         lights.push(l);
       }
       for (const l of lights) l.intensity = portVisualNight ? 1.4 : 0;
-      mats.window.emissiveColor = new Color3(0.95, 0.66, 0.28).scale(portVisualNight ? 1.4 : 0.18);
+      mats.window.emissiveColor = new Color3(1, 0.82, 0.5).scale(portVisualNight ? 1.35 : 0.16);
     });
     const run = () => { if (disposedFlag) return; const task = tasks.shift(); if (task) { task(); setTimeout(run, 0); } };
     if (deferPeople) setTimeout(run, 5000); else run();
@@ -673,7 +897,7 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
     islandHeightAt: (x, z) => islandHeightAt(layout, x, z),
     setNight(night) {
       portVisualNight = !!night;
-      mats.window.emissiveColor = new Color3(0.95, 0.66, 0.28).scale(night ? 1.4 : 0.18);
+      mats.window.emissiveColor = new Color3(1, 0.82, 0.5).scale(night ? 1.35 : 0.16);
       for (const l of lights) l.intensity = night ? 1.4 : 0;
     },
     populatePeople: makePeople,
