@@ -453,7 +453,7 @@ export class Game {
       const p = this.dockCandidate;
       if (!this.portVisuals.has(p.id)) setTimeout(() => { try { const pv = this.getPortVisual(p, { full: true }); if (!pv.gi) setTimeout(() => { if (!pv.gi && !pv.isDisposed) pv.gi = createTownGI(this.scene, pv, { night: this.world.isNight() }); }, 700); } catch (e) { console.warn('[port] prebuild', e); } }, 0);
       const hostile = w.isHostile(p.owner, w.player.nation);
-      this.ui.prompt(hostile ? `<b>${p.name}</b> — hostile. <kbd>E</kbd> to sneak in at night · <kbd>G</kbd> attack the town` : `<b>${p.name}</b> · ${p.owner} · wealth ${p.wealth} · <kbd>E</kbd> go ashore`);
+      this.ui.prompt(hostile ? `<b>${p.name}</b> — hostile. <kbd>E</kbd> to sneak in at night · <kbd>X</kbd> attack the town` : `<b>${p.name}</b> · ${p.owner} · wealth ${p.wealth} · <kbd>E</kbd> go ashore`);
       if (this.input.consume('interact')) hostile ? this.startStealth(p.id) : this.enterPort(p.id);
       if (this.input.consume('attackTown') && hostile) this.startLandBattle(p.id);
     } else if (this.digCandidate) {
@@ -2162,7 +2162,7 @@ export class Game {
       if (request !== this._saveMenuRequest) return;
       if (this.mode !== expectedMode || this.ui.currentPanel !== expectedPanel) return;
       this.ui.saveSlots(list, 'save');
-    });
+    }).catch(() => {});
   }
   openLoadMenu() {
     this._rememberPanelReturn();
@@ -2173,7 +2173,7 @@ export class Game {
       if (request !== this._saveMenuRequest) return;
       if (this.mode !== expectedMode || this.ui.currentPanel !== expectedPanel) return;
       this.ui.saveSlots(list, 'load');
-    });
+    }).catch(() => {});
   }
   closePanel() {
     const back = this._panelReturn;
@@ -2725,7 +2725,7 @@ export class Game {
   _tutorialHtml() {
     if (!this.settings.data.showTutorial || this._tutorialStep > 5) return null;
     const steps = [
-      'Sail with <kbd>A</kbd>/<kbd>D</kbd>. <kbd>W</kbd>/<kbd>S</kbd> set more or less sail. Watch the point-of-sail gauge — green is fast.',
+      'Sail with <kbd>A</kbd>/<kbd>D</kbd>. <kbd>R</kbd>/<kbd>F</kbd> raise/lower sails. Watch the point-of-sail gauge — green is fast.',
       'Approach a port and press <kbd>E</kbd> to go ashore. The market, tavern, shipwright and governor are all in the town.',
       'Press <kbd>M</kbd> for the chart, <kbd>L</kbd> for your log. Governors and taverns offer commissions.',
       'In battle: <kbd>1</kbd>/<kbd>2</kbd>/<kbd>3</kbd> choose round, chain or grape; <kbd>Space</kbd> fires the broadside. <kbd>E</kbd> boards a shattered enemy.',

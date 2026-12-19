@@ -288,7 +288,7 @@ export class UI {
           <button class="btn" data-action="open-codex">Codex</button>
           <button class="btn ghost" data-action="credits">Credits</button>
         </div>
-        <p class="title-controls"><kbd>R</kbd>/<kbd>F</kbd> raise/lower sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> dock / interact · <kbd>Space</kbd> fire broadside · <kbd>Esc</kbd> pause</p>
+        <p class="title-controls"><kbd>R</kbd>/<kbd>F</kbd> raise/lower sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> dock / interact · in battle: <kbd>Space</kbd> — fire broadside · <kbd>Esc</kbd> pause</p>
         <p class="title-foot">Babylon.js · WebGPU/WebGL2 · ${t('game.subtitle')}</p>
       </div>`, { id: 'title', className: 'title-screen' });
   }
@@ -790,7 +790,7 @@ export class UI {
           <label class="field"><span>Graphics</span><select data-input="quality">${['auto', 'low', 'medium', 'high'].map((q) => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
           <label class="check"><input type="checkbox" data-input="invertY" ${s.invertY ? 'checked' : ''}/> Invert look Y</label>
           <h3>Controls</h3>
-          <p class="muted">Keyboard and mouse are fully remappable; gamepad is supported for sailing, combat, duels and menus. Movement WASD, raise/lower sails R/F, interact E, fire Space, chart M, log L, radial G, pause Esc.</p>
+          <p class="muted">Keyboard and mouse are fully remappable; gamepad is supported for sailing, combat, duels and menus. Movement WASD, raise/lower sails R/F, interact E, in battle Space fires broadside, chart M, log L, radial G, pause Esc.</p>
           <button class="btn small" data-action="open-controls">View all controls</button>
           <button class="btn small" data-action="reset-bindings">Reset bindings</button>
         </div>
