@@ -15,7 +15,7 @@ import { buildPortVisuals, buildDistantIsland, generateTownLayout, islandHeightA
 import { createCharacter, prewarmCharacters } from '../render/character.js';
 import { createTownGI, createGodRays } from '../render/gi.js';
 import { buildBallroom, buildRuinScene, buildDigSite, buildSimpleShip } from './scenes.js';
-import { Input } from '../core/input.js';
+import { Input, DEFAULT_BINDINGS } from '../core/input.js';
 import { AudioEngine } from '../core/audio.js';
 import { Settings } from '../core/settings.js';
 import { SaveManager, migrate } from '../core/save.js';
@@ -478,13 +478,13 @@ export class Game {
   }
 
   controlsHint() {
-    if (this.mode === 'sail') return '<kbd>W</kbd>/<kbd>S</kbd> sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> interact · <kbd>Space</kbd> fire · <kbd>M</kbd> chart · <kbd>L</kbd> log · <kbd>Esc</kbd> pause';
-    if (this.mode === 'port') return '<kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>E</kbd> interact · <kbd>M</kbd> chart · <kbd>Esc</kbd> pause';
-    if (this.mode === 'battle') return '<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> shot · <kbd>Space</kbd> broadside · <kbd>E</kbd> board · <kbd>Q</kbd>/<kbd>Z</kbd> yards · <kbd>Esc</kbd> pause';
-    if (this.mode === 'duel') return '<kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>U</kbd><kbd>O</kbd> strike · <kbd>H</kbd> parry · <kbd>P</kbd> pistol · <kbd>B</kbd> kick';
-    if (this.mode === 'dance') return 'Arrow keys / <kbd>WASD</kbd> in time with the music';
-    if (this.mode === 'stealth') return '<kbd>WASD</kbd> move · <kbd>Ctrl</kbd> crouch · <kbd>E</kbd> takedown / free prisoner · reach the boat to escape';
-    if (this.mode === 'land') return '<kbd>1</kbd>-<kbd>4</kbd> squad · click move · <kbd>C</kbd> charge · <kbd>H</kbd> hold · <kbd>B</kbd> bombard';
+    if (this.mode === 'sail') return '<kbd>R</kbd>/<kbd>F</kbd> raise/lower sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> interact · <kbd>M</kbd> chart · <kbd>L</kbd> log · <kbd>G</kbd> wheel · <kbd>Esc</kbd> pause';
+    if (this.mode === 'port') return '<kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>E</kbd> interact · <kbd>M</kbd> chart · <kbd>L</kbd> log · <kbd>Esc</kbd> pause';
+    if (this.mode === 'battle') return '<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> shot · <kbd>Space</kbd> broadside · <kbd>R</kbd>/<kbd>F</kbd> sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> board · <kbd>G</kbd> fleet · <kbd>M</kbd> chart · <kbd>Esc</kbd> pause';
+    if (this.mode === 'duel') return '<kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>U</kbd><kbd>O</kbd> strike · <kbd>H</kbd> parry · <kbd>N</kbd> feint · <kbd>P</kbd> pistol · <kbd>B</kbd> kick · <kbd>V</kbd> dodge · <kbd>WASD</kbd> guard · <kbd>Esc</kbd> pause';
+    if (this.mode === 'dance') return '<kbd>WASD</kbd> in time with the music';
+    if (this.mode === 'stealth') return '<kbd>WASD</kbd> move · <kbd>Ctrl</kbd>/<kbd>C</kbd> crouch · <kbd>E</kbd> takedown / free prisoner · reach the boat, then <kbd>E</kbd> to leave';
+    if (this.mode === 'land') return '<kbd>1</kbd>-<kbd>4</kbd> squad · click move · <kbd>Ctrl</kbd>/<kbd>C</kbd> hold · <kbd>Shift</kbd> charge · <kbd>E</kbd> bombard · <kbd>Esc</kbd> pause';
     if (this.mode === 'treasure') return '<kbd>Space</kbd> dig · <kbd>Esc</kbd> leave';
     if (this.mode === 'city') return '<kbd>WASD</kbd> explore · <kbd>E</kbd> advance · <kbd>Esc</kbd> leave';
     return '';
@@ -2125,6 +2125,7 @@ export class Game {
   }
   openMap() {
     if (!this.world) return;
+    this._rememberPanelReturn();
     this.ui.mapScreen(this.world);
     requestAnimationFrame(() => {
       const c = document.getElementById('worldmap');
@@ -2133,6 +2134,7 @@ export class Game {
   }
   openLog() {
     if (!this.world) return;
+    this._rememberPanelReturn();
     this.ui.logbook(this.world, this.uiState.logTab || 'journal');
   }
   _rememberPanelReturn() {
@@ -2153,11 +2155,25 @@ export class Game {
   }
   openSaveMenu() {
     this._rememberPanelReturn();
-    this.saves.list().then((list) => this.ui.saveSlots(list, 'save'));
+    const expectedMode = this.mode;
+    const expectedPanel = this.ui.currentPanel;
+    const request = this._saveMenuRequest = (this._saveMenuRequest || 0) + 1;
+    this.saves.list().then((list) => {
+      if (request !== this._saveMenuRequest) return;
+      if (this.mode !== expectedMode || this.ui.currentPanel !== expectedPanel) return;
+      this.ui.saveSlots(list, 'save');
+    });
   }
   openLoadMenu() {
     this._rememberPanelReturn();
-    this.saves.list().then((list) => this.ui.saveSlots(list, 'load'));
+    const expectedMode = this.mode;
+    const expectedPanel = this.ui.currentPanel;
+    const request = this._saveMenuRequest = (this._saveMenuRequest || 0) + 1;
+    this.saves.list().then((list) => {
+      if (request !== this._saveMenuRequest) return;
+      if (this.mode !== expectedMode || this.ui.currentPanel !== expectedPanel) return;
+      this.ui.saveSlots(list, 'load');
+    });
   }
   closePanel() {
     const back = this._panelReturn;
@@ -2859,16 +2875,6 @@ export class Game {
 import { ERAS as ERAS_DATA, NATIONS as NATIONS_DATA } from '../sim/content.js';
 const ERAS = ERAS_DATA;
 const NATIONS = NATIONS_DATA;
-const DEFAULT_BINDINGS = {
-  forward: ['KeyW', 'ArrowUp'], back: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
-  sprint: ['ShiftLeft'], crouch: ['ControlLeft', 'KeyC'], interact: ['KeyE'], fire: ['Space'],
-  raiseSails: ['KeyR'], lowerSails: ['KeyF'], braceLeft: ['KeyQ'], braceRight: ['KeyZ'],
-  map: ['KeyM'], log: ['KeyL'], radial: ['KeyG'], pause: ['Escape'], timeSkip: ['KeyT'],
-  attackHigh: ['KeyI'], attackMid: ['KeyJ'], attackLow: ['KeyK'], attackLeft: ['KeyU'], attackRight: ['KeyO'],
-  parry: ['KeyH'], feint: ['KeyN'], pistol: ['KeyP'], kick: ['KeyB'], dodge: ['KeyV'],
-  danceUp: ['KeyW', 'ArrowUp'], danceDown: ['KeyS', 'ArrowDown'], danceLeft: ['KeyA', 'ArrowLeft'], danceRight: ['KeyD', 'ArrowRight'],
-  photo: ['F2'], shotRound: ['Digit1'], shotChain: ['Digit2'], shotGrape: ['Digit3'],
-};
 
 function makeDummyWorld() {
   return { time: { hour: 12 }, weather: { storm: 0, cloud: 0.2, rain: 0, lightning: 0 }, player: {} };

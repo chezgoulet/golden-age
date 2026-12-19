@@ -7,6 +7,10 @@ import {
   ShadowGenerator, ArcRotateCamera, DefaultRenderingPipeline, GlowLayer, ImageProcessingConfiguration,
 } from '@babylonjs/core';
 
+export function autoQualityFor(backend) {
+  return backend === 'webgpu' ? 'high' : 'medium';
+}
+
 export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   let engine = null;
   let backend = 'webgl2';
@@ -77,10 +81,14 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   sun.intensity = 1.25;
   sun.diffuse = new Color3(1, 0.92, 0.78);
   sun.position = new Vector3(200, 400, 200);
-  const shadows = new ShadowGenerator(1024, sun);
-  shadows.usePercentageCloserFiltering = true;
-  shadows.filteringQuality = ShadowGenerator.QUALITY_LOW;
-  shadows.bias = 0.002;
+  const createShadows = () => {
+    const generator = new ShadowGenerator(1024, sun);
+    generator.usePercentageCloserFiltering = true;
+    generator.filteringQuality = ShadowGenerator.QUALITY_LOW;
+    generator.bias = 0.002;
+    return generator;
+  };
+  let shadows = createShadows();
 
   const glow = new GlowLayer('glow', scene, { blurKernelSize: 16 });
   glow.intensity = 0.3;
@@ -94,17 +102,21 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   // We prefer the engine's MSAA and a clean, always-cleared backbuffer.
   const pipeline = null;
 
-  let shadowsDisposed = false;
   const renderer = {
     engine, scene, camera, sun, hemi, shadows, glow, pipeline, backend, env,
     quality: 'high',
-    autoQuality() { return backend === 'webgpu' ? 'high' : 'medium'; },
+    autoQuality() { return autoQualityFor(backend); },
     applyQuality(level) {
       renderer.quality = level;
       const scale = { low: 0.6, medium: 0.8, high: 1 }[level] ?? 1;
       engine.setHardwareScalingLevel(1 / scale);
       scene.fogDensity = level === 'low' ? 0.00032 : 0.00016;
-      if (level === 'low' && !shadowsDisposed) { shadowsDisposed = true; shadows.dispose(); }
+      if (level === 'low') {
+        if (shadows) { shadows.dispose(); shadows = null; renderer.shadows = null; }
+      } else if (!shadows) {
+        shadows = createShadows();
+        renderer.shadows = shadows;
+      }
     },
     setQuality: (level) => renderer.applyQuality(level),
     setGlow: (v) => { glow.isEnabled = !!v; },

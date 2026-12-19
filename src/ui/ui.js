@@ -288,7 +288,7 @@ export class UI {
           <button class="btn" data-action="open-codex">Codex</button>
           <button class="btn ghost" data-action="credits">Credits</button>
         </div>
-        <p class="title-controls"><kbd>W</kbd>/<kbd>S</kbd> sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> dock / interact · <kbd>Space</kbd> fire · <kbd>Esc</kbd> pause</p>
+        <p class="title-controls"><kbd>R</kbd>/<kbd>F</kbd> raise/lower sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> dock / interact · <kbd>Space</kbd> fire broadside · <kbd>Esc</kbd> pause</p>
         <p class="title-foot">Babylon.js · WebGPU/WebGL2 · ${t('game.subtitle')}</p>
       </div>`, { id: 'title', className: 'title-screen' });
   }
@@ -346,12 +346,13 @@ export class UI {
         <section>
           <h3>Sailing &amp; steering</h3>
           <ul class="controls-list">
-            <li><span><kbd>W</kbd> / <kbd>S</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd></span><span>More / less sail (<kbd>R</kbd> / <kbd>F</kbd> step the yards)</span></li>
+            <li><span><kbd>R</kbd> / <kbd>F</kbd></span><span>Raise / lower sails (W/S do not trim sails)</span></li>
             <li><span><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd></span><span>Steer port / starboard</span></li>
             <li><span>Camera</span><span>Follows your ship at sea; drag the mouse in port to look around</span></li>
             <li><span><kbd>E</kbd></span><span>Dock / go ashore when prompted; interact in port</span></li>
-            <li><span><kbd>M</kbd> / <kbd>L</kbd> / <kbd>G</kbd></span><span>Chart / Captain's Log / Captain's Wheel</span></li>
-            <li><span><kbd>Esc</kbd> · <kbd>T</kbd> · <kbd>F2</kbd></span><span>Pause · wait an hour · photo mode</span></li>
+            <li><span><kbd>X</kbd></span><span>Attack a hostile town when prompted at sea</span></li>
+            <li><span><kbd>M</kbd> / <kbd>L</kbd> / <kbd>G</kbd></span><span>Chart / Captain's Log / Captain's Wheel (M and L also ashore)</span></li>
+            <li><span><kbd>Esc</kbd> · <kbd>T</kbd> · <kbd>F2</kbd></span><span>Pause · wait an hour at sea · photo mode (at sea or ashore)</span></li>
           </ul>
         </section>
         <section>
@@ -359,9 +360,10 @@ export class UI {
           <ul class="controls-list">
             <li><span><kbd>Space</kbd></span><span>Fire the broadside</span></li>
             <li><span><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></span><span>Round / chain / grape shot</span></li>
+            <li><span><kbd>R</kbd> / <kbd>F</kbd></span><span>Raise / lower sails in battle</span></li>
             <li><span><kbd>E</kbd></span><span>Board a battered enemy when alongside</span></li>
             <li><span><kbd>G</kbd></span><span>Fleet hold / engage</span></li>
-            <li><span>Deck duel</span><span><kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>U</kbd> <kbd>O</kbd> strike · <kbd>H</kbd> parry · <kbd>N</kbd> feint · <kbd>P</kbd> pistol · <kbd>B</kbd> kick · <kbd>V</kbd> dodge</span></li>
+            <li><span>Deck duel</span><span><kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>U</kbd> <kbd>O</kbd> strike · <kbd>H</kbd> parry · <kbd>N</kbd> feint · <kbd>P</kbd> pistol · <kbd>B</kbd> kick · <kbd>V</kbd> dodge · <kbd>WASD</kbd> guard high / left / low / right</span></li>
           </ul>
         </section>
         <section>
@@ -370,9 +372,9 @@ export class UI {
             <li><span><kbd>WASD</kbd> / arrows · <kbd>Shift</kbd></span><span>Walk · run</span></li>
             <li><span>Mouse drag</span><span>Look around in port</span></li>
             <li><span><kbd>E</kbd></span><span>Talk / trade / enter / dig / takedown / free prisoner</span></li>
-            <li><span>Stealth</span><span><kbd>Ctrl</kbd> crouch · <kbd>E</kbd> takedown · reach your boat to escape</span></li>
-            <li><span>Land battle</span><span><kbd>1</kbd>–<kbd>4</kbd> select squad · click ground to move · <kbd>C</kbd> charge · <kbd>H</kbd> hold · <kbd>B</kbd> bombard</span></li>
-            <li><span>Dance</span><span>Arrow keys / <kbd>WASD</kbd> in time with the music</span></li>
+            <li><span>Stealth</span><span><kbd>Ctrl</kbd> / <kbd>C</kbd> crouch · <kbd>E</kbd> takedown / free prisoner · reach your boat, then <kbd>E</kbd> to leave</span></li>
+            <li><span>Land battle</span><span><kbd>1</kbd>–<kbd>4</kbd> select squad · click ground to move · <kbd>Ctrl</kbd> / <kbd>C</kbd> hold · <kbd>Shift</kbd> charge · <kbd>E</kbd> bombard</span></li>
+            <li><span>Dance</span><span><kbd>WASD</kbd> in time with the music</span></li>
           </ul>
         </section>
         <section>
@@ -658,7 +660,7 @@ export class UI {
         <div class="land-left" id="land-squads"></div>
         <div class="land-right">
           <div>Fort <div class="bar"><div id="fort-hp" class="fill hull" style="width:100%"></div></div></div>
-          <div class="land-keys"><kbd>1-4</kbd> select · <kbd>click</kbd> move · <kbd>C</kbd> charge · <kbd>H</kbd> hold · <kbd>B</kbd> bombard</div>
+          <div class="land-keys"><kbd>1-4</kbd> select · <kbd>click</kbd> move · <kbd>Ctrl</kbd>/<kbd>C</kbd> hold · <kbd>Shift</kbd> charge · <kbd>E</kbd> bombard</div>
         </div>
       </div>`;
   }
@@ -788,7 +790,7 @@ export class UI {
           <label class="field"><span>Graphics</span><select data-input="quality">${['auto', 'low', 'medium', 'high'].map((q) => `<option value="${q}" ${s.quality === q ? 'selected' : ''}>${q}</option>`).join('')}</select></label>
           <label class="check"><input type="checkbox" data-input="invertY" ${s.invertY ? 'checked' : ''}/> Invert look Y</label>
           <h3>Controls</h3>
-          <p class="muted">Keyboard and mouse are fully remappable; gamepad is supported for sailing, combat, duels and menus. Movement WASD, interact E, fire Space, chart M, log L, radial G, pause Esc.</p>
+          <p class="muted">Keyboard and mouse are fully remappable; gamepad is supported for sailing, combat, duels and menus. Movement WASD, raise/lower sails R/F, interact E, fire Space, chart M, log L, radial G, pause Esc.</p>
           <button class="btn small" data-action="open-controls">View all controls</button>
           <button class="btn small" data-action="reset-bindings">Reset bindings</button>
         </div>
