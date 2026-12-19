@@ -67,6 +67,7 @@ export class Game {
     this._autosaveClock = 0;
     this._fps = 60;
     this.allowEscapeClose = true;
+    this._panelReturn = null;
     this.frame = 0;
   }
 
@@ -153,18 +154,19 @@ export class Game {
   }
 
   // ---------- Setup / title ----------
-  toTitle() {
+  async toTitle() {
     this.mode = 'title';
+    this._panelReturn = null;
     this.ui.setHudVisible(false);
     this.ui.clearModeHud();
     this.ui.hideDialogue();
     this.audio.start().then(() => this.audio.setMode('title', 0.3));
-    this.ui.titleScreen({ hasSave: true });
-    this.saves.list().then((list) => {
-      this._hasSaves = list.length > 0;
-    });
+    const list = await this.saves.list().catch(() => []);
     this.camera.target = new Vector3(0, 20, 0);
     this.camera.alpha = -Math.PI / 2; this.camera.beta = 1.15; this.camera.radius = 120;
+    this._hasSaves = list.length > 0;
+    if (this.mode !== 'title') return;
+    this.ui.titleScreen({ hasSave: this._hasSaves });
   }
 
   async startNewGame(opts = {}) {
@@ -181,6 +183,7 @@ export class Game {
     const home = Object.values(world.ports).find((p) => p.isPort && p.owner === d.nation) || Object.values(world.ports).find((p) => p.isPort);
     world.homePort = home.id;
     this.bindWorld(world);
+    this._panelReturn = null;
     this._prepareScene();
     this.prewarmDuel();
     prewarmCharacters(this.scene);
@@ -2132,22 +2135,38 @@ export class Game {
     if (!this.world) return;
     this.ui.logbook(this.world, this.uiState.logTab || 'journal');
   }
+  _rememberPanelReturn() {
+    if (this.mode === 'title') this._panelReturn = 'title';
+    else if (this.ui.currentPanel === 'pause') this._panelReturn = 'pause';
+  }
   openCodex() {
+    this._rememberPanelReturn();
     this.ui.codexScreen(this.uiState.codexTab || 'Sailing');
   }
   openSettings() {
+    this._rememberPanelReturn();
     this.ui.settingsScreen(this.settings);
   }
+  openControls() {
+    this._rememberPanelReturn();
+    this.ui.controlsScreen();
+  }
   openSaveMenu() {
+    this._rememberPanelReturn();
     this.saves.list().then((list) => this.ui.saveSlots(list, 'save'));
   }
   openLoadMenu() {
+    this._rememberPanelReturn();
     this.saves.list().then((list) => this.ui.saveSlots(list, 'load'));
   }
   closePanel() {
+    const back = this._panelReturn;
+    this._panelReturn = null;
     this.ui.hideScreen();
     this.ui.hideDialogue();
-    this.input.enabled = true;
+    if (this.input) this.input.enabled = true;
+    if (back === 'pause' && this.world && this.mode !== 'title') this.openPause();
+    else if (this.mode === 'title') this.toTitle();
   }
   openRadial() {
     const w = this.world;
@@ -2198,12 +2217,20 @@ export class Game {
     await this.saves.save(this._saveState(), { slot, name: `${this.world.player.name} — ${this.world.time.year}` });
     this.ui.toast(t('save.saved'), 'good');
     if (mode === 'title') return;
+    this._panelReturn = null;
     this.ui.hideScreen();
+  }
+
+  async continueGame() {
+    const list = await this.saves.list().catch(() => []);
+    const slot = list[0]?.id || 'auto';
+    await this.loadFromSlot(slot);
   }
 
   async loadFromSlot(slot) {
     try {
       const data = await this.saves.load(slot);
+      this._panelReturn = null;
       this.applyLoadedState(data);
       this.ui.hideScreen();
       this.ui.toast(t('save.loaded'), 'good');
@@ -2281,7 +2308,12 @@ export class Game {
       return;
     }
     if (name === 'subtitles') { this.settings.set(name, value === 'on' || value === true); return; }
-    if (name === 'quality') { this.settings.set(name, value); if (value !== 'auto') this.renderer.setQuality(value); return; }
+    if (name === 'quality') {
+      this.settings.set(name, value);
+      const level = value === 'auto' ? this.renderer.autoQuality() : value;
+      this.renderer.setQuality(level);
+      return;
+    }
     if (name === 'sensitivity') { this.settings.set(name, Number(value)); this.input.sensitivity = Number(value); return; }
     this.settings.set(name, value);
   }
@@ -2291,9 +2323,10 @@ export class Game {
     const w = this.world;
     switch (action) {
       case 'new-game': this.ui.createScreen(ERAS, NATIONS); break;
-      case 'continue': this.loadFromSlot('auto'); break;
-      case 'to-title': this.closePanel(); this.toTitle(); break;
+      case 'continue': this.continueGame(); break;
+      case 'to-title': this.toTitle(); break;
       case 'open-settings': this.openSettings(); break;
+      case 'open-controls': this.openControls(); break;
       case 'open-codex': this.openCodex(); break;
       case 'open-theatre': this.openTheatre(); break;
       case 'open-load': this.openLoadMenu(); break;
@@ -2308,7 +2341,7 @@ export class Game {
       case 'open-church': this.openChurch(w.flags.atPort); break;
       case 'close-panel': this.closePanel(); break;
       case 'resume': this.closePanel(); break;
-      case 'credits': this.closePanel(); this.ui.creditsScreen(); break;
+      case 'credits': this._rememberPanelReturn(); this.ui.creditsScreen(); break;
       case 'choose-create': {
         const [k, v] = String(value).split(':');
         this.createDraft[k] = v;

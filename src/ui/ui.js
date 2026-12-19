@@ -33,6 +33,7 @@ export class UI {
     this.modeHud = $('#mode-hud');
     this.screenStack = [];
     this.currentPanel = null;
+    this._escapeAction = null;
     this._promptTimer = 0;
     this._bannerTimer = 0;
     this._minimap = $('#minimap');
@@ -59,9 +60,9 @@ export class UI {
       this.game.onUIAction(btn.dataset.action, btn.dataset.value, btn);
     });
     document.addEventListener('keydown', (e) => {
-      if (e.code === 'Escape' && this.overlay.classList.contains('hidden') === false) {
-        if (this.game.allowEscapeClose) this.game.closePanel();
-      }
+      if (e.code !== 'Escape' || this.overlay.classList.contains('hidden')) return;
+      if (!this.game.allowEscapeClose || !this._escapeAction) return;
+      this.game.onUIAction(this._escapeAction);
     });
   }
 
@@ -248,11 +249,12 @@ export class UI {
   hideTutorial() { document.getElementById('tutorial-box')?.remove(); }
 
   // ---- Screens ----
-  showScreen(html, { id = 'screen', className = '', closeable = false } = {}) {
+  showScreen(html, { id = 'screen', className = '', closeable = false, escapeAction = null, closeAction = 'close-panel' } = {}) {
     this.overlay.classList.remove('hidden');
-    this.overlay.innerHTML = `<div class="screen ${className}" data-screen="${id}">${closeable ? '<button class="close-x" data-action="close-panel" aria-label="Close">✕</button>' : ''}${html}</div>`;
+    this.overlay.innerHTML = `<div class="screen ${className}" data-screen="${id}">${closeable ? `<button class="close-x" data-action="${closeAction}" aria-label="Close">✕</button>` : ''}${html}</div>`;
     this.overlay.scrollTop = 0;
     this.currentPanel = id;
+    this._escapeAction = escapeAction || (closeable ? closeAction : null);
     this.game.setUIPaused(true);
     return this.overlay.firstElementChild;
   }
@@ -260,6 +262,7 @@ export class UI {
     this.overlay.classList.add('hidden');
     this.overlay.innerHTML = '';
     this.currentPanel = null;
+    this._escapeAction = null;
     this.game.setUIPaused(false);
   }
   panelHeader(title, subtitle = '') {
@@ -269,7 +272,7 @@ export class UI {
     return `<div class="actions">${list.map((a) => `<button class="btn ${a.kind || ''}" data-action="${a.action}" data-value="${esc(a.value ?? '')}" ${a.disabled ? 'disabled' : ''}>${esc(a.label)}</button>`).join('')}</div>`;
   }
 
-  titleScreen({ hasSave } = {}) {
+  titleScreen({ hasSave = false } = {}) {
     return this.showScreen(`
       <div class="title-hero">
         <div class="title-crest">⚓</div>
@@ -280,10 +283,12 @@ export class UI {
           <button class="btn primary" data-action="new-game">New Career</button>
           <button class="btn" data-action="continue" ${hasSave ? '' : 'disabled'}>Continue</button>
           <button class="btn" data-action="open-load">Load Game</button>
+          <button class="btn" data-action="open-controls">Controls</button>
           <button class="btn" data-action="open-settings">Settings</button>
           <button class="btn" data-action="open-codex">Codex</button>
           <button class="btn ghost" data-action="credits">Credits</button>
         </div>
+        <p class="title-controls"><kbd>W</kbd>/<kbd>S</kbd> sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> dock / interact · <kbd>Space</kbd> fire · <kbd>Esc</kbd> pause</p>
         <p class="title-foot">Babylon.js · WebGPU/WebGL2 · ${t('game.subtitle')}</p>
       </div>`, { id: 'title', className: 'title-screen' });
   }
@@ -313,7 +318,7 @@ export class UI {
           </div></div>
         </div>
         <div class="actions"><button class="btn primary" data-action="start-career">Set Sail</button><button class="btn ghost" data-action="to-title">Back</button></div>
-      </div>`, { id: 'create', className: 'create-screen' });
+      </div>`, { id: 'create', className: 'create-screen', escapeAction: 'to-title' });
   }
 
   pauseMenu(world) {
@@ -322,15 +327,64 @@ export class UI {
       <div class="pause-grid">
         <button class="btn primary" data-action="resume">Resume</button>
         <button class="btn" data-action="save-menu">Save Game</button>
-        <button class="btn" data-action="open-load">Load Game</button>
+        <button class="btn" data-action="open-controls">Controls</button>
         <button class="btn" data-action="open-settings">Settings</button>
+        <button class="btn" data-action="open-load">Load Game</button>
         <button class="btn" data-action="open-codex">Codex</button>
         <button class="btn" data-action="open-log">Captain's Log</button>
         <button class="btn" data-action="open-map">Chart Table</button>
         <button class="btn" data-action="open-theatre">Battle Theatre</button>
         <button class="btn" data-action="retire-confirm">Retire</button>
         <button class="btn ghost" data-action="to-title">Abandon to Title</button>
-      </div>`, { id: 'pause', className: 'pause-screen' });
+      </div>`, { id: 'pause', className: 'pause-screen', escapeAction: 'close-panel' });
+  }
+
+  controlsScreen() {
+    return this.showScreen(`
+      ${this.panelHeader('Controls', 'Keyboard and mouse — everything needed for a first voyage.')}
+      <div class="controls-grid">
+        <section>
+          <h3>Sailing &amp; steering</h3>
+          <ul class="controls-list">
+            <li><span><kbd>W</kbd> / <kbd>S</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd></span><span>More / less sail (<kbd>R</kbd> / <kbd>F</kbd> step the yards)</span></li>
+            <li><span><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd></span><span>Steer port / starboard</span></li>
+            <li><span>Camera</span><span>Follows your ship at sea; drag the mouse in port to look around</span></li>
+            <li><span><kbd>E</kbd></span><span>Dock / go ashore when prompted; interact in port</span></li>
+            <li><span><kbd>M</kbd> / <kbd>L</kbd> / <kbd>G</kbd></span><span>Chart / Captain's Log / Captain's Wheel</span></li>
+            <li><span><kbd>Esc</kbd> · <kbd>T</kbd> · <kbd>F2</kbd></span><span>Pause · wait an hour · photo mode</span></li>
+          </ul>
+        </section>
+        <section>
+          <h3>Combat &amp; boarding</h3>
+          <ul class="controls-list">
+            <li><span><kbd>Space</kbd></span><span>Fire the broadside</span></li>
+            <li><span><kbd>1</kbd> / <kbd>2</kbd> / <kbd>3</kbd></span><span>Round / chain / grape shot</span></li>
+            <li><span><kbd>E</kbd></span><span>Board a battered enemy when alongside</span></li>
+            <li><span><kbd>G</kbd></span><span>Fleet hold / engage</span></li>
+            <li><span>Deck duel</span><span><kbd>I</kbd> <kbd>J</kbd> <kbd>K</kbd> <kbd>U</kbd> <kbd>O</kbd> strike · <kbd>H</kbd> parry · <kbd>N</kbd> feint · <kbd>P</kbd> pistol · <kbd>B</kbd> kick · <kbd>V</kbd> dodge</span></li>
+          </ul>
+        </section>
+        <section>
+          <h3>On foot &amp; ashore</h3>
+          <ul class="controls-list">
+            <li><span><kbd>WASD</kbd> / arrows · <kbd>Shift</kbd></span><span>Walk · run</span></li>
+            <li><span>Mouse drag</span><span>Look around in port</span></li>
+            <li><span><kbd>E</kbd></span><span>Talk / trade / enter / dig / takedown / free prisoner</span></li>
+            <li><span>Stealth</span><span><kbd>Ctrl</kbd> crouch · <kbd>E</kbd> takedown · reach your boat to escape</span></li>
+            <li><span>Land battle</span><span><kbd>1</kbd>–<kbd>4</kbd> select squad · click ground to move · <kbd>C</kbd> charge · <kbd>H</kbd> hold · <kbd>B</kbd> bombard</span></li>
+            <li><span>Dance</span><span>Arrow keys / <kbd>WASD</kbd> in time with the music</span></li>
+          </ul>
+        </section>
+        <section>
+          <h3>Mouse</h3>
+          <ul class="controls-list">
+            <li><span>Menus</span><span>Click any menu or panel button</span></li>
+            <li><span>Port</span><span>Hold and drag on the game view to turn the camera</span></li>
+            <li><span>Land battles</span><span>Click the ground to move the selected squad</span></li>
+          </ul>
+        </section>
+      </div>
+      <div class="actions"><button class="btn primary" data-action="close-panel">Back</button></div>`, { id: 'controls', className: 'controls-screen', closeable: true });
   }
 
   marketPanel(game, world, port) {
@@ -735,6 +789,7 @@ export class UI {
           <label class="check"><input type="checkbox" data-input="invertY" ${s.invertY ? 'checked' : ''}/> Invert look Y</label>
           <h3>Controls</h3>
           <p class="muted">Keyboard and mouse are fully remappable; gamepad is supported for sailing, combat, duels and menus. Movement WASD, interact E, fire Space, chart M, log L, radial G, pause Esc.</p>
+          <button class="btn small" data-action="open-controls">View all controls</button>
           <button class="btn small" data-action="reset-bindings">Reset bindings</button>
         </div>
       </div>

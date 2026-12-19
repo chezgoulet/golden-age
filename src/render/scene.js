@@ -12,9 +12,16 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   let backend = 'webgl2';
   const wantWebGPU = quality !== 'low' && typeof navigator !== 'undefined' && navigator.gpu;
   if (wantWebGPU) {
+    let gpu = null;
     try {
+      // Probe for an adapter first: `navigator.gpu` can exist on a machine
+      // with no usable WebGPU adapter, and constructing WebGPUEngine in that
+      // case logs a fatal error before we can fall back to WebGL2.
+      const adapter = (await navigator.gpu.requestAdapter?.())
+        || (await navigator.gpu.requestAdapter?.({ powerPreference: 'high-performance' }));
+      if (!adapter) throw new Error('No WebGPU adapter');
       const { WebGPUEngine } = await import('@babylonjs/core/Engines/webgpuEngine');
-      const gpu = new WebGPUEngine(canvas, { antialias: true, stencil: true, adaptToDeviceRatio: true });
+      gpu = new WebGPUEngine(canvas, { antialias: true, stencil: true, adaptToDeviceRatio: true });
       await Promise.race([
         gpu.initAsync(),
         new Promise((_, reject) => setTimeout(() => reject(new Error('WebGPU init timeout')), 4000)),
@@ -23,6 +30,7 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
       backend = 'webgpu';
     } catch (err) {
       console.info('[render] WebGPU unavailable, falling back to WebGL2:', err?.message);
+      try { gpu?.dispose?.(); } catch { /* ignore cleanup errors */ }
       engine = null;
     }
   }
@@ -86,15 +94,17 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   // We prefer the engine's MSAA and a clean, always-cleared backbuffer.
   const pipeline = null;
 
+  let shadowsDisposed = false;
   const renderer = {
     engine, scene, camera, sun, hemi, shadows, glow, pipeline, backend, env,
     quality: 'high',
+    autoQuality() { return backend === 'webgpu' ? 'high' : 'medium'; },
     applyQuality(level) {
       renderer.quality = level;
       const scale = { low: 0.6, medium: 0.8, high: 1 }[level] ?? 1;
       engine.setHardwareScalingLevel(1 / scale);
       scene.fogDensity = level === 'low' ? 0.00032 : 0.00016;
-      if (level === 'low') shadows.dispose();
+      if (level === 'low' && !shadowsDisposed) { shadowsDisposed = true; shadows.dispose(); }
     },
     setQuality: (level) => renderer.applyQuality(level),
     setGlow: (v) => { glow.isEnabled = !!v; },
@@ -102,7 +112,7 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
     render() { scene.render(); },
     dispose() { scene.dispose(); engine.dispose(); },
   };
-  renderer.applyQuality(quality === 'auto' ? 'high' : quality);
+  renderer.applyQuality(quality === 'auto' ? renderer.autoQuality() : quality);
   window.addEventListener('resize', () => engine.resize());
   return renderer;
 }
