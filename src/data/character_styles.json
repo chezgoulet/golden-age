@@ -201,20 +201,20 @@
   "roles": {
     "captain": {
       "palette": {
-        "coat": "#23406a",
-        "trim": "#e6bd55",
-        "leather": "#4a2e1d",
+        "coat": "#e8e1d2",
+        "trim": "#7d7462",
+        "leather": "#5a3b24",
         "skin": "#c98f6a",
         "hat": null,
-        "pattern": "damask",
-        "pattern_amount": 0.14,
-        "wear": 0.08
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.14
       },
-      "recipe": "m_sleeved",
-      "recipeF": "f_sleeved",
+      "recipe": "m_peasant",
+      "recipeF": "f_peasant",
       "hair": "simple",
-      "hairF": "buns",
-      "beard": true,
+      "hairF": "long",
+      "beard": false,
       "gear": [
         "scabbard",
         "pouch"

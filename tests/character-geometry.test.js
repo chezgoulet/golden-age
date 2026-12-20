@@ -136,6 +136,33 @@ describe('native Quaternius character outfits', () => {
       .not.toBe(sha(path.join(CHAR_ROOT, 'tex', 'T_Ranger_BaseColor.jpg')));
   });
 
+  it('keeps the hero in the simple native Peasant white-shirt and brown-breeches base', () => {
+    const pal = PALETTES.captain;
+    const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+    const [cr, cg, cb] = rgb(pal.coat);
+    const [lr, lg, lb] = rgb(pal.leather);
+    // Off-white shirt: bright and near-neutral; earthy brown breeches: warm dark tone.
+    expect(Math.min(cr, cg, cb)).toBeGreaterThan(190);
+    expect(Math.max(cr, cg, cb) - Math.min(cr, cg, cb)).toBeLessThan(45);
+    expect(lr).toBeGreaterThan(lg);
+    expect(lg).toBeGreaterThan(lb);
+    expect(lr).toBeLessThan(140);
+    expect(pal.pattern).toBe('plain');
+    expect(pal.hat).toBe(null);
+    for (const [female, gender] of [[false, 'male'], [true, 'female']]) {
+      const rc = roleConfig('captain', female);
+      expect(rc.outfit).toBe(female ? 'f_peasant' : 'm_peasant');
+      const recipe = charStyles.recipes[rc.outfit];
+      expect(recipe.gender).toBe(gender);
+      // Simple native Peasant silhouette only — no bracers, pauldrons, kneepads or Ranger body.
+      for (const part of recipe.parts) {
+        expect(part.startsWith(female ? 'Female_Peasant_' : 'Male_Peasant_'), part).toBe(true);
+      }
+      expect(recipe.parts.some((p) => /Bracer|Pauldron|Knee|Belts|Hood|Ranger/.test(p))).toBe(false);
+    }
+    expect(ROLE_CFG.captain.beard).toBe(false);
+  });
+
   it('preserves skin/hair maps and ships palette variants for nation and dress-tier colour overrides', () => {
     expect(nativeMaterialMaps('MI_Superhero_Male', 'captain', 'male')).toMatchObject({ albedo: 'skin_m_base.jpg', metallic: 0 });
     expect(nativeMaterialMaps('MI_Superhero_Female', 'daughter', 'female')).toMatchObject({ albedo: 'skin_f_base.jpg', metallic: 0 });
