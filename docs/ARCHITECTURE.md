@@ -88,10 +88,12 @@ core simulation uses explicit arrays for predictable save/load.
   houses, markets, signs, palms, props, NPCs and night lights. The same layout
   powers stealth obstacles and interaction points.
 * **`render/assets.js`** — loads the selected Quaternius CC0 library
-  (`public/assets/quaternius`: 4 rigged outfits — authored as single-mesh GLBs
-  from the Quaternius parts with Blender 5.2.6 LTS — UAL1/UAL2 = 85 clips,
-  15 nature + 3 CommonTree glTF + 14 animal + 11 prop models) once into Babylon
-  asset containers. `loadModel` handles both `.glb` and `.gltf`; identical PBR
+  (`public/assets/quaternius`: 14 native-part role recipe glTFs + 3 skinned
+  foundry garment GLBs authored from the Universal Base Characters mannequin by
+  `tools/build-foundry-garments.py` with Blender 5.2.6 LTS, UAL1/UAL2 = 85
+  clips, 15 nature + 3 CommonTree glTF + 14 animal + 11 prop models) once into
+  Babylon asset containers. Foundry garments (`MI_Foundry_*`) use generated
+  `T_Foundry_*` BaseColor/Normal/ORM maps through the same texture pool. `loadModel` handles both `.glb` and `.gltf`; identical PBR
   model materials are deduplicated by signature (e.g. the three CommonTree
   glTFs share one bark/leaf material). Static instances are converted to
   shared-geometry clones so the town merger can collapse them. UAL master clips

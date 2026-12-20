@@ -30,7 +30,7 @@ Successive passes built on the first playable version:
    65-bone rigs in Blender and the rig facing corrected (+Z forward). The
    procedural coat/robe/gown/hat layer added in this pass has now been removed
    by pass 5.
-5. **Native-cloth restyle (current, `bd15249`)** — removed all procedural
+5. **Native-cloth restyle (`bd15249`)** — removed all procedural
    clothing and improvised hat geometry (`buildRiggedRegalia`,
    `buildRiggedHeadwear`, coat/robe/gown/corset/apron shells, tricornes,
    bicornes, bandanas, caps, straw/fancy/priest hats, feather headbands and
@@ -61,6 +61,33 @@ Successive passes built on the first playable version:
    Mint tricorn) were checked and deliberately left unused/uncommitted so they
    do not derail the lightweight native-cloth rig, and because the owner's
    chosen hero base is the simple native Peasant outfit.
+7. **Garment foundry (current, `f94d9bd`)** — authoring pipeline for Golden
+   Age's own period garments fitted to the **Quaternius Universal Base
+   Characters** body/armature: `src/data/garment_recipes.json` +
+   `tools/build-foundry-garments.py` (headless Blender 5.2.6 LTS) duplicate
+   and slice body regions (torso/arms/legs/calves+feet/waist), smooth and
+   offset along body normals, extrude hems, cuffs, folded collar/neck opening,
+   boot cuffs and waist treatments, solidify, map UVs, transfer skin weights
+   from the base body and export skinned GLBs on the 65-joint UAL rig with
+   native material/texture conventions. **First proof:** the player captain
+   wears the foundry white linen shirt, brown twill breeches, leather belt band
+   and tall brown boots (`m_foundry_hero` / `f_foundry_hero`, 27.5k / 28.3k
+   tris, 0 unweighted vertices, ~0.96 / 0.98 MB) in towns, duels, first/third-
+   person on-foot play and all shared `captain` scenes; every other role keeps
+   its native-cloth recipe/atlas styling and the native Peasant recipes remain
+   untouched references. **Second proof:** a sleeveless foundry waistcoat with
+   weight-filtered armholes, targeted-plane V-neck and flared hip hem
+   (`m_foundry_waistcoat`, ~30.6k tris including the hero pieces) is built by
+   the same parameterised builder, loaded as a foundry outfit and captured
+   front/back. `tools/build-foundry-textures.py` generates 15 subtle
+   `T_Foundry_*` BaseColor/Normal/ORM maps (256 px, 39 KB total) wired through
+   `nativeMaterialMaps`; `tools/validate-foundry.py` samples 20 UAL clips × 6
+   frames (119 frames per outfit) with 0 NaN vertices; `tests/foundry-garments.test.js`
+   covers the recipe metadata, skinned-GLB contract, weight normalization,
+   bounds and runtime mapping. All gates pass: **13 test files / 104 tests**,
+   build, smoke, e2e and gauntlet check, plus new 1080p hero/waistcoat/town/
+   duel screenshots. Asset payload is 237 files / 59.46 MiB (under the 60 MiB
+   test cap).
 
 ## Commits
 
@@ -82,7 +109,9 @@ Successive passes built on the first playable version:
 | `a4bcf8f` | `docs(gauntlet): record native character restyle and 1080p evidence` — initial native-restyle report, CREDITS and refreshed 1080p cast/close-up/town/main screenshots |
 | `409d189` | `feat(characters): use native Quaternius forearm for first-person view` — rigid `characters/accessories/fp_arm.glb` cut from native Male Ranger Arms + Arms_Bracer, shared captain-palette texturing in `assets.js`, pivot-placed native hand/bracer view-model in `createFirstPersonRig`, regression assertion |
 | `2c12d02` | `fix(characters): keep hero in native Peasant white shirt and brown breeches` — simplified player captain/female hero to the native Peasant-only `m_peasant`/`f_peasant` recipe, off-white shirt/brown breeches palette, plain treatment, simple hair/no beard, small belt gear; hero regression test |
-| this docs commit | `docs(gauntlet): record simple native Peasant hero and refreshed evidence` — hero notes, donor decision, updated test count and refreshed 1080p screenshots |
+| `66255a7` | `docs(gauntlet): record simple native Peasant hero and refreshed evidence` — hero notes, donor decision, updated test count and refreshed 1080p screenshots |
+| `f94d9bd` | `feat(characters): author foundry hero garments on the Quaternius body` — headless parametric garment foundry (`tools/build-foundry-garments.py`, `src/data/garment_recipes.json`), foundry texture generator (`tools/build-foundry-textures.py`, 15 `T_Foundry_*` maps), validation script (`tools/validate-foundry.py`), 3 skinned foundry GLBs (`m_foundry_hero`, `f_foundry_hero`, `m_foundry_waistcoat`), runtime foundry loading/material mapping/hero role wiring, foundry screenshot harness (`scripts/foundry-shots.mjs`), geometry/foundry regression tests |
+| this docs commit | `docs(gauntlet): record garment foundry proof, waistcoat and 1080p evidence` — report, credits, validation evidence, new `gauntlet-foundry-*` and refreshed `gauntlet-char-*` 1080p screenshots |
 
 ## What changed against the brief
 
@@ -152,6 +181,42 @@ Successive passes built on the first playable version:
   refugee hooded recipes). Each character remains one 65-joint skinned mesh
   with one primitive per native atlas/material; recipes embed no images.
   `tools/build-character-recipes.py` is the reproducible Blender builder.
+- **Foundry garments (`f94d9bd`):** the player hero is no longer a native
+  outfit wrapper. `tools/build-foundry-garments.py` (headless Blender) reads
+  `src/data/garment_recipes.json` and builds each garment from the duplicated
+  **Universal Base Characters** body itself — slicing the mannequin surface
+  with planes (shirt torso+arms, breeches hips+legs, boots calves+feet, belt
+  waist band, waistcoat torso), optionally filtering faces by body-bone weight
+  (armholes) or a targeted plane V-neck, smoothing and offsetting along body
+  normals, extruding period finishes (shirt folded collar/neck opening and
+  cuffs, tucked hems, boot cuffs, raised belt band / waistcoat hem), then
+  solidifying. Every garment vertex receives skin weights by nearest-face
+  barycentric transfer from the base body (top 4 influences, normalized), so
+  the garments ride the exact 65-bone Quaternius skeleton and all UAL clips.
+  Three skinned GLBs are exported with `asset.extras` provenance and no
+  embedded images: `m_foundry_hero` (27,472 tris, 14,177 Blender verts,
+  7 primitives, 937.9 KB), `f_foundry_hero` (28,262 tris, 960.8 KB) and the
+  second-proof `m_foundry_waistcoat` (30,580 tris, 1,035.1 KB). Their
+  materials use the game's native naming: `MI_Foundry_{Shirt,Breeches,Belt,
+  Boots,Waistcoat}` map through `nativeMaterialMaps` to generated
+  `T_Foundry_<Key>_{BaseColor,Normal,ORM}.jpg` maps (256 px subtle weaves/
+  leather patina, 39 KB total), alongside the existing `MI_Superhero_*`,
+  `MI_Hair_*` and `MI_Eyes` maps for head/hands/brows. `src/render/assets.js`
+  loads native recipes (`.gltf`) and foundry outfits (`.glb`) through the
+  same `ALL_OUTFITS` container pool and texture cache;
+  `src/data/character_styles.json` gives `captain` `foundryRecipe:
+  m_foundry_hero` / `foundryRecipeF: f_foundry_hero` while keeping
+  `m_peasant`/`f_peasant` as the untouched native reference fields. All other
+  roles remain native recipes with their existing styling, and the
+  first-person arm stays the native Ranger sleeve/bracer view-model.
+  `m_foundry_waistcoat` is also loaded and selectable via the character
+  factory (`opts.outfit: 'm_foundry_waistcoat'`), proving a second garment
+  type through the same builder without altering the plain hero silhouette.
+  Key animation poses (idle/walk/run/sprint, sit/crouch, sword attacks/block,
+  pistol aim/fire, dance, roll) were rendered in-browser as a contact-sheet
+  check and showed no visible garment/skin clipping; `validate-foundry.py`
+  additionally checks all sampled UAL frames for NaN vertices and deformation
+  stability.
 - **Native texture styling:** `tools/build-character-textures.py` segments the
   native 4096 px `T_Peasant_*` and `T_Ranger_*` BaseColor atlases into cloth,
   leather and metal regions and generates 512 px per-role BaseColor variants
@@ -176,19 +241,25 @@ Successive passes built on the first playable version:
   `Male_Ranger_Arms_Bracer` forearm/glove geometry (`accessories/fp_arm.glb`),
   shared captain-palette texture and pivot-placed to the weapon grip.
 - **Regression guard:** `tests/character-geometry.test.js` (6 tests) validates
-  that all 14 recipes use only the 26 native part names, carry the 65-bone
-  rig, have skin/eye/hair primitives, head height >1.70 and arm/hand span
-  >0.60, contain no embedded images and actually mix Peasant/Ranger atlases;
-  that every role maps to native recipes, valid gendered hairstyles and
-  existing per-role texture variants for both atlases; that skin/hair maps are
-  not role-recoloured and all nation/dress override variants exist; that
-  forbidden procedural garment identifiers are absent from the source and from
-  fallback output; that all six rigid hair/beard accessories parse as
-  head-positioned meshes without skeletons, and that the rigid first-person
-  arm uses native `MI_Ranger` geometry with no skeleton. A hero-specific test
-  pins captain/captain-female to Peasant-only parts (no Ranger bracer,
-  pauldron, kneepad, belt or hood), an off-white shirt (`min RGB > 190`),
-  warm brown breeches, plain patterning and no beard.
+  that all 14 native recipes use only the 26 native part names, carry the
+  65-bone rig, have skin/eye/hair primitives, head height >1.70 and arm/hand
+  span >0.60, contain no embedded images and actually mix Peasant/Ranger
+  atlases; that every role maps to a valid recipe (foundry or native), valid
+  gendered hairstyles and existing per-role texture variants for both atlases;
+  that skin/hair maps are not role-recoloured and all nation/dress override
+  variants exist; that forbidden procedural garment identifiers are absent
+  from the source and from fallback output; that all six rigid hair/beard
+  accessories parse as head-positioned meshes without skeletons, and that the
+  rigid first-person arm uses native `MI_Ranger` geometry with no skeleton. A
+  hero-specific test pins captain/captain-female to the foundry hero recipes
+  (`m_foundry_hero` / `f_foundry_hero`, garments shirt/breeches/belt/boots),
+  checks the foundry shirt/breeches colours and recipe parameters, and keeps
+  the native Peasant-only recipes as untouched fallback references.
+  `tests/foundry-garments.test.js` (5 tests) validates the parameterised
+  garment metadata, every skinned GLB's 65 UAL-named joints/one skin/one
+  mesh/no embedded images/per-vertex weight normalization (0 unweighted,
+  ≤4 influences), triangle/bounds budgets, foundry texture files and material
+  mappings, captain-vs-other-role wiring, and headless factory fallback.
 - Browser QA verifies skeletons are bound and advancing (frame and bone
   quaternion change across renders) and that posed duelists/animations play in
   the real game.
@@ -366,11 +437,38 @@ material names (`MI_Peasant`, `MI_Ranger`, `MI_Superhero_Male/Female`,
 rigid single-mesh GLBs with head-bone rest-space vertex alignment. The four
 legacy `characters/outfits/*.glb` joined references remain in place for the
 existing immersion test but are no longer used for runtime costumes.
-Selected Quaternius payload is 219 files / **56.6 MB** (under the 60 MB test
-cap): 14 recipe glTFs + 14 bins (16.7 MB), 6 hair GLBs + native FP forearm GLB
-(0.51 MB), 124 shared textures (4.5 MB), 4 legacy joined outfits (12.1 MB),
-2 UAL libraries (15.0 MB), 49 catalog models + shared CommonTree maps,
-5 licence texts.
+
+Foundry garment build (headless Blender 5.2.6 LTS, no GUI/bridge dependency;
+`src/data/garment_recipes.json` holds all slice landmarks, offsets, smoothing,
+solidify thicknesses, feature rows, filters, materials, UV/colour/weave specs
+and outfit compositions):
+
+```bash
+python3 tools/build-foundry-textures.py
+/home/c/.local/bin/blender --background --python tools/build-foundry-garments.py -- --src /tmp/opencode/quat
+/home/c/.local/bin/blender --background --python tools/build-foundry-garments.py -- --only m_foundry_hero,f_foundry_hero,m_foundry_waistcoat
+/home/c/.local/bin/blender --background --python tools/validate-foundry.py
+node scripts/foundry-shots.mjs
+```
+
+| Foundry outfit GLB | Gender / garments | Tris | Primitives | Size |
+| --- | --- | --- | --- | --- |
+| `characters/foundry/m_foundry_hero.glb` | male: shirt, breeches, belt, boots | 27,472 | 7 | 937.9 KB |
+| `characters/foundry/f_foundry_hero.glb` | female: shirt, breeches, belt, boots | 28,262 | 7 | 960.8 KB |
+| `characters/foundry/m_foundry_waistcoat.glb` | male: shirt, breeches, boots, waistcoat | 30,580 | 7 | 1,035.1 KB |
+
+Every foundry GLB has 1 skin / 65 joints matching UAL, 1 mesh, 0 embedded
+images/textures, 0 unweighted vertices and ≤4 normalized influences per vertex.
+`validate-foundry.py` additionally imports the UAL libraries and samples 20
+key clips × 6 frames (119 frames per outfit): 0 NaN vertices, max deformed
+garment edge ≤0.411 m (the crotch seam across deep lunges; silhouettes stay
+clean in the rendered pose checks).
+
+Selected Quaternius payload is 237 files / **59.46 MiB** (under the 60 MiB test
+cap): 219 prior CC0 files (14 recipe glTFs + 14 bins, 6 hair GLBs + native FP
+forearm GLB, 124 shared textures, 4 legacy joined outfits, 2 UAL libraries,
+49 catalog models + shared CommonTree maps, 5 licence texts) + 3 foundry GLBs
+(2.94 MB) + 15 generated foundry PBR maps (39 KB).
 
 The CommonTree models were taken from the pack's provided glTF form; their
 3.8–4.2 MB bark PNGs were resized to 1024/512 px JPEG and the alpha-masked leaf
@@ -389,18 +487,20 @@ exits non-zero if any sample fails).
 
 | Command | Result |
 | --- | --- |
-| `npm test` | **PASS** — 12 test files, **99 tests** (92 other existing tests + 7 native-outfit/hair/style/hero regression tests in `tests/character-geometry.test.js`) |
-| `npm run build` | **PASS** — Vite production build succeeded (existing chunk-size / dynamic-import warnings only; final run after hero change) |
-| `node scripts/character-shots.mjs` | **PASS** — 21 fixed 1920×1080 high-preset SwiftShader captures (captain/guard/sailor/daughter/governor/priest front/back/side, main cast, trades cast, live Tortuga town; refreshed again for the white-shirt captain) + 0 page errors; files `docs/screenshots/gauntlet-char-*.png` |
-| `SHOT_DIR=/tmp/opencode/hero-smoke GAME_URL=http://localhost:5173/ node scripts/smoke.mjs` | **PASS** — 0 failures, 0 console errors, 25 checks; simulated step 11.64 ms, reported fps 24; screenshots in `/tmp/opencode/hero-smoke` |
-| `SHOT_DIR=/tmp/opencode/hero-e2e GAME_URL=http://localhost:5173/ node scripts/e2e.mjs` | **PASS** — 0 failures; 51 checks including all gauntlet browser checks |
-| `GAME_URL=http://localhost:5173/ node scripts/gauntlet-check.mjs` | **PASS** — 0 failures, 0 console/page errors, 31 checks |
-| `GAME_URL=http://localhost:5173/ node scripts/gauntlet-shots.mjs` | **PASS** — 10 refreshed fixed 1920×1080 high-preset SwiftShader screenshots + 0 page errors; files in `docs/screenshots/gauntlet-01..10-*.png` |
-| `python3 tools/build-character-textures.py` | **PASS** — wrote 124 textures / 4.50 MB from the native CC0 atlases |
+| `npm test` | **PASS** — 13 test files, **104 tests** (99 existing tests incl. updated hero regression + 5 new foundry garment/GLB/weight/runtime tests in `tests/foundry-garments.test.js`) |
+| `npm run build` | **PASS** — Vite production build succeeded (existing chunk-size / dynamic-import warnings only; final run after foundry integration) |
+| `npm run smoke` | **PASS** — 0 failures, 0 console errors, 25 checks (final run after foundry integration) |
+| `npm run e2e` | **PASS** — 0 failures, 51 checks including all gauntlet browser checks |
+| `GAME_URL=http://localhost:5173/ node scripts/gauntlet-check.mjs` | **PASS** — 0 failures, 0 console/page errors, 31 checks; refreshed `docs/qa/gauntlet-check.json` |
+| `node scripts/foundry-shots.mjs` | **PASS** — 8 new fixed 1920×1080 high-preset SwiftShader captures (`gauntlet-foundry-{hero-front,hero-back,hero-side,waistcoat-front,waistcoat-back,town-walk,town,duel}.png`) + 0 page errors; writes `docs/qa/foundry-shots.json` with live town/duel foundry outfit debug evidence |
+| `node scripts/character-shots.mjs` | **PASS** — 21 refreshed 1920×1080 captures (`gauntlet-char-*`: foundry hero front/back/side, unchanged native guard/sailor/daughter/governor/priest, cast lineups, live town) + 0 page errors |
+| `python3 tools/build-foundry-textures.py` | **PASS** — 15 foundry PBR maps (3 per material: BaseColor/Normal/ORM), 39 KB total |
+| `blender --background --python tools/build-foundry-garments.py` | **PASS** — 3 skinned foundry GLBs (0 unweighted, 0 >4-influence, 0 embedded images; 27.5k/28.3k/30.6k tris) |
+| `blender --background --python tools/validate-foundry.py` | **PASS** — static contract ok for all 3 GLBs; 20 clips × 119 frames each, 0 NaN, max deformed edge 0.411 m; writes `docs/qa/foundry-validation.json` |
+| `python3 tools/build-character-textures.py` | **PASS** — wrote 124 native textures / 4.50 MB from the native CC0 atlases |
 | `blender --background --python tools/build-character-recipes.py -- --src /tmp/opencode/quat` | **PASS** — 14 native recipes (4–5 primitives, 65 joints, no embedded images) + 6 rigid hair GLBs + native FP forearm GLB |
 | `GAME_URL=http://127.0.0.1:5173/ PERF_JSON=docs/qa/gauntlet-performance.json node scripts/perf-gauntlet.mjs` | Completed — SwiftShader numbers below |
-| `BENCH_BACKEND=webgpu BENCH_JSON=docs/qa/gauntlet-gpu-webgpu-1080p.json node scripts/gpu-gauntlet-benchmark.mjs` | **PASS** — all 6 samples ≥58 fps and p95 ≤19 ms, 0 errors, `failedSamples: []` |
-| `BENCH_BACKEND=webgl2 BENCH_JSON=docs/qa/gauntlet-gpu-webgl2-1080p.json node scripts/gpu-gauntlet-benchmark.mjs` | **PASS** — all 6 samples ≥58 fps and p95 ≤19 ms, 0 errors, `failedSamples: []` |
+| `BENCH_BACKEND=webgpu ... gpu-gauntlet-benchmark.mjs` / `webgl2 ...` | **PASS** in the prior 60 fps pass (all 6 samples ≥58 fps, p95 ≤19 ms, `failedSamples: []`); not re-run in this garment-only pass (no renderer/perf code changed) |
 
 Browser checks in `npm run gauntlet` / `npm run e2e` cover: asset/clip/model
 loading (14 native recipes + 6 hair accessories + native FP arm, 85 UAL clips, 43 catalog models); hero ship crew/sails/
@@ -417,7 +517,7 @@ QA helpers `Game.debugFinishDuel()` / `__GAME__.winDuel()` complete a duel
 synchronously (normal play keeps the 1.2 s death-pose beat), removing
 SwiftShader frame-starvation flakiness in the smoke/e2e/gauntlet harnesses.
 
-### Unit tests (22 existing + native-outfit regression suite)
+### Unit tests (22 existing + native-outfit + foundry regression suites)
 - `tests/weapons.test.js` (10): family coverage & period-only roster, starting
   gear, port stock by wealth/defence/haven/native, buying/auto-equip/gold,
   separate slots, save/migrate persistence, discovery without duplicates, duel
@@ -427,12 +527,20 @@ SwiftShader frame-starvation flakiness in the smoke/e2e/gauntlet harnesses.
   defence/war→guards/soldiers/refugees/barricades/tension; allegiance/conquest
   uniforms/signature; haven/village/mission/blockade/unrest; determinism &
   change; all 53 settlements valid.
-- `tests/character-geometry.test.js` (6, replaces the 5 removed procedural-garment
-  tests): native recipe provenance/65-joint rig/primitive material and bounds
-  checks; role→recipe/hair/texture mapping uniqueness; preserved skin/hair maps
+- `tests/character-geometry.test.js` (6): native recipe provenance/65-joint
+  rig/primitive material and bounds checks; role→recipe/hair/texture mapping
+  uniqueness (foundry captain + native other roles); preserved skin/hair maps
   and nation/dress override variants; absence of procedural coat/gown/hat
   identifiers in character code and fallback meshes; rigid hair/beard GLB
-  structure; legacy joined-outfit compatibility.
+  structure; updated foundry-hero recipe/colour test; legacy joined-outfit
+  compatibility.
+- `tests/foundry-garments.test.js` (5): parameterised garment metadata
+  (slices/landmarks/offset/solidify/features/filters); skinned GLB contract
+  (1 skin/65 UAL-named joints/1 mesh/no images/primitive attributes/UVs),
+  binary weight accessor check (0 unweighted, normalized, ≤4 influences),
+  triangle/bounds/size budgets; foundry PBR map files and
+  `nativeMaterialMaps` wiring; captain-foundry vs other-role-native mapping;
+  headless factory fallback.
 - `tests/immersion.test.js` (6): shipped CC0 files/licenses/credits/size limit
   (including joined GLB structure and the Stylized Nature MegaKit CC0 licence);
   every catalog model and every `ANIM_STATES` clip exists (and required
@@ -531,7 +639,11 @@ software smoke data, not a hardware FPS target):
 | `gauntlet-10-duel.png` | Deck duel: animated captain and pirate mid-swing, crew cleared, HUD bars |
 | `gauntlet-11-gpu-port-webgl2.png` | Real-GPU WebGL2 capture of the full high-preset Tortuga port (RX 590, 1920×1080) |
 | `gauntlet-12-gpu-port-webgpu.png` | Real-GPU WebGPU capture of the full high-preset Tortuga port (RX 590, 1920×1080) |
-| `gauntlet-char-{captain,guard,sailor,daughter,governor,priest}-{front,back,side}.png` | 18 native-cloth character close-ups (1920×1080): hero captain in the simple white Peasant shirt + brown breeches, mixed Peasant/Ranger parts for other roles, role-styled native atlases, native hair/beards/hoods and small belt gear (front/back/side each) |
+| `gauntlet-foundry-hero-{front,back,side}.png` | New foundry hero 1080p studio shots: body-derived white linen shirt (folded collar, cuffs, tucked hem), brown breeches, leather belt band and tall brown boots with generated foundry PBR maps |
+| `gauntlet-foundry-waistcoat-{front,back}.png` | Second foundry proof garment: sleeveless V-neck waistcoat layered over the hero shirt/breeches/boots, built from the same parameterised builder |
+| `gauntlet-foundry-town.png`, `gauntlet-foundry-town-walk.png` | Live Tortuga: foundry-clad captain front three-quarter portrait in the plaza and third-person walking gameplay with HUD |
+| `gauntlet-foundry-duel.png` | Live ship-deck duel: foundry-clad captain mid-swing with cutlass against the native-clothed enemy, HUD duelling bars/hints |
+| `gauntlet-char-{captain,guard,sailor,daughter,governor,priest}-{front,back,side}.png` | 18 character close-ups (1920×1080): captain in the foundry white shirt + brown breeches + boots, other roles unchanged native Peasant/Ranger parts with role-styled native atlases, native hair/beards/hoods and small belt gear (front/back/side each; refreshed after `f94d9bd`) |
 | `gauntlet-char-cast.png` | 12-role status/wealth lineup: captain, governor, guard, soldier, sailor, merchant, priest, native, scoundrel, beggar, daughter, courtier |
 | `gauntlet-char-cast-trades.png` | 8-role trades/civilian lineup: blacksmith, carpenter, shipwright, tavern, vendor, musician, child, refugee |
 | `gauntlet-char-town.png` | Live Tortuga town shot with the native-cloth third-person captain, crowd, guard and HUD |
@@ -540,25 +652,35 @@ software smoke data, not a hardware FPS target):
 The first twelve are fixed-camera, high-preset SwiftShader captures (adaptive
 quality controller pinned) from `scripts/gauntlet-shots.mjs`; 11–12 are
 hardware GPU captures from `scripts/gpu-gauntlet-benchmark.mjs`. The
-`gauntlet-char-*` set is generated by `scripts/character-shots.mjs` and is the
-current character/body evidence after `bd15249` (the earlier 60 fps-pass
-captures above were kept for regression comparison).
+`gauntlet-foundry-*` set is generated by `scripts/foundry-shots.mjs` and is
+the current foundry hero/waistcoat/town/duel evidence after `f94d9bd`. The
+`gauntlet-char-*` set is generated by `scripts/character-shots.mjs` and was
+refreshed after `f94d9bd` (foundry hero, unchanged native roles; earlier 60
+fps-pass captures above were kept for regression comparison).
 
 ## Assets and credits
 
-Curated Quaternius CC0 1.0 files only — **219 files, 56.6 MB** under
-`public/assets/quaternius/` (under the 60 MB test cap): 14 native-part recipe
-glTFs + 14 geometry bins (65-joint skins, no embedded images), 6 rigid
-Universal Base Characters hair/beard GLBs + native FP forearm GLB, 124 shared textures (native
-Normal/ORM atlases, 29 per-role + 24 override-colour BaseColor variants,
-unchanged skin/eye/hair maps), 4 legacy joined reference outfit GLBs kept for
-compatibility tests, UAL1 + UAL2 = 85 clips, 15 nature / 14 animal / 11 prop
-models plus 3 CommonTree glTF trees and shared textures, 5 licence texts
-(Modular Character Outfits, Universal Base Characters, UAL1/2, Stylized Nature
-MegaKit). The full source/licence/asset list and build scripts are in
-`CREDITS.md` / `tools/build-character-*.py`. No QAL or CC-BY/Poly Pizza CC-BY
-assets are included. `@babylonjs/loaders@9.36.0` (Apache-2.0) was added as the
-only new dependency to load glTF/GLB. The two optional **CC0-AI** donors under
+Curated Quaternius CC0 1.0 assets plus original Golden Age foundry garments —
+**237 files, 59.46 MiB** under `public/assets/quaternius/` (under the 60 MiB
+test cap): 14 native-part recipe glTFs + 14 geometry bins (65-joint skins, no
+embedded images), 6 rigid Universal Base Characters hair/beard GLBs + native FP
+forearm GLB, 124 shared native textures (Normal/ORM atlases, 29 per-role + 24
+override-colour BaseColor variants, unchanged skin/eye/hair maps), **3 skinned
+foundry GLBs** (`characters/foundry/m_foundry_hero.glb`, `f_foundry_hero.glb`,
+`m_foundry_waistcoat.glb`; 27.5k/28.3k/30.6k tris, 65 joints, no embedded
+images) + **15 generated `T_Foundry_*` PBR maps** (39 KB), 4 legacy joined
+reference outfit GLBs kept for compatibility tests, UAL1 + UAL2 = 85 clips,
+15 nature / 14 animal / 11 prop models plus 3 CommonTree glTF trees and shared
+textures, 5 licence texts (Modular Character Outfits, Universal Base
+Characters, UAL1/2, Stylized Nature MegaKit). Foundry garments are built from
+the CC0 Universal Base Characters bodies by `tools/build-foundry-garments.py`
+(recipe metadata `src/data/garment_recipes.json`), textured procedurally by
+`tools/build-foundry-textures.py`, validated by `tools/validate-foundry.py`
+and captured by `scripts/foundry-shots.mjs`. The full source/licence/asset list
+and build scripts are in `CREDITS.md` / `tools/build-character-*.py` /
+`tools/build-foundry-*.py`. No QAL or CC-BY/Poly Pizza CC-BY assets are
+included. `@babylonjs/loaders@9.36.0` (Apache-2.0) was added as the only new
+dependency to load glTF/GLB. The two optional **CC0-AI** donors under
 `/home/c/assets/cc0-ai/` (Grab3D static pirate captain and Mint tricorn) are
 not copied into the repo or loaded by the game; they remain staged reference
 only.
@@ -579,14 +701,27 @@ only.
   population still reflect wealth/defence/war/nation on every preset. The
   original 195-channel UAL clips are reduced to 67 active channels (rotations +
   root/pelvis translation), omitting constant scale/secondary translation.
-- **Character fidelity:** characters are native Quaternius Modular Character
-  Outfits parts (Peasant/Ranger mixes) plus Universal Base Characters
-  head/hands/hair, with palette/pattern/wear-styled native atlases — stylised
-  low-poly meshes (the hero is deliberately the simple native Peasant white
-  shirt + brown breeches, not an ornate coat), not AAA facial rigs, lip-sync, cloth/hair physics or bespoke
-  sculpts/female gowns. Period hats (tricornes, bicornes, bandanas, caps,
-  straw/fancy/priest hats) are intentionally omitted because no native period
-  hat meshes exist in the pack; native hoods/hairstyles are used instead.
+- **Character fidelity / foundry scope:** the player hero and female hero wear
+  original foundry garments derived from the CC0 Universal Base Characters
+  mannequin (white linen shirt with folded collar/cuffs, brown twill breeches,
+  leather belt band, tall leather boots; plus a waistcoat proof outfit), while
+  all other roles remain native Quaternius Modular Character Outfits parts
+  with palette/pattern/wear-styled native atlases. Both are stylised low-poly
+  meshes (27–31k tris per character) — not AAA facial rigs, lip-sync, cloth/
+  hair physics or bespoke sculpts/female gowns. The foundry garments are
+  form-fitting body-derived shells (smooth, offset, solidified) rather than
+  simulated loose cloth: the shirt/breeches silhouette stays close to the
+  muscular mannequin, the collar is a simple standing band/folded lip and the
+  boots have relaxed but simple toe-boxes. The second-proof waistcoat is
+  shipped and loaded as a selectable foundry outfit (`m_foundry_waistcoat`)
+  and showcased in the studio screenshots, not assigned as a default role
+  outfit, which keeps the hero plain and all existing role styling intact.
+  Hidden body surface under garments is not rendered (only head/neck, hands,
+  eyes, brows and hair use the skin/hair materials). Period hats (tricornes,
+  bicornes, bandanas, caps, straw/fancy/priest hats) are still omitted because
+  no native period hat meshes exist in the pack; the second proof therefore
+  used the body-derived waistcoat rather than a tricorn. The asset payload is
+  close to the 60 MiB test cap (59.46 MiB used, ~0.54 MiB headroom).
   Female native arm meshes supply gloved hands; male Peasant-style recipes
   supply bare skin forearms/hands. First-person arms now use the native Quaternius Ranger
   sleeve/bracer/glove mesh styled with the captain atlas as a rigid

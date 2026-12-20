@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-20T04:49:50.077Z",
+  "at": "2026-12-20T14:44:55.414Z",
   "url": "http://localhost:5173/",
   "failures": [],
   "errors": [],
@@ -7,7 +7,8 @@
     "start": {
       "assets": {
         "loaded": true,
-        "outfits": 4,
+        "outfits": 17,
+        "hair": 6,
         "clips": 85,
         "models": 43,
         "instances": 27,
@@ -20,7 +21,7 @@
         "sails": 8,
         "crew": 4,
         "crewRigged": 4,
-        "children": 63,
+        "children": 71,
         "hasFlag": true,
         "pennants": 2,
         "hull": true
@@ -166,14 +167,14 @@
             "type": "draw",
             "weapon": "sword",
             "item": "cutlass",
-            "t": 21.303
+            "t": 28.579
           },
           {
             "type": "sword",
             "weapon": "cutlass",
             "combo": 1,
             "hit": null,
-            "t": 21.327
+            "t": 28.593
           }
         ],
         "state": "swordAttack",
@@ -188,27 +189,27 @@
           "type": "draw",
           "weapon": "sword",
           "item": "cutlass",
-          "t": 21.303
+          "t": 28.579
         },
         {
           "type": "sword",
           "weapon": "cutlass",
           "combo": 1,
           "hit": null,
-          "t": 21.327
+          "t": 28.593
         },
         {
           "type": "draw",
           "weapon": "firearm",
           "item": "flintlock_pistol",
-          "t": 21.337
+          "t": 28.602
         },
         {
           "type": "firearm",
           "weapon": "flintlock_pistol",
           "hit": "soldier",
           "ammo": 0,
-          "t": 21.345
+          "t": 28.609
         }
       ],
       "dryLog": [
@@ -217,12 +218,12 @@
           "weapon": "flintlock_pistol",
           "hit": "soldier",
           "ammo": 0,
-          "t": 21.345
+          "t": 28.609
         },
         {
           "type": "dryFire",
           "weapon": "flintlock_pistol",
-          "t": 21.406
+          "t": 28.664
         }
       ],
       "reloading": {
@@ -237,13 +238,13 @@
             "type": "reload",
             "weapon": "flintlock_pistol",
             "duration": 1.2,
-            "t": 21.413
+            "t": 28.671
           },
           {
             "type": "loaded",
             "weapon": "flintlock_pistol",
             "ammo": 1,
-            "t": 21.45
+            "t": 28.697
           }
         ]
       }
@@ -290,7 +291,7 @@
         "weapon": "sword",
         "state": "swordIdle"
       },
-      "modeAfter": "battle"
+      "modeAfter": "sail"
     },
     "compare": {
       "rich": {

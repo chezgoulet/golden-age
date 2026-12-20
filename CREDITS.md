@@ -74,6 +74,38 @@ Characters pack in the staged CC0 library.
   omitted; roles use the native Ranger hood (priest, scoundrel, refugee) and
   native hairstyles/beards instead.
 
+### Garments — Golden Age garment foundry (original, derived from the CC0 Universal Base Characters mannequin)
+
+- **Foundry outfits** (`public/assets/quaternius/characters/foundry/`):
+  `m_foundry_hero.glb` (male hero: white linen shirt, brown twill breeches,
+  leather belt band, tall brown boots), `f_foundry_hero.glb` (female hero,
+  same parametric garments) and `m_foundry_waistcoat.glb` (second proof:
+  sleeveless V-neck waistcoat with flared hip hem layered over the hero
+  outfit). All three are skinned GLBs with the 65-joint Quaternius/UAL bone
+  names, no embedded images, and geometry built by
+  `tools/build-foundry-garments.py` (headless Blender 5.2.6 LTS) from
+  **duplicated regions of the Quaternius Universal Base Characters body**
+  (CC0 1.0): torso/arms for the shirt, hips/legs for the breeches, calves/feet
+  for the boots, a waist band for the belt and torso for the waistcoat, each
+  smoothed/offset along body normals, finished with extruded hems, cuffs,
+  collar/neck opening, boot cuffs and waist/hem treatments, solidified, and
+  skinned by nearest-face barycentric weight transfer from the base body.
+  Recipe parameters (slices, landmarks, offsets, solidify, features, filters,
+  materials, outfit compositions) live in `src/data/garment_recipes.json`.
+  No box/cylinder/sphere clothing shells and no CC0-AI donors are used.
+- **Foundry PBR textures** (`public/assets/quaternius/characters/tex/T_Foundry_*`):
+  15 maps (BaseColor, Normal, ORM for `Shirt`, `Breeches`, `Belt`, `Boots`,
+  `Waistcoat`) generated procedurally by `tools/build-foundry-textures.py`
+  from palette/weave definitions in `src/data/garment_recipes.json`, named in
+  the same `T_*_{BaseColor,Normal,ORM}` convention as the native Quaternius
+  atlases. They are original Golden Age assets (MIT), not third-party artwork.
+- **Validation / capture:** `tools/validate-foundry.py` checks the skinned-GLB
+  contract and samples 20 UAL clips across 119 frames per outfit for
+  deformation integrity (`docs/qa/foundry-validation.json`);
+  `scripts/foundry-shots.mjs` renders the 1080p
+  `docs/screenshots/gauntlet-foundry-*.png` evidence and writes
+  `docs/qa/foundry-shots.json`.
+
 ### Animation — Universal Animation Library 1 & 2 (CC0 1.0)
 
 `public/assets/quaternius/characters/anims/ual1.glb`, `ual2.glb`
@@ -116,17 +148,22 @@ Each file is an individual `CC0-1.0` model from the staged Poly Pizza mirror
 
 ### How the assets are used
 
-- `src/render/assets.js` loads the 14 native-part recipe glTFs, the six rigid
-  hair accessories and the native first-person arm view-model, the two UAL libraries and the placed flora/fauna/props
-  once into Babylon asset containers. A shared texture pool (`characters/tex/`)
-  assigns per-role cloth BaseColor variants plus shared Normal/ORM/skin/hair/eye
-  maps at instantiation, so no image data is duplicated per recipe.
-- `src/render/character.js` instantiates native recipe outfits (one 65-bone
-  skinned mesh per character) with native hair/beard accessories, small belt
-  gear and held weapons; `ROLE_CFG`/`PALETTES` are driven by
-  `src/data/character_styles.json`. No procedural coats, robes, gowns,
-  corsets, aprons, wigs, hats or box-sleeve view-model arms are built. A minimal unclothed fallback body
-  remains only for quality-low / no-WebGL2 machines.
+- `src/render/assets.js` loads the 14 native-part recipe glTFs and the 3
+  foundry skinned GLBs, the six rigid hair accessories and the native
+  first-person arm view-model, the two UAL libraries and the placed
+  flora/fauna/props once into Babylon asset containers. A shared texture pool
+  (`characters/tex/`) assigns per-role cloth BaseColor variants, the generated
+  `T_Foundry_*` maps for `MI_Foundry_*` materials, plus shared
+  Normal/ORM/skin/hair/eye maps at instantiation, so no image data is
+  duplicated per recipe.
+- `src/render/character.js` instantiates native recipe outfits or foundry GLB
+  outfits (one 65-bone skinned mesh per character) with native hair/beard
+  accessories, small belt gear and held weapons; `ROLE_CFG`/`PALETTES` are
+  driven by `src/data/character_styles.json`. The captain role maps to the
+  foundry `m_foundry_hero`/`f_foundry_hero` outfits; every other role keeps
+  its native recipe and styling. No procedural coats, robes, gowns, corsets,
+  aprons, wigs, hats or box-sleeve view-model arms are built. A minimal
+  unclothed fallback body remains only for quality-low / no-WebGL2 machines.
 - `src/render/port.js` merges static town/vegetation/prop geometry by material
   for performance; dynamic characters, fauna and banners opt out.
 - `src/render/fauna.js` adds procedural goats, iguanas and gulls alongside the
