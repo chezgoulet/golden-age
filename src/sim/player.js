@@ -13,8 +13,12 @@ export function createPlayer({ name = 'Diego Valdez', specialty = 'Swordfighting
     charm: 1 + (specialty === 'Wit & Charm' ? 2 : 0),
     skillPoints: 2,
     skills: [],
-    items: {},
-    equipped: { weapon: null, disguise: null, instrument: null },
+    // Every captain begins with a plain cutlass and sea-service flintlock so
+    // on-foot combat works immediately; finer arms are bought or discovered.
+    items: { cutlass: 1, flintlock_pistol: 1 },
+    equipped: { weapon: 'cutlass', firearm: 'flintlock_pistol', disguise: null, instrument: null },
+    discoveredWeapons: ['cutlass', 'flintlock_pistol'],
+    weaponsFound: 0,
     deeds: [],
     log: [],
     missions: [],
@@ -48,6 +52,7 @@ export function derivedStats(player, ship) {
     dance: 0, haggle: 0, gift: 0, heal: 0, morale: 0, crewFight: 0,
     food: 0, spoilage: 0, windward: 0, stormResist: 0, treasure: 0,
     casualty: 0, boarding: 0, suspicion: 0, romance: 0, missions: 0, fameBonus: 0,
+    pistolShots: 0, pistolDamage: 0, parryWindow: 0, stagger: 0, reach: 0,
   };
   const apply = (effect = {}) => {
     for (const [k, v] of Object.entries(effect)) {
@@ -56,10 +61,21 @@ export function derivedStats(player, ship) {
     }
   };
   for (const id of player?.skills || []) apply(SKILL_NODES.get(id)?.effect);
-  for (const id of Object.values(player?.equipped || {})) if (id) apply(ITEM_BY_ID.get(id)?.effect);
+  for (const [slot, id] of Object.entries(player?.equipped || {})) {
+    if (!id) continue;
+    const it = ITEM_BY_ID.get(id);
+    if (!it) continue;
+    // Weapon stats are resolved per-family by sim/weapons.js; only apply
+    // non-weapon effects here, plus the small generic bonuses on weapon items.
+    if (it.type === 'weapon' && ['weapon', 'firearm'].includes(slot)) {
+      if (it.effect?.charm && slot === 'weapon') apply({ charm: it.effect.charm });
+      continue;
+    }
+    apply(it.effect);
+  }
   for (const id of ship?.upgrades || []) apply(ITEM_BY_ID.get(id)?.effect);
   for (const [k, v] of Object.entries(startPoints.specialty[player?.specialty] || {})) if (k in out) out[k] += v;
-  if (player?.charm) out.charmBonus = player.charm;
+  out.charmBonus = (out.charmBonus || 0) + (player?.charm || 0) + (out.charm || 0);
   return out;
 }
 
@@ -238,7 +254,9 @@ export function createHeir(world, { name, specialty, nation }) {
   heir.stats.generations = (old.stats.generations || 1) + 1;
   heir.heirOf = { name: old.name, fame: old.fame, retired: world.time.year };
   heir.charm = 1 + (specialty === 'Wit & Charm' ? 2 : 0);
-  heir.items = {};
+  heir.items = { cutlass: 1, flintlock_pistol: 1 };
+  heir.equipped = { weapon: 'cutlass', firearm: 'flintlock_pistol', disguise: null, instrument: null };
+  heir.discoveredWeapons = ['cutlass', 'flintlock_pistol'];
   heir.log = [{ day: world.time.day, year: world.time.year, text: `You are ${name}, heir to ${old.name}. The family name still opens doors.`, kind: 'note' }];
   heir.marriedTo = null;
   world.dynasty = world.dynasty || { generation: 1, heirs: [] };

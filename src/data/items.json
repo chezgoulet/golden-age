@@ -1,51 +1,632 @@
 {
   "version": 1,
   "goods": [
-    {"id":"food","name":"Food","base":18,"weight":1,"spoils":true,"desc":"Salt beef, biscuit and dried peas. One ton feeds twenty men for a month."},
-    {"id":"rum","name":"Rum","base":42,"weight":1,"spoils":false,"desc":"The sailor's wage and the tavern's profit."},
-    {"id":"sugar","name":"Sugar","base":55,"weight":1,"spoils":false,"desc":"The white gold of the Antilles."},
-    {"id":"tobacco","name":"Tobacco","base":70,"weight":1,"spoils":false,"desc":"Rolled in Havana, smoked in every port."},
-    {"id":"cocoa","name":"Cocoa","base":85,"weight":1,"spoils":false,"desc":"Bitter beans worth their weight in silver."},
-    {"id":"coffee","name":"Coffee","base":95,"weight":1,"spoils":false,"desc":"A new fashion in the coffee houses of Europe."},
-    {"id":"spices","name":"Spices","base":120,"weight":1,"spoils":false,"desc":"Cloves, pepper and cinnamon from the far Indies."},
-    {"id":"cloth","name":"Cloth","base":110,"weight":1,"spoils":false,"desc":"Bolts of good wool and cheap linen."},
-    {"id":"lumber","name":"Lumber","base":60,"weight":2,"spoils":false,"desc":"Shipwright's timber, always in demand."},
-    {"id":"salt","name":"Salt","base":35,"weight":2,"spoils":false,"desc":"For preserving meat through a long voyage."},
-    {"id":"hides","name":"Hides","base":75,"weight":2,"spoils":false,"desc":"Cured cattle hides from the Main."},
-    {"id":"pearls","name":"Pearls","base":260,"weight":0.3,"spoils":false,"desc":"Little moons from the Margarita beds."},
-    {"id":"silver","name":"Silver","base":360,"weight":0.5,"spoils":false,"desc":"Spanish bars stamped with the royal seal."},
-    {"id":"cannons","name":"Cannons","base":220,"weight":3,"spoils":false,"desc":"Iron guns and powder for the ambitious."},
-    {"id":"guns","name":"Firearms","base":180,"weight":1,"spoils":false,"desc":"Matchlocks and flintlocks, no questions asked."},
-    {"id":"jewels","name":"Jewels","base":500,"weight":0.2,"spoils":false,"desc":"Cut stones from the lost cities of the Main."}
+    {
+      "id": "food",
+      "name": "Food",
+      "base": 18,
+      "weight": 1,
+      "spoils": true,
+      "desc": "Salt beef, biscuit and dried peas. One ton feeds twenty men for a month."
+    },
+    {
+      "id": "rum",
+      "name": "Rum",
+      "base": 42,
+      "weight": 1,
+      "spoils": false,
+      "desc": "The sailor's wage and the tavern's profit."
+    },
+    {
+      "id": "sugar",
+      "name": "Sugar",
+      "base": 55,
+      "weight": 1,
+      "spoils": false,
+      "desc": "The white gold of the Antilles."
+    },
+    {
+      "id": "tobacco",
+      "name": "Tobacco",
+      "base": 70,
+      "weight": 1,
+      "spoils": false,
+      "desc": "Rolled in Havana, smoked in every port."
+    },
+    {
+      "id": "cocoa",
+      "name": "Cocoa",
+      "base": 85,
+      "weight": 1,
+      "spoils": false,
+      "desc": "Bitter beans worth their weight in silver."
+    },
+    {
+      "id": "coffee",
+      "name": "Coffee",
+      "base": 95,
+      "weight": 1,
+      "spoils": false,
+      "desc": "A new fashion in the coffee houses of Europe."
+    },
+    {
+      "id": "spices",
+      "name": "Spices",
+      "base": 120,
+      "weight": 1,
+      "spoils": false,
+      "desc": "Cloves, pepper and cinnamon from the far Indies."
+    },
+    {
+      "id": "cloth",
+      "name": "Cloth",
+      "base": 110,
+      "weight": 1,
+      "spoils": false,
+      "desc": "Bolts of good wool and cheap linen."
+    },
+    {
+      "id": "lumber",
+      "name": "Lumber",
+      "base": 60,
+      "weight": 2,
+      "spoils": false,
+      "desc": "Shipwright's timber, always in demand."
+    },
+    {
+      "id": "salt",
+      "name": "Salt",
+      "base": 35,
+      "weight": 2,
+      "spoils": false,
+      "desc": "For preserving meat through a long voyage."
+    },
+    {
+      "id": "hides",
+      "name": "Hides",
+      "base": 75,
+      "weight": 2,
+      "spoils": false,
+      "desc": "Cured cattle hides from the Main."
+    },
+    {
+      "id": "pearls",
+      "name": "Pearls",
+      "base": 260,
+      "weight": 0.3,
+      "spoils": false,
+      "desc": "Little moons from the Margarita beds."
+    },
+    {
+      "id": "silver",
+      "name": "Silver",
+      "base": 360,
+      "weight": 0.5,
+      "spoils": false,
+      "desc": "Spanish bars stamped with the royal seal."
+    },
+    {
+      "id": "cannons",
+      "name": "Cannons",
+      "base": 220,
+      "weight": 3,
+      "spoils": false,
+      "desc": "Iron guns and powder for the ambitious."
+    },
+    {
+      "id": "guns",
+      "name": "Firearms",
+      "base": 180,
+      "weight": 1,
+      "spoils": false,
+      "desc": "Matchlocks and flintlocks, no questions asked."
+    },
+    {
+      "id": "jewels",
+      "name": "Jewels",
+      "base": 500,
+      "weight": 0.2,
+      "spoils": false,
+      "desc": "Cut stones from the lost cities of the Main."
+    }
   ],
   "items": [
-    {"id":"balanced_sword","name":"Balanced Sword","type":"weapon","price":900,"desc":"A Toledo blade with perfect balance. +15% parry window in duels.","effect":{"parryWindow":0.15}},
-    {"id":"rapier","name":"Fine Rapier","type":"weapon","price":1400,"desc":"Light, quick and elegant. +10% attack speed.","effect":{"attackSpeed":0.1}},
-    {"id":"cutlass","name":"Sailor's Cutlass","type":"weapon","price":300,"desc":"Heavy, reliable, and cheap. +10% damage.","effect":{"damage":0.1}},
-    {"id":"brace_pistols","name":"Brace of Pistols","type":"weapon","price":700,"desc":"Two shots before the blades cross. Unlocks a pistol attack each duel.","effect":{"pistolShots":2}},
-    {"id":"fine_clothes","name":"Fine Clothes","type":"social","price":600,"desc":"Silk and lace enough to pass for a gentleman. +2 charm.","effect":{"charm":2}},
-    {"id":"disguise_moustache","name":"False Moustache","type":"disguise","price":150,"desc":"Absurd, but it works. Lowers suspicion in hostile ports.","effect":{"suspicion":0.15}},
-    {"id":"disguise_monk","name":"Monk's Habit","type":"disguise","price":400,"desc":"A cassock and a bowed head open most doors.","effect":{"suspicion":0.3}},
-    {"id":"violin","name":"Violin","type":"instrument","price":500,"desc":"A sweet tune raises crew morale at sea.","effect":{"morale":4}},
-    {"id":"lute","name":"Lute","type":"instrument","price":450,"desc":"Courtly and charming. Improves dance scores.","effect":{"dance":0.1}},
-    {"id":"drum","name":"Ship's Drum","type":"instrument","price":250,"desc":"Beats the time for boarding and battle. +5% crew fight.","effect":{"crewFight":0.05}},
-    {"id":"spyglass","name":"Spyglass","type":"tool","price":350,"desc":"See sails and shore details twice as far.","effect":{"sight":2}},
-    {"id":"compass","name":"Brass Compass","type":"tool","price":300,"desc":"Never lose your heading. +5% navigation.","effect":{"navigation":0.05}},
-    {"id":"chronometer","name":"Chronometer","type":"tool","price":800,"desc":"Find longitude at sea. Reveals treasure map bearings.","effect":{"treasure":1}},
-    {"id":"lockpicks","name":"Lockpicks","type":"tool","price":200,"desc":"Opens prison cells and strongboxes.","effect":{"lockpick":1}},
-    {"id":"surgeon_kit","name":"Surgeon's Kit","type":"tool","price":550,"desc":"Saws, needles and rum. Heals the crew faster.","effect":{"heal":0.3}},
-    {"id":"grappling_hook","name":"Grappling Hook","type":"tool","price":180,"desc":"Board a ship or climb a wall.","effect":{"board":0.1}},
-    {"id":"grenado","name":"Grenado","type":"weapon","price":120,"desc":"A clay bomb. Stuns a group in boarding actions.","effect":{"stun":1}},
-    {"id":"treasure_map","name":"Treasure Map","type":"map","price":0,"desc":"A scrap of vellum showing where something was buried."},
-    {"id":"map_fragment","name":"Map Fragment","type":"map","price":0,"desc":"One third of the way to a lost city."},
-    {"id":"lost_artifact","name":"Lost City Artifact","type":"treasure","price":2500,"desc":"A jade mask from a city the priests will not name."},
-    {"id":"copper_plating","name":"Copper Plating","type":"upgrade","price":2200,"desc":"Sheathing that resists worms and fouling. +15% speed.","effect":{"speed":0.15}},
-    {"id":"cotton_sails","name":"Cotton Sails","type":"upgrade","price":1600,"desc":"Light canvas that catches every breath. +10% speed.","effect":{"speed":0.1}},
-    {"id":"bronze_cannons","name":"Bronze Cannons","type":"upgrade","price":2800,"desc":"Lighter and truer than iron. +15% reload speed.","effect":{"reload":0.15}},
-    {"id":"iron_scuppers","name":"Iron Scuppers","type":"upgrade","price":900,"desc":"Faster deck drainage. -20% flooding.","effect":{"flooding":0.2}},
-    {"id":"triple_hammocks","name":"Triple Hammocks","type":"upgrade","price":700,"desc":"Cram more hands aboard. +20% crew capacity.","effect":{"crewCap":0.2}},
-    {"id":"powder_keg","name":"Fine Powder","type":"upgrade","price":1000,"desc":"Corned powder that burns clean. +10% damage.","effect":{"damage":0.1}},
-    {"id":"parrot","name":"Parrot","type":"curio","price":300,"desc":"It repeats what it hears, including your secrets. +1 charm."},
-    {"id":"jade_mask","name":"Jade Mask","type":"treasure","price":3200,"desc":"The death mask of a Maya king. The priests want it back."}
+    {
+      "id": "balanced_sword",
+      "name": "Balanced Sword",
+      "type": "weapon",
+      "price": 2400,
+      "desc": "A Toledo swept-hilt blade with perfect balance. Generous parry timing, swift ripostes and a touch more reach.",
+      "effect": {
+        "parryWindow": 0.18,
+        "attackSpeed": 0.05,
+        "damage": 0.08
+      },
+      "weaponType": "sword",
+      "family": "swept",
+      "rarity": "rare",
+      "stats": {
+        "damage": 0.08,
+        "attackSpeed": 0.05,
+        "parryWindow": 0.18,
+        "reach": 1.15
+      }
+    },
+    {
+      "id": "rapier",
+      "name": "Fine Rapier",
+      "type": "weapon",
+      "price": 1400,
+      "desc": "A long cup-hilt rapier. Fast, elegant and forgiving in the parry; lighter damage but superb reach.",
+      "effect": {
+        "attackSpeed": 0.16,
+        "parryWindow": 0.08
+      },
+      "weaponType": "sword",
+      "family": "rapier",
+      "rarity": "uncommon",
+      "stats": {
+        "damage": 0.04,
+        "attackSpeed": 0.16,
+        "parryWindow": 0.08,
+        "reach": 1.35
+      }
+    },
+    {
+      "id": "cutlass",
+      "name": "Sailor's Cutlass",
+      "type": "weapon",
+      "price": 300,
+      "desc": "Heavy, reliable and cheap. A curved hacking blade with a brass knuckle bow. +12% damage.",
+      "effect": {
+        "damage": 0.12
+      },
+      "weaponType": "sword",
+      "family": "cutlass",
+      "rarity": "common",
+      "stats": {
+        "damage": 0.12,
+        "attackSpeed": 0.0,
+        "parryWindow": 0.02,
+        "reach": 1.05
+      }
+    },
+    {
+      "id": "smallsword",
+      "name": "Gentleman's Smallsword",
+      "type": "weapon",
+      "weaponType": "sword",
+      "family": "smallsword",
+      "rarity": "rare",
+      "price": 1900,
+      "desc": "A courtly smallsword with a gilded guard. Blisteringly quick, fine for parrying and worth a second glance in any ballroom. +2 charm when equipped.",
+      "effect": {
+        "attackSpeed": 0.18,
+        "parryWindow": 0.2,
+        "charm": 2
+      },
+      "stats": {
+        "damage": 0.04,
+        "attackSpeed": 0.18,
+        "parryWindow": 0.2,
+        "reach": 1.0
+      }
+    },
+    {
+      "id": "broadsword",
+      "name": "Highland Broadsword",
+      "type": "weapon",
+      "weaponType": "sword",
+      "family": "broadsword",
+      "rarity": "rare",
+      "price": 1700,
+      "desc": "A basket-hilted broadsword built for the press of a boarding deck. Crushing damage and heavy stagger, at the cost of speed.",
+      "effect": {
+        "damage": 0.28,
+        "stagger": 0.3
+      },
+      "stats": {
+        "damage": 0.28,
+        "attackSpeed": -0.12,
+        "parryWindow": 0.04,
+        "stagger": 0.3,
+        "reach": 1.1
+      }
+    },
+    {
+      "id": "boarding_axe",
+      "name": "Boarding Axe",
+      "type": "weapon",
+      "weaponType": "sword",
+      "family": "boarding_axe",
+      "rarity": "uncommon",
+      "price": 850,
+      "desc": "A sailor's hatchet with a spike and a bearded edge. Short reach, brutal stagger and cheap enough for a prize crew.",
+      "effect": {
+        "damage": 0.22,
+        "stagger": 0.4
+      },
+      "stats": {
+        "damage": 0.22,
+        "attackSpeed": -0.06,
+        "parryWindow": 0.0,
+        "stagger": 0.4,
+        "reach": 0.95
+      }
+    },
+    {
+      "id": "flintlock_pistol",
+      "name": "Sea Service Flintlock",
+      "type": "weapon",
+      "weaponType": "firearm",
+      "family": "pistol",
+      "rarity": "common",
+      "price": 480,
+      "desc": "A plain brass-barrelled flintlock pistol issued to the fleet. One reliable shot, quick to reload.",
+      "effect": {
+        "pistolShots": 1,
+        "pistolDamage": 0.12
+      },
+      "stats": {
+        "damage": 0.12,
+        "shots": 1,
+        "reload": 1.2,
+        "range": 16,
+        "spread": 0.022
+      }
+    },
+    {
+      "id": "matchlock_pistol",
+      "name": "Matchlock Pistol",
+      "type": "weapon",
+      "weaponType": "firearm",
+      "family": "pistol",
+      "rarity": "uncommon",
+      "price": 340,
+      "desc": "An older matchlock with a glowing slow-match. Slow to reload and loose of aim, but cheap and hard-hitting at close quarters.",
+      "effect": {
+        "pistolShots": 1,
+        "pistolDamage": 0.16
+      },
+      "stats": {
+        "damage": 0.16,
+        "shots": 1,
+        "reload": 2.2,
+        "range": 12,
+        "spread": 0.055
+      }
+    },
+    {
+      "id": "duelling_pistol",
+      "name": "Duelling Pistol",
+      "type": "weapon",
+      "weaponType": "firearm",
+      "family": "pistol",
+      "rarity": "rare",
+      "price": 1650,
+      "desc": "A long-barrelled duelling piece with a hair trigger and gilt inlay. One shot, deadly accurate and hard-hitting.",
+      "effect": {
+        "pistolShots": 1,
+        "pistolDamage": 0.36
+      },
+      "stats": {
+        "damage": 0.36,
+        "shots": 1,
+        "reload": 1.35,
+        "range": 22,
+        "spread": 0.008
+      }
+    },
+    {
+      "id": "blunderbuss",
+      "name": "Blunderbuss",
+      "type": "weapon",
+      "weaponType": "firearm",
+      "family": "long_gun",
+      "rarity": "uncommon",
+      "price": 1150,
+      "desc": "A flared-muzzle scattergun. Devastating across a crowded deck and staggers whoever survives; nearly useless at range.",
+      "effect": {
+        "pistolShots": 1,
+        "pistolDamage": 0.42,
+        "stagger": 0.8
+      },
+      "stats": {
+        "damage": 0.42,
+        "shots": 1,
+        "reload": 1.8,
+        "range": 8,
+        "spread": 0.19,
+        "stagger": 0.8
+      }
+    },
+    {
+      "id": "musket",
+      "name": "Sea Musket",
+      "type": "weapon",
+      "weaponType": "firearm",
+      "family": "long_gun",
+      "rarity": "uncommon",
+      "price": 1300,
+      "desc": "A long sea-service musket. Slow to load, but it reaches across a plaza and hits like a cannonball.",
+      "effect": {
+        "pistolShots": 1,
+        "pistolDamage": 0.5
+      },
+      "stats": {
+        "damage": 0.5,
+        "shots": 1,
+        "reload": 2.4,
+        "range": 34,
+        "spread": 0.015
+      }
+    },
+    {
+      "id": "carbine",
+      "name": "Dragoon Carbine",
+      "type": "weapon",
+      "weaponType": "firearm",
+      "family": "long_gun",
+      "rarity": "rare",
+      "price": 1850,
+      "desc": "A shortened dragoon carbine with a sliding bayonet lug. Handy on foot and shipboard, with a soldier's accuracy.",
+      "effect": {
+        "pistolShots": 1,
+        "pistolDamage": 0.38
+      },
+      "stats": {
+        "damage": 0.38,
+        "shots": 1,
+        "reload": 1.7,
+        "range": 26,
+        "spread": 0.024
+      }
+    },
+    {
+      "id": "brace_pistols",
+      "name": "Brace of Pistols",
+      "type": "weapon",
+      "price": 1500,
+      "desc": "A matched pair of silver-inlaid flintlocks. Two shots before the blades cross, each hitting harder than a sea-service piece.",
+      "effect": {
+        "pistolShots": 2,
+        "pistolDamage": 0.22
+      },
+      "weaponType": "firearm",
+      "family": "pistol",
+      "rarity": "rare",
+      "stats": {
+        "damage": 0.22,
+        "shots": 2,
+        "reload": 1.55,
+        "range": 16,
+        "spread": 0.025
+      }
+    },
+    {
+      "id": "fine_clothes",
+      "name": "Fine Clothes",
+      "type": "social",
+      "price": 600,
+      "desc": "Silk and lace enough to pass for a gentleman. +2 charm.",
+      "effect": {
+        "charm": 2
+      }
+    },
+    {
+      "id": "disguise_moustache",
+      "name": "False Moustache",
+      "type": "disguise",
+      "price": 150,
+      "desc": "Absurd, but it works. Lowers suspicion in hostile ports.",
+      "effect": {
+        "suspicion": 0.15
+      }
+    },
+    {
+      "id": "disguise_monk",
+      "name": "Monk's Habit",
+      "type": "disguise",
+      "price": 400,
+      "desc": "A cassock and a bowed head open most doors.",
+      "effect": {
+        "suspicion": 0.3
+      }
+    },
+    {
+      "id": "violin",
+      "name": "Violin",
+      "type": "instrument",
+      "price": 500,
+      "desc": "A sweet tune raises crew morale at sea.",
+      "effect": {
+        "morale": 4
+      }
+    },
+    {
+      "id": "lute",
+      "name": "Lute",
+      "type": "instrument",
+      "price": 450,
+      "desc": "Courtly and charming. Improves dance scores.",
+      "effect": {
+        "dance": 0.1
+      }
+    },
+    {
+      "id": "drum",
+      "name": "Ship's Drum",
+      "type": "instrument",
+      "price": 250,
+      "desc": "Beats the time for boarding and battle. +5% crew fight.",
+      "effect": {
+        "crewFight": 0.05
+      }
+    },
+    {
+      "id": "spyglass",
+      "name": "Spyglass",
+      "type": "tool",
+      "price": 350,
+      "desc": "See sails and shore details twice as far.",
+      "effect": {
+        "sight": 2
+      }
+    },
+    {
+      "id": "compass",
+      "name": "Brass Compass",
+      "type": "tool",
+      "price": 300,
+      "desc": "Never lose your heading. +5% navigation.",
+      "effect": {
+        "navigation": 0.05
+      }
+    },
+    {
+      "id": "chronometer",
+      "name": "Chronometer",
+      "type": "tool",
+      "price": 800,
+      "desc": "Find longitude at sea. Reveals treasure map bearings.",
+      "effect": {
+        "treasure": 1
+      }
+    },
+    {
+      "id": "lockpicks",
+      "name": "Lockpicks",
+      "type": "tool",
+      "price": 200,
+      "desc": "Opens prison cells and strongboxes.",
+      "effect": {
+        "lockpick": 1
+      }
+    },
+    {
+      "id": "surgeon_kit",
+      "name": "Surgeon's Kit",
+      "type": "tool",
+      "price": 550,
+      "desc": "Saws, needles and rum. Heals the crew faster.",
+      "effect": {
+        "heal": 0.3
+      }
+    },
+    {
+      "id": "grappling_hook",
+      "name": "Grappling Hook",
+      "type": "tool",
+      "price": 180,
+      "desc": "Board a ship or climb a wall.",
+      "effect": {
+        "board": 0.1
+      }
+    },
+    {
+      "id": "grenado",
+      "name": "Grenado",
+      "type": "weapon",
+      "price": 120,
+      "desc": "A clay bomb. Stuns a group in boarding actions.",
+      "effect": {
+        "stun": 1
+      }
+    },
+    {
+      "id": "treasure_map",
+      "name": "Treasure Map",
+      "type": "map",
+      "price": 0,
+      "desc": "A scrap of vellum showing where something was buried."
+    },
+    {
+      "id": "map_fragment",
+      "name": "Map Fragment",
+      "type": "map",
+      "price": 0,
+      "desc": "One third of the way to a lost city."
+    },
+    {
+      "id": "lost_artifact",
+      "name": "Lost City Artifact",
+      "type": "treasure",
+      "price": 2500,
+      "desc": "A jade mask from a city the priests will not name."
+    },
+    {
+      "id": "copper_plating",
+      "name": "Copper Plating",
+      "type": "upgrade",
+      "price": 2200,
+      "desc": "Sheathing that resists worms and fouling. +15% speed.",
+      "effect": {
+        "speed": 0.15
+      }
+    },
+    {
+      "id": "cotton_sails",
+      "name": "Cotton Sails",
+      "type": "upgrade",
+      "price": 1600,
+      "desc": "Light canvas that catches every breath. +10% speed.",
+      "effect": {
+        "speed": 0.1
+      }
+    },
+    {
+      "id": "bronze_cannons",
+      "name": "Bronze Cannons",
+      "type": "upgrade",
+      "price": 2800,
+      "desc": "Lighter and truer than iron. +15% reload speed.",
+      "effect": {
+        "reload": 0.15
+      }
+    },
+    {
+      "id": "iron_scuppers",
+      "name": "Iron Scuppers",
+      "type": "upgrade",
+      "price": 900,
+      "desc": "Faster deck drainage. -20% flooding.",
+      "effect": {
+        "flooding": 0.2
+      }
+    },
+    {
+      "id": "triple_hammocks",
+      "name": "Triple Hammocks",
+      "type": "upgrade",
+      "price": 700,
+      "desc": "Cram more hands aboard. +20% crew capacity.",
+      "effect": {
+        "crewCap": 0.2
+      }
+    },
+    {
+      "id": "powder_keg",
+      "name": "Fine Powder",
+      "type": "upgrade",
+      "price": 1000,
+      "desc": "Corned powder that burns clean. +10% damage.",
+      "effect": {
+        "damage": 0.1
+      }
+    },
+    {
+      "id": "parrot",
+      "name": "Parrot",
+      "type": "curio",
+      "price": 300,
+      "desc": "It repeats what it hears, including your secrets. +1 charm."
+    },
+    {
+      "id": "jade_mask",
+      "name": "Jade Mask",
+      "type": "treasure",
+      "price": 3200,
+      "desc": "The death mask of a Maya king. The priests want it back."
+    }
   ]
 }
