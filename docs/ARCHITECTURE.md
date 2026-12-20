@@ -91,9 +91,13 @@ core simulation uses explicit arrays for predictable save/load.
   (`public/assets/quaternius`: 4 rigged outfits — authored as single-mesh GLBs
   from the Quaternius parts with Blender 5.2.6 LTS — UAL1/UAL2 = 85 clips,
   15 nature + 3 CommonTree glTF + 14 animal + 11 prop models) once into Babylon
-  asset containers. `loadModel` handles both `.glb` and `.gltf`. Static instances
-  are converted to shared-geometry clones so the town merger can collapse them;
-  UAL clips are retargeted per skeleton by bone name (all 65 bones match).
+  asset containers. `loadModel` handles both `.glb` and `.gltf`; identical PBR
+  model materials are deduplicated by signature (e.g. the three CommonTree
+  glTFs share one bark/leaf material). Static instances are converted to
+  shared-geometry clones so the town merger can collapse them. UAL master clips
+  drop their 65 constant scale + 63 non-root translation tracks on load, and
+  `retargetClip` keeps only the 65 bone rotations + root/pelvis positions (67
+  tracks/rig) by bone name (all 65 bones match).
 * **`render/character.js`** — rigged Quaternius characters with layered
   procedural period gear (tricornes, coats, gowns, sashes, scabbards, belts),
   an animation state machine (idle/walk/run/sprint/talk, sword draw & combos,
@@ -101,6 +105,10 @@ core simulation uses explicit arrays for predictable save/load.
   plus a procedural primitive fallback for low quality / missing assets.
   `createFirstPersonRig` builds the camera-parented sleeves, gloved hands and
   weapon view. `consolidateGear` merges bone-attached gear per material.
+  `setAnimationActive(false/true)` stops dormant groups (removing their
+  animatables from the scene) and resumes with `play()`, used for prewarm/duel
+  placeholders, hidden ship crew and town animation LOD (nearest 5 rigged NPCs
+  on high / 3 on medium plus the player; inactive crowd freezes in place).
 * **`render/weapons.js`** — distinct procedural meshes for every sword family
   (cutlass, rapier, smallsword, broadsword, boarding axe, swept-hilt) and
   firearm family (flintlock/matchlock/duelling/brace pistols, blunderbuss,
@@ -112,9 +120,11 @@ core simulation uses explicit arrays for predictable save/load.
 * **`render/port.js`** — enhanced topography (town plateau, carved harbour
   inlet, rolling hill ring, dunes, beaches, seabed), harbour quays/ramps,
   lush Quaternius palms, CommonTree broadleaf trees, bamboo, ferns, bushes and
-  rocks; merged static geometry grouped by shared material object
-  (`material.uniqueId`, with dynamic characters/fauna/banners opting out);
-  cached colour-only decorative materials; and a living town built from
+  rocks; merged static geometry grouped by shared material object or into
+  vertex-coloured batches whose albedo is baked idempotently into a colour
+  buffer and drawn with a fresh shared white material (walls/roofs, produce,
+  rope, pennants, low props) — **29 merged static meshes** on high/medium, 18
+  on low; cached colour-only decorative materials; and a living town built from
   `sim/towns.js`: ambient roles, nation uniforms, dress tiers, stalls,
   lanterns, bunting/banners, barricades, boarded windows, puddles, rubble and
   key NPCs. Town profile signature changes (conquest, wealth, war, blockade,
@@ -201,27 +211,42 @@ Quality is chosen from the measured frame time (48/58 FPS thresholds) and scales
 render resolution, fog, glow and shadow use, and the gauntlet content load.
 The gauntlet was tuned against a real **AMD Radeon RX 590** at 1920×1080
 (`scripts/gpu-gauntlet-benchmark.mjs`, WebGPU + WebGL2, `docs/qa/`):
-- Each outfit is a Blender-joined single skinned mesh, cutting skinned parts per
-  character from 4–10 to 1; this was the largest single character draw-call win.
-- Visible rigged population caps scale by preset while the simulation roster is
-  unchanged: high 13 crowd + 5 guards, medium 9 + 4, low 6 + 2, proportional to
-  wealth/defence so rich > poor remains visible. All town NPCs use minimal gear;
-  small non-skinned gear sub-meshes are hidden beyond 12 m (high) / 10 m
-  (medium); low uses static merged procedural townsfolk.
-- Static town geometry merges by shared material object into 44–62 meshes
-  (characters, fauna and waving banners opt out); Quaternius static instances
-  become shared-geometry clones; colour-only decorative materials are cached;
-  only the current town is enabled; town visual state is cached and rebuilt only
-  when the profile signature changes; the docked flagship is hidden ashore.
-- Ocean FFT runs at 30 Hz; generated textures are cached; the bench script pins
-  the quality controller per sample and waits for first-entry GI/material
-  pipelines before steady-state measurement.
-Measured RX 590 results: sea high ~59.5–59.7 fps; high town 58.5 fps WebGL2
-(p99 20.3 ms) and 51.6 fps WebGPU (p99 44.6 ms); medium town ~56.7–56.9 fps;
-low town 55.4–60 fps. The WebGPU high town/first-person p99 outliers remain a
-known gap. Headless SwiftShader is ~1 fps and is used only for correctness,
-scaling and fixed-camera screenshots. Exact tables and gaps are in
-`GAUNTLET-REPORT.md` and `docs/COMPLETION.md`.
+- Each outfit is a Blender-joined single skinned mesh (4–10 skinned parts → 1).
+- Animation cost: UAL clips keep 67 channels/rig (65 rotations + root/pelvis
+  translation); prewarmed, hidden-duel and docked-ship crew rigs stop their
+  animatables; only the nearest 5 (high) / 3 (medium) townsfolk animate (far
+  crowd/guards freeze in place). Low uses static merged procedural townsfolk.
+- Rendering: static town merging by material object or vertex-coloured batches
+  yields 29 merged meshes at high/medium (18 at low); colour-only materials are
+  cached; GlowLayer is excluded by default and includes only emissive meshes
+  (lanterns/windows/banners/muzzle flashes/gallery glass); town gear sub-meshes
+  LOD at 7 m (high) / 5 m (medium); visible rigged caps are high 10 crowd + 4
+  guards, medium 8 + 3, low 6 + 2 (proportional to wealth/defence).
+- Runtime: the GI probe detaches town materials while rendering its six cube
+  faces and reattaches after capture (no feedback loop/races on WebGL2 or
+  WebGPU); sun/hemisphere light updates run on a 0.2 s cadence while shadow
+  position tracks the camera; ImageProcessing exposure/contrast stay at the
+  scene's golden-hour grade; ocean FFT textures update at 20 Hz with cached
+  island uniforms; HUD DOM writes are cached by signature and the minimap
+  redraws at ~10 Hz; only the current town is enabled and cached until its
+  profile signature changes; the docked flagship/crew is hidden/paused ashore.
+- Benchmarks pin the quality controller per sample, discard a 1.2 s warmup
+  window, sample 3.5–5 s, require `fps >= 58 && p95 <= 19 ms` on every sample,
+  and exit non-zero on failure.
+
+Measured RX 590 results (both backends PASS, `failedSamples: []`, 0 errors):
+- WebGPU: sea high 59.7 fps; high town 60.0 fps (avg 16.67 ms, p95 16.8 ms,
+  max 27.6 ms); first-person cutlass high 59.6 fps (p95 16.8, max 48.6);
+  medium town 60.0 fps; low town 60.0 fps; sea medium 60.0 fps.
+- WebGL2: sea high 60.0 fps; high town 60.0 fps (avg 16.67 ms, p95 16.8 ms,
+  max 22.0 ms); first-person cutlass high 60.0 fps (p95 16.8, max 26.6);
+  medium town 60.0 fps; low town 60.0 fps; sea medium 60.0 fps.
+The town high sample has 7 fixed NPCs, 10 crowd, 4 guards, 29 merged static
+meshes, 7 m gear LOD, 11 fauna kinds, and a GI probe bound to 96 (WebGPU) / 92
+(WebGL2) materials. Headless SwiftShader is ~0.5–1.4 fps and is used only for
+correctness, scaling and fixed-camera screenshots. Exact tables, warmup method
+and residual qualitative gaps are in `GAUNTLET-REPORT.md` and
+`docs/COMPLETION.md`.
 
 ## Extending
 

@@ -8,13 +8,22 @@ third-person open-world adventure look while keeping the Sid Meier's Pirates!
 simulation, saves and modes intact. All visual additions are original or
 Quaternius CC0 (see `CREDITS.md`); no Ubisoft or CC-BY assets are included.
 
-A second pass used **Blender 5.2.6 LTS** (`blender --background --python`) to
-join the multi-part Quaternius outfit meshes into single-mesh skinned GLBs,
-added leafy **CommonTree** broadleaf trees, cut town draw calls with
-per-preset caps / gear LOD / material caching / shared-material merging, and
-finally **benchmarked the build on real GPU hardware** (AMD Radeon RX 590,
-1920×1080, WebGPU + WebGL2) instead of leaving performance at SwiftShader-only
-estimates.
+Successive passes built on the first playable version:
+1. **Content pass** — rigged Quaternius CC0 characters and UAL animation state
+   machine, first/third-person captain on foot, 13-weapon period armoury with
+   save persistence, living wealth/defence/war/allegiance towns, lush
+   flora/fauna/topography, upgraded hero and AI ships.
+2. **Blender-joined outfits + CommonTree pass** — **Blender 5.2.6 LTS**
+   (`blender --background --python`) joined the multi-part Quaternius outfit
+   meshes into single-mesh skinned GLBs; added leafy CommonTree assets; added
+   town gear LOD/material merging; hardware benchmarking was introduced.
+3. **60 fps lock pass (current)** — profiled and removed the real 1080p town
+   costs: animation-channel/keyframe bloat and offscreen animation ticking,
+   per-frame GlowLayer scene re-rendering, GI-probe feedback/attach races,
+   dynamic exposure grade churn, static-material draw calls, sky light churn,
+   ocean texture cadence and per-frame HUD/minimap DOM churn. The final
+   hardware benchmarks pass every sample on **WebGPU and WebGL2** at
+   1920×1080 (60.0 / 59.6+ fps, p95 16.8 ms).
 
 ## Commits
 
@@ -25,10 +34,12 @@ estimates.
 | `e8a6410` | `feat(ships): upgrade hero and AI ship models and set pieces` — detailed hero ship builder (hull, sail plans, guns, stern gallery, rigging/ratlines, flags, lanterns, props, rigged crew), upgraded AI ships, richer ballroom/ruin/dig scenes |
 | `82c68cc` | `feat(on-foot): add first/third-person captain, combat and armory UI` — orbit/first-person camera with collision, movement/building/water collision, sword/firearm draw/use/reload, muzzle FX, armoury UI, HUD on-foot line, floating-gear/GI fixes, land-battle on-foot captain + rigged squads, README |
 | `859ad15` | `test(gauntlet): verify on-foot, weapons, towns, fauna, ships with 1080p shots` — gauntlet browser check, screenshot/perf harnesses, e2e gauntlet section, QA JSON, 1080p screenshots + before/after sheets |
-| `5046c34` | `docs(gauntlet): record architecture, verification, performance and remaining gaps` — first-pass architecture/completion/report write-up |
+| `5046c34` | `docs(gauntlet): record architecture, verification, performance and remaining gaps` |
 | `1d36cb5` | `chore(gauntlet): align screenshot harness default URL and report note` |
-| `d2c33d4` | `perf(gauntlet): join outfits in Blender, add common trees and town LOD` — Blender-joined outfit GLBs, CommonTree assets + licence, town caps / gear LOD / material cache / merge-by-material, docked flagship hidden ashore, debug duel-finish helper, hardware WebGPU/WebGL2 benchmark script, credits/tests updated |
-| final docs commit | `docs(gauntlet): refresh 1080p evidence, hardware benchmarks and report` — this report, architecture/completion updates, refreshed SwiftShader screenshots, hardware port captures, QA JSON including hardware benchmarks |
+| `d2c33d4` | `perf(gauntlet): join outfits in Blender, add common trees and town LOD` — Blender-joined outfit GLBs, CommonTree assets + licence, initial caps/gear LOD/material cache, docked flagship hidden ashore, deterministic debug duel finish, hardware benchmark script |
+| `30ca935` | `docs(gauntlet): refresh 1080p evidence, hardware benchmarks and report` — refreshed SwiftShader screenshots, first hardware benchmark evidence and docs |
+| `52b1c58` | `perf(gauntlet): lock 60 fps hardware targets with render and animation LOD` — 67-channel animation retarget, animation LOD/pause, prewarm/duel/ship crew animation stop, vertex-coloured static batches (29 meshes) with idempotent colour bake, shared model-material dedup, emissive-only GlowLayer, GI probe detach/capture/attach, static IP grade + throttled sky lights, 20 Hz ocean texture, cached HUD + 10 Hz minimap, benchmark warmup + enforced 58 fps/p95 19 ms thresholds |
+| final docs commit | `docs(gauntlet): record locked 60 fps hardware evidence` — this report, architecture/completion updates, refreshed screenshots, GPU shots and QA JSON |
 
 ## What changed against the brief
 
@@ -50,31 +61,39 @@ estimates.
   are remappable and unit-tested.
 - Persistence: first/third-person view, camera yaw/position and drawn weapon
   are saved/restored in `state.view`.
-- The docked flagship model is hidden while exploring ashore (restored for
-  duels/boarding and on leaving port), so it no longer overlaps the town view
-  or spends draw calls at the quay.
+- The docked flagship (and its rigged crew) is hidden/paused while exploring
+  ashore, restored for duels/boarding and on leaving port.
 
 ### 2. Rigged characters and animation
 - Quaternius CC0 outfits (`Male/Female Peasant`, `Male/Female Ranger`) and the
   Universal Animation Library 1 & 2 (85 in-place clips) are loaded once in
   `src/render/assets.js`. Both libraries share the 65-bone outfit skeleton;
-  clips are retargeted per character by bone name (unit test verifies every
-  clip used exists in the shipped GLBs and all 65 bones match).
-- **Blender-joined outfits (second pass):** each outfit was imported into
-  Blender 5.2.6 LTS, its 5/10 skinned parts joined into a single mesh object,
-  and exported as one GLB preserving the 65-joint skin and the three embedded
-  CC0 textures. Each character is now one skinned mesh (one or two primitives)
-  instead of 4–10 skinned parts. `tests/immersion.test.js` asserts the one-skin,
-  65-joint, single-mesh, ≥3-image structure for every outfit.
+  clips are retargeted per character by bone name.
+- **Blender-joined outfits:** each outfit was imported into Blender 5.2.6 LTS,
+  its 5/10 skinned parts joined into a single mesh object, and exported as one
+  GLB preserving the 65-joint skin and the three embedded CC0 textures. Each
+  character is one skinned mesh (one or two primitives) instead of 4–10.
+- **67-channel animation retarget:** mastered UAL clips carry 195 tracks per rig
+  (65 rotations + 65 positions + 65 scales). Scaling is constant and only
+  root/pelvis translation carries body motion, so `retargetClip` keeps the 65
+  bone rotations plus root/pelvis positions (67 tracks) and strips the other
+  128 constant tracks from both the master groups and retargeted clips. The
+  skeletal pose/motion is preserved; keyframe-object retention and per-frame
+  interpolation garbage drop ~3×.
 - `ANIM_STATES` covers idle, walk, run, sprint, talk, sit, crouch, sword draw,
   three-hit sword combo, heavy/combo strings, parry, block, feint, hit, death,
   pistol aim/idle/fire/reload, kick, dodge (roll), dance, cheer, pick-up, farm
   harvest/plant, chopping, fixing, carrying, lantern/torch, push, folded arms,
   rail lean, drink and swim.
-- Hero characters use UAL `AnimationGroup`s cloned with retargeting; crowd
-  characters run the same state machine with minimal period gear on medium/low
-  for performance. Quality `low` falls back to static procedural characters
-  for town NPCs (the player captain on foot keeps the rigged body).
+- **Animation LOD / sleep:** `setAnimationActive(active)` stops dormant
+  AnimationGroups (removing their animatables from the scene) and resumes via
+  `play()`; paused/inactive rigs fire no keyframe interpolation. Prewarmed
+  showcase characters, prewarmed duel bodies (while hidden), hidden ship crew
+  and far/offscreen townsfolk are asleep. In towns the nearest **5 (high) / 3
+  (medium)** rigged NPCs are animated at a time (plus the player); far crowd
+  and guards freeze in place instead of sliding until the camera approaches.
+  Low quality uses static merged procedural townsfolk; player/duel/boarding
+  characters remain fully animated.
 - Layered period garments are original procedural geometry attached to bones:
   tricornes/bicornes/bandanas/straw/caps/feathered hats, coats with skirt,
   lapels, cuffs and brass buttons, gowns with stomacher/flounce/bows, sashes,
@@ -133,13 +152,17 @@ estimates.
   shore; gulls circle overhead; sea life patrols and leaps beyond the harbour;
   an open-sea pod escorts the flagship with leaping dolphins, shark/manta,
   whale and gulls. Species counts follow the town profile.
-- Performance: static town geometry is merged by the actual material object
-  (`material.uniqueId`), so palms/ferns/town props from the same source
-  container collapse into shared-material merged meshes (44–62 merged meshes
-  depending on preset/visibility). Untextured decorative materials are cached
-  by colour. Quaternius static instances are converted to shared-geometry
-  clones before merging; the current town is enabled alone and cached until its
-  profile signature changes.
+- **Static batching (60 fps pass):** model materials are deduplicated by PBR
+  signature (three CommonTree glTFs now share one bark/leaf material). Town
+  static geometry merges by shared material or into vertex-coloured batches
+  whose albedo colour is baked into a colour buffer and rendered by a fresh
+  shared white material (building walls/roofs, produce, rope, pennants, low
+  props). Colour baking is written idempotently so cloned shared geometry
+  reused across ports/rebuilds is not multiplied twice (verified rich vs poor
+  Havana after Tortuga). Result: **29 merged static meshes** on high/medium
+  (was 62 before material/vertex batching; 56 after dedup) and 18 on low;
+  colour-only decorative materials are cached by colour. Original meshes are
+  disposed after merging and generated materials are disposed with the town.
 
 ### 5. Living towns and cities
 - `src/sim/towns.js` deterministically converts live port state into a profile:
@@ -160,13 +183,13 @@ estimates.
 - `buildPortVisuals` consumes the profile for materials, stalls, lights,
   populations, fauna and props. `Game.getPortVisual` compares profile
   signatures and rebuilds the town when simulation state changes.
-- **Draw-call budget (second pass):** visible rigged population caps scale by
-  preset while the simulation roster/profile is unchanged: high 13 crowd + 5
-  guards, medium 9 + 4, low 6 + 2 (proportional to town wealth/defence so rich
-  > poor remains visible on every preset). Town NPCs use minimal gear; small
-  non-skinned gear sub-meshes on rigged townsfolk are hidden beyond 12 m (high)
-  / 10 m (medium) on a 0.3 s LOD clock, keeping bodies, dress colour and
-  animation. Low uses static merged procedural characters for townsfolk.
+- **Draw-call/CPU budget:** visible rigged population caps scale by preset
+  while the simulation roster/profile is unchanged: high **10 crowd + 4
+  guards**, medium **8 + 3**, low **6 + 2** (proportional to town wealth/
+  defence so rich > poor remains visible on every preset). Town NPCs use
+  minimal gear; small non-skinned gear sub-meshes are hidden beyond 7 m (high)
+  / 5 m (medium) on a 0.3 s LOD clock. Animated rigs are limited to the nearest
+  5 / 3 (high/medium); others sleep/freeze until the player approaches.
 - QA verifies rich vs poor visible differences in the browser (crowd, guards,
   stalls, lanterns, dress, fauna, traits) and unit tests cover all 53
   settlements plus each driver.
@@ -188,16 +211,32 @@ estimates.
   crew/hatches for the fight and restores crew after. All seven representative
   classes (war canoe → first rate) are built in QA.
 
-### 7. Overall look/polish
+### 7. Overall look/polish and frame-time work
 - Golden-hour captures with high preset, glowing windows/lanterns, quays,
   bunting/banners, crowds in period dress, rigged fauna, lush palms/ferns and
-  now leafy broadleaf trees, hills/sea, refined ships and close-up cast.
-- Runtime GI probe was fixed to avoid sampling its own cube target during
-  capture (no feedback-loop warnings; binds ~136–140 town materials after
-  capture in the final benchmark runs).
-- Sea/island/town/duel/ship/armoury/poor-vs-rich/fauna/GPU screenshots are in
-  `docs/screenshots/gauntlet-*.png` with before/after sheets from the previous
-  `look-pass` baseline.
+  leafy broadleaf trees, hills/sea, refined ships and close-up cast.
+- **GlowLayer:** instead of re-rendering the whole scene into its glow target
+  every frame (~1.5 ms), it is `excludedByDefault` and only lit materials
+  (lantern/window merged meshes, emissive banners, muzzle flashes, gallery
+  glass) are added by a material-change observer. Bloom remains; the glow pass
+  draws a handful of meshes.
+- **GI probe:** during the probe's own six-face capture town materials detach
+  from the probe cube (using their original IBL) and reattach after the cube
+  completes. This removes the WebGPU usage-feedback loop and WebGL2 framebuffer
+  feedback warnings deterministically, independent of first-frame pipeline
+  compile speed. Nightly refreshes use the same detach/capture/attach path.
+- **Sky/lighting:** sun/hemisphere colour/direction refresh at 0.2 s cadence
+  (camera-tracked shadow position every frame), and `ImageProcessingConfiguration`
+  exposure/contrast stay at the scene's golden-hour grade instead of marking
+  every PBR sub-mesh dirty at each sun-angle bucket. Sky/ocean/fog/light
+  intensities still darken at dusk/night.
+- **Ocean/UI:** FFT texture updates at 20 Hz (was 30 Hz) and island uniforms are
+  cached until `setIslands`; HUD DOM writes are cached by value signature and
+  the minimap redraws at ~10 Hz when the player moves/turns.
+- Screenshots: sea/island/town/duel/ship/armoury/poor-vs-rich/fauna/GPU shots
+  are in `docs/screenshots/gauntlet-*.png` with before/after sheets from the
+  previous `look-pass` baseline; the rich/poor Havana shots were regenerated
+  after the idempotent colour-bake fix.
 
 ## Blender / asset-authoring notes
 
@@ -229,38 +268,41 @@ texture kept PNG, with the licence copied to
 ## Verification (final runs, this worktree)
 
 Environment: headless Chromium (`chromium-1234` for SwiftShader harnesses;
-`chromium-1255` with Vulkan/WebGPU flags for hardware benchmark), Playwright
-Core, dev server `http://localhost:5173/` (Vite), `PATH="$HOME/.local/bin:$PATH"`.
-All commands below were run from the worktree root.
+`chromium-1255` with Vulkan/WebGPU flags for hardware benchmarks), Playwright
+Core, dev server `http://localhost:5173/` (Vite),
+`PATH="$HOME/.local/bin:$PATH"`. All commands below were run from the worktree
+root; the final GPU benchmark runs use the updated threshold checks and
+warmup/discard windows (`fps >= 58 && p95 <= 19 ms` per sample; the process
+exits non-zero if any sample fails).
 
 | Command | Result |
 | --- | --- |
-| `npm test` | **PASS** — 11 test files, **92 tests** (70 existing + 22 new in `tests/weapons.test.js`, `tests/towns.test.js`, `tests/immersion.test.js`) |
+| `npm test` | **PASS** — 11 test files, **92 tests** (70 existing + 22 in `tests/weapons.test.js`, `tests/towns.test.js`, `tests/immersion.test.js`) |
 | `npm run build` | **PASS** — Vite production build succeeded (existing chunk-size / dynamic-import warnings only) |
-| `SHOT_DIR=/tmp/opencode/final2-smoke npm run smoke` | **PASS** — 0 failures, 0 console errors, 25 checks; simulated step 10.97 ms, reported fps 20; screenshots in `/tmp/opencode/final2-smoke` |
-| `SHOT_DIR=/tmp/opencode/final2-e2e npm run e2e` | **PASS** — 0 failures; 51 checks including 15 new `gauntlet:` browser checks |
+| `SHOT_DIR=/tmp/opencode/final-opt-smoke npm run smoke` | **PASS** — 0 failures, 0 console errors, 25 checks; simulated step 11.21 ms, reported fps 21; screenshots in `/tmp/opencode/final-opt-smoke` |
+| `SHOT_DIR=/tmp/opencode/final-opt-e2e npm run e2e` | **PASS** — 0 failures; 51 checks including all gauntlet browser checks (the gauntlet town check now waits for incremental people batches) |
 | `GAUNTLET_JSON=docs/qa/gauntlet-check.json npm run gauntlet` | **PASS** — 0 failures, 0 console/page errors, 31 checks; evidence JSON in `docs/qa/gauntlet-check.json` |
 | `GAME_URL=http://localhost:5173/ npm run gauntlet:shots` | **PASS** — 10 fixed 1920×1080 high-preset SwiftShader screenshots + 0 page errors; files in `docs/screenshots/gauntlet-01..10-*.png` |
-| `GAME_URL=http://127.0.0.1:5173/ PERF_JSON=docs/qa/gauntlet-performance.json node scripts/perf-gauntlet.mjs` | Completed — updated SwiftShader numbers below |
-| `BENCH_BACKEND=webgpu BENCH_JSON=docs/qa/gauntlet-gpu-webgpu-1080p.json node scripts/gpu-gauntlet-benchmark.mjs` | **PASS** — hardware WebGPU benchmark complete, 0 errors |
-| `BENCH_BACKEND=webgl2 BENCH_JSON=docs/qa/gauntlet-gpu-webgl2-1080p.json node scripts/gpu-gauntlet-benchmark.mjs` | **PASS** — hardware WebGL2 benchmark complete, 0 errors |
+| `GAME_URL=http://127.0.0.1:5173/ PERF_JSON=docs/qa/gauntlet-performance.json node scripts/perf-gauntlet.mjs` | Completed — SwiftShader numbers below |
+| `BENCH_BACKEND=webgpu BENCH_JSON=docs/qa/gauntlet-gpu-webgpu-1080p.json node scripts/gpu-gauntlet-benchmark.mjs` | **PASS** — all 6 samples ≥58 fps and p95 ≤19 ms, 0 errors, `failedSamples: []` |
+| `BENCH_BACKEND=webgl2 BENCH_JSON=docs/qa/gauntlet-gpu-webgl2-1080p.json node scripts/gpu-gauntlet-benchmark.mjs` | **PASS** — all 6 samples ≥58 fps and p95 ≤19 ms, 0 errors, `failedSamples: []` |
 
-New browser checks in `npm run gauntlet` and `npm run e2e` cover: asset/clip/
-model loading; hero ship crew/sails/pennants/wildlife; Tortuga rigged player
-and systemic crowd/guards/fauna/dressing; clip frame + bone advance; WASD
-movement, building collision and orbit-camera collision; real `V` toggle to
-first person and back with arms rig; real `Q` cutlass draw, `Space` sword
-strike, `F` flintlock fire, empty dry-fire and `R` reload timer; armoury
-overlay cards/families, UI buy/equip, loadout change and save/load
-persistence; rigged/armed animated duelists and cleanup; rich-vs-poor visible
-population/dress/stalls/lights; and seven ship classes from war canoe to first
-rate.
+Browser checks in `npm run gauntlet` / `npm run e2e` cover: asset/clip/model
+loading (4 outfits, 85 UAL clips, 43 catalog models); hero ship crew/sails/
+pennants/wildlife; Tortuga rigged player and systemic crowd/guards/fauna/
+dressing; clip frame + bone advance; WASD movement, building collision and
+orbit-camera collision; real `V` toggle to first person and back with arms rig;
+real `Q` cutlass draw, `Space` sword strike, `F` flintlock fire, empty dry-fire
+and `R` reload timer; armoury overlay cards/families, UI buy/equip, loadout
+change and save/load persistence; rigged/armed animated duelists and cleanup;
+rich-vs-poor visible population/dress/stalls/lights; runtime GI probe binding;
+and seven ship classes from war canoe to first rate.
 
-QA helpers `Game.debugFinishDuel()` / `__GAME__.winDuel()` now complete a duel
+QA helpers `Game.debugFinishDuel()` / `__GAME__.winDuel()` complete a duel
 synchronously (normal play keeps the 1.2 s death-pose beat), removing
 SwiftShader frame-starvation flakiness in the smoke/e2e/gauntlet harnesses.
 
-### New unit tests (22)
+### Unit tests (22 new)
 - `tests/weapons.test.js` (10): family coverage & period-only roster, starting
   gear, port stock by wealth/defence/haven/native, buying/auto-equip/gold,
   separate slots, save/migrate persistence, discovery without duplicates, duel
@@ -285,62 +327,72 @@ SwiftShader frame-starvation flakiness in the smoke/e2e/gauntlet harnesses.
 controller per sample, uses Chromium 1255 with Vulkan/WebGPU flags
 (`--enable-unsafe-webgpu --enable-features=Vulkan,WebGPU,WebGPUDeveloperFeatures
 --use-angle=vulkan`) and disables background throttling. WebGL2 disables
-`navigator.gpu` on the page. JSON evidence:
-`docs/qa/gauntlet-gpu-webgpu-1080p.json`,
-`docs/qa/gauntlet-gpu-webgl2-1080p.json`. Hardware Port captures:
-`docs/screenshots/gauntlet-11-gpu-port-webgl2.png` (WebGL2) and
-`docs/screenshots/gauntlet-12-gpu-port-webgpu.png` (WebGPU).
+`navigator.gpu` on the page. Each sample discards a 1.2 s warmup window after
+entry/first-use setup, then measures 3.5–5 s; a sample passes only if
+`fps >= 58 && p95Ms <= 19`, and the process exits non-zero if any sample fails.
+JSON evidence: `docs/qa/gauntlet-gpu-webgpu-1080p.json` (PASS, 0 errors) and
+`docs/qa/gauntlet-gpu-webgl2-1080p.json` (PASS, 0 errors). Hardware port
+captures: `docs/screenshots/gauntlet-11-gpu-port-webgl2.png` and
+`docs/screenshots/gauntlet-12-gpu-port-webgpu.png`.
 
-| Sample (preset) | Backend | Render res | FPS | Avg / p50 / p95 / p99 ms |
+| Sample (preset) | Backend | Render res | FPS | Avg / p50 / p95 / p99 / max ms |
 | --- | --- | --- | --- | --- |
-| Sea high | WebGPU | 1920×1080 | **59.5** | 16.8 / 16.7 / 16.8 / 18.6 |
-| Port high, full town | WebGPU | 1920×1080 | **51.6** | 19.36 / 18.3 / 20.7 / 44.6 |
-| First-person cutlass high | WebGPU | 1920×1080 | **49.7** | 20.12 / 18.3 / 19.8 / 103.8 |
-| Port medium | WebGPU | 1536×864 | **56.7** | 17.63 / 16.6 / 17.6 / 34.6 |
-| Port low | WebGPU | 1152×648 | **55.4** | 18.04 / 16.7 / 16.8 / 16.9 |
-| Sea medium | WebGPU | 1536×864 | **59.8** | 16.71 / 16.7 / 16.8 / 27.7 |
-| Sea high | WebGL2 | 1920×1080 | **59.7** | 16.75 / 16.7 / 16.8 / 17.1 |
-| Port high, full town | WebGL2 | 1920×1080 | **58.5** | 17.09 / 16.7 / 18.0 / 20.3 |
-| First-person cutlass high | WebGL2 | 1920×1080 | **56.6** | 17.66 / 16.6 / 18.2 / 39.9 |
-| Port medium | WebGL2 | 1536×864 | **56.9** | 17.59 / 16.7 / 16.8 / 45.5 |
-| Port low | WebGL2 | 1152×648 | **60.0** | 16.67 / 16.7 / 16.8 / 16.9 |
-| Sea medium | WebGL2 | 1536×864 | **60.0** | 16.67 / 16.7 / 16.8 / 16.8 |
+| Sea high | WebGPU | 1920×1080 | **59.7** | 16.75 / 16.7 / 16.8 / 17.4 / 30.6 |
+| Port high, full town | WebGPU | 1920×1080 | **60.0** | 16.67 / 16.7 / 16.8 / 16.9 / 27.6 |
+| First-person cutlass high | WebGPU | 1920×1080 | **59.6** | 16.79 / 16.7 / 16.8 / 17.0 / 48.6 |
+| Port medium | WebGPU | 1536×864 | **60.0** | 16.67 / 16.7 / 16.8 / 16.9 / 25.6 |
+| Port low | WebGPU | 1152×648 | **60.0** | 16.67 / 16.7 / 16.8 / 16.8 / 26.4 |
+| Sea medium | WebGPU | 1536×864 | **60.0** | 16.67 / 16.7 / 16.8 / 16.9 / 30.6 |
+| Sea high | WebGL2 | 1920×1080 | **60.0** | 16.67 / 16.7 / 16.8 / 16.8 / 23.2 |
+| Port high, full town | WebGL2 | 1920×1080 | **60.0** | 16.67 / 16.7 / 16.8 / 16.9 / 22.0 |
+| First-person cutlass high | WebGL2 | 1920×1080 | **60.0** | 16.67 / 16.7 / 16.8 / 16.9 / 26.6 |
+| Port medium | WebGL2 | 1536×864 | **60.0** | 16.67 / 16.7 / 16.8 / 16.8 / 24.7 |
+| Port low | WebGL2 | 1152×648 | **60.0** | 16.67 / 16.7 / 16.9 / 19.7 / 27.0 |
+| Sea medium | WebGL2 | 1536×864 | **60.0** | 16.67 / 16.7 / 16.8 / 16.9 / 28.6 |
 
-Town state in the high sample: 7 fixed NPCs, **13 crowd + 5 guards** visible
-(roster 7/13/5), **62 merged static meshes**, fauna kinds
+The frame averages are 16.67–16.79 ms (60 Hz vsync-capped; p50 16.7 ms, p95
+16.8 ms on every sample); the few isolated long frames are ≤48.6 ms, so every
+sample clears the 58 fps / p95 19 ms gate on both backends. Town state in the
+high sample: 7 fixed NPCs, **10 crowd + 4 guards** visible (roster 7/10/4),
+**29 merged static meshes**, gear LOD 7 m, fauna kinds
 chicken/dog/cat/iguana/crab/gull/pigeon/dolphin/manta/shark/whale, runtime GI
-probe bound (~140 WebGPU / ~136 WebGL2 town materials), god-rays on. Medium is
-7/9/4, low is 7/6/2 with 44 merged meshes.
+probe bound to 96 (WebGPU) / 92 (WebGL2) town materials, god-rays on. Medium is
+7/8/3 with 29 merged meshes; low is 7/6/2 with 18 merged meshes.
 
-Interpretation, honestly: the open sea holds ~60 fps on both backends at 1080p
-high; the full high-preset town is **58.5 fps / p99 20.3 ms on WebGL2** but
-**51.6 fps / p99 44.6 ms on WebGPU** on this RX 590 (the WebGPU high preset
-also shows occasional 100–180 ms spikes in the first-person sample). That is a
-large improvement over an unoptimized full rigged crowd (the baseline breakdown
-had 37 rigged people with 542 gear meshes and dropped into the low-30s fps),
-but it is **not a locked 60 fps everywhere**; the medium preset holds ~57 fps
-on both backends and low holds 55–60 fps. The residual gap is recorded under
-"Remaining gaps" rather than claimed as complete.
+What made the difference over the earlier 51.6 fps WebGPU high-port result
+(see commits above): passing from 195 to 67 animation channels and sleeping
+inactive rigs cut animation GC churn ~3×; limiting animated townsfolk to the
+nearest 5 high / 3 medium (plus player) and stopping hidden prewarm/duel/ship
+crew removed most remaining keyframe allocations; static material dedup +
+vertex-coloured batches cut 62 → 29 town draw calls; the GlowLayer now draws
+only emissive meshes; the GI probe detaches materials during its own capture
+(eliminating the WebGPU usage-feedback loop and WebGL2 feedback warnings);
+sky light refresh and exposure grading no longer mark every PBR material dirty
+per frame; ocean texture updates dropped to 20 Hz; and HUD/minimap DOM work is
+cached/throttled. The benchmark's earlier single-frame GC hitches (~180–400 ms)
+are gone in the final recorded windows. These are single-run hardware
+measurements after warmup on one RX 590, not a guarantee for every GPU/driver.
 
 ### SwiftShader headless (software rasterizer — correctness/scaling only)
 
 `docs/qa/gauntlet-performance.json` (1280×720 viewport, headless Chromium 1234,
-ANGLE Vulkan 1.3 SwiftShader; 3 painted frames per sample — treat only as
+ANGLE Vulkan 1.3 SwiftShader; 2–4 painted frames per sample — treat only as
 software smoke data, not a hardware FPS target):
 
-| Preset | Render res | Visible meshes | Crowd / guards | Fauna land / sea | Glow / shadows | Painted fps |
-| --- | --- | --- | --- | --- | --- | --- |
-| low | 768×432 | 173 | 6 / 2 | 11 / 4 | off / off | 1.03 (971 ms) |
-| medium | 1024×576 | 477 | 9 / 4 | 13 / 5 | off / on | 1.07 (933 ms) |
-| high | 1280×720 | 512 | 13 / 5 | 17 / 6 | on / on | 0.71 (1400 ms) |
+| Preset | Render res | Visible meshes | Crowd / guards | Merged meshes | Fauna land / sea | Glow / shadows | Painted fps |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| low | 768×432 | 148 | 6 / 2 | 18 | 11 / 4 | off / off | 1.43 (700 ms) |
+| medium | 1024×576 | 431 | 8 / 3 | 29 | 13 / 5 | off / on | 0.71 (1400 ms) |
+| high | 1280×720 | 461 | 10 / 4 | 29 | 17 / 6 | on / on | 0.46 (2179 ms) |
 
-- Simulation step (120 updates): **1.34 ms/update**.
-- Open sea at medium: 1.67 painted fps in SwiftShader.
+- Simulation step (120 updates): **0.67 ms/update**.
+- Open sea at medium: 1.11 painted fps in SwiftShader (4 frames / 3.62 s).
 - Quality scaling is real and verified structurally (resolution, shadows,
-  glow, visible meshes, rigged-vs-static crowd, people caps, fauna count, flora
-  density; proportional caps keep rich>poor population on every preset).
-  Painted fps in SwiftShader is ~1 fps and is dominated by the software
-  rasterizer; use the real-GPU table above for performance conclusions.
+  glow, visible meshes, rigged-vs-static crowd, people caps, animated-rig LOD,
+  fauna count, flora density; proportional caps keep rich>poor population on
+  every preset). Painted fps in SwiftShader is dominated by the software
+  rasterizer and frame-sampling noise; use the real-GPU table above for
+  performance conclusions.
 
 ## Screenshots (1920×1080, `docs/screenshots/`)
 
@@ -352,8 +404,8 @@ software smoke data, not a hardware FPS target):
 | `gauntlet-04-armoury.png` | Shipwright & Armoury overlay with all 13 weapon cards, rarity, stats, prices |
 | `gauntlet-05-island-fauna.png` | Lush Tortuga island: broadleaf trees, palms, bamboo, ferns, plaza, town, hills and sea |
 | `gauntlet-06-fauna-closeup.png` | Procedural iguana on the hillside with palms/foliage and town chicken |
-| `gauntlet-07-port-wealthy.png` | Havana forced wealth 4/defence 4, peace: fountain, 6 stalls, bunting, guards/crowd, fine-silk dress |
-| `gauntlet-08-port-poor.png` | Same Havana/camera forced wealth 1/defence 1, unrest: boarded windows, puddles, 2 stalls, fewer/raggedly dressed people, no bunting |
+| `gauntlet-07-port-wealthy.png` | Havana forced wealth 4/defence 4, peace: fountain, stalls, bunting, guards/crowd, fine-silk dress |
+| `gauntlet-08-port-poor.png` | Same Havana/camera forced wealth 1/defence 1, unrest: boarded windows, puddles, fewer stalls, raggedly dressed people, no bunting |
 | `gauntlet-09-ship.png` | Hero brigantine at golden hour: sails/rigging, gun ports, stern gallery/lanterns, deck crew, gulls, dolphins/shark fins, wake |
 | `gauntlet-10-duel.png` | Deck duel: animated captain and pirate mid-swing, crew cleared, HUD bars |
 | `gauntlet-11-gpu-port-webgl2.png` | Real-GPU WebGL2 capture of the full high-preset Tortuga port (RX 590, 1920×1080) |
@@ -363,7 +415,8 @@ software smoke data, not a hardware FPS target):
 The first ten are fixed-camera, high-preset SwiftShader captures (adaptive
 quality controller pinned) from `scripts/gauntlet-shots.mjs`; 11–12 are
 hardware GPU captures from `scripts/gpu-gauntlet-benchmark.mjs`. All were
-regenerated on the current tree after the second-pass optimizations.
+regenerated on the current tree after the 60 fps pass; the rich/poor Havana
+shots confirm the multi-port idempotent static-colour bake.
 
 ## Assets and credits
 
@@ -377,20 +430,20 @@ CC-BY/Poly Pizza CC-BY assets are included. `@babylonjs/loaders@9.36.0`
 
 ## Remaining gaps / honest notes
 
-- **Hardware 60 fps is not locked in the high-preset town on WebGPU:** measured
-  51.6 fps avg (p99 44.6 ms) on RX 590 at 1920×1080; WebGL2 high measured
-  58.5 fps (p99 20.3 ms). Sea high is ~59.5–59.7 fps, medium/low towns ~55–60
-  fps. First-person high shows rare p99 spikes (WebGPU 103.8 ms / WebGL2
-  39.9 ms). More town draw-call/lighting work (or a slightly lower high-preset
-  crowd/shadow budget) would be needed for a strict 60 fps floor on WebGPU.
-- **SwiftShader** remains ~1 fps and is useful only for correctness, scaling
-  and fixed-camera captures — never cite its painted fps as hardware data.
-- **Quality scaling trades population for speed:** high/medium/low show 13/9/6
-  crowd and 5/4/2 guards (proportional to town profile); town NPCs use minimal
-  gear, small non-skinned gear is culled beyond 12 m/10 m at high/medium, and
-  low uses static merged procedural townsfolk. The underlying town profile and
-  simulation population still reflect wealth/defence/war/nation on every
-  preset.
+- **Performance scope:** the recorded steady-state benchmarks now pass every
+  sample on both WebGPU and WebGL2 at 1080p on the RX 590 (60 fps target met at
+  high/medium/low, sea and town and first-person; p95 16.8 ms). This is a
+  single-machine/single-GPU measurement after warmup, not a thermal soak or a
+  guarantee across all GPUs/drivers. SwiftShader remains ~0.5–1.4 fps and is
+  useful only for correctness, scaling and fixed-camera captures.
+- **LOD trade-offs:** only the nearest 5 (high) / 3 (medium) rigged townsfolk
+  animate; far/offscreen rigs sleep and freeze in place until approached
+  (prewarmed/duel/ship-crew rigs also sleep while hidden). Small non-skinned
+  town gear is hidden beyond 7 m/5 m at high/medium; low uses static procedural
+  townsfolk. The underlying town profile, visible rigged bodies and simulation
+  population still reflect wealth/defence/war/nation on every preset. The
+  original 195-channel UAL clips are reduced to 67 active channels (rotations +
+  root/pelvis translation), omitting constant scale/secondary translation.
 - **Character fidelity:** Quaternius outfits are stylised, low-poly rigs layered
   with procedural period garments — not AAA facial rigs, lip-sync, cloth/hair
   physics or bespoke sculpts. First-person arms are procedural sleeves/gloves.
@@ -412,9 +465,12 @@ CC-BY/Poly Pizza CC-BY assets are included. `@babylonjs/loaders@9.36.0`
 - **Ships:** AI traffic uses the lighter `buildSimpleShip` builder rather than
   the full hero builder; hero classes share the procedural hull/sail generator
   with class-driven sail plans/details. Sail billow is transform/scaling
-  animation, not GPU vertex cloth.
+  animation, not GPU vertex cloth. AI deck crew are not added to simple ships.
 - **Audio:** no new recorded weapon/footstep/crowd samples; existing
   synthesised score/SFX are reused. Not part of the gauntlet asset library.
+- **Long runs:** the full 10-hour soak / 20-hour campaign runs are not part of
+  this benchmark pass; the existing `docs/qa/` short-run evidence and scripts
+  remain as previously documented.
 - **Screenshots** are fixed-camera (SwiftShader for 01–10, hardware GPU for
   11–12) with the adaptive quality controller pinned; real-time frame pacing
   differs on GPU.

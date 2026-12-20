@@ -1,16 +1,16 @@
 {
   "requestedBackend": "webgl2",
   "viewport": "1920x1080",
-  "timestamp": "2026-12-20T03:04:22.395Z",
+  "timestamp": "2026-12-20T04:54:51.124Z",
   "samples": {
     "seaHigh": {
-      "samples": 209,
-      "avgMs": 16.75,
+      "samples": 210,
+      "avgMs": 16.67,
       "p50Ms": 16.7,
       "p95Ms": 16.8,
-      "p99Ms": 17.1,
-      "maxMs": 48.1,
-      "fps": 59.7,
+      "p99Ms": 16.8,
+      "maxMs": 23.2,
+      "fps": 60,
       "rq": "high",
       "controller": "high",
       "scale": 1,
@@ -19,13 +19,13 @@
       "passed": true
     },
     "portHigh": {
-      "samples": 235,
-      "avgMs": 17.09,
+      "samples": 300,
+      "avgMs": 16.67,
       "p50Ms": 16.7,
-      "p95Ms": 18,
-      "p99Ms": 20.3,
-      "maxMs": 91,
-      "fps": 58.5,
+      "p95Ms": 16.8,
+      "p99Ms": 16.9,
+      "maxMs": 22,
+      "fps": 60,
       "rq": "high",
       "controller": "high",
       "scale": 1,
@@ -34,42 +34,42 @@
       "passed": true
     },
     "firstPersonHigh": {
-      "samples": 170,
-      "avgMs": 17.66,
-      "p50Ms": 16.6,
-      "p95Ms": 18.2,
-      "p99Ms": 39.9,
-      "maxMs": 163.4,
-      "fps": 56.6,
+      "samples": 270,
+      "avgMs": 16.67,
+      "p50Ms": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.9,
+      "maxMs": 26.6,
+      "fps": 60,
       "rq": "high",
       "controller": "high",
       "scale": 1,
       "rw": 1920,
       "rh": 1080,
-      "passed": false
+      "passed": true
     },
     "portMedium": {
-      "samples": 199,
-      "avgMs": 17.59,
+      "samples": 300,
+      "avgMs": 16.67,
       "p50Ms": 16.7,
       "p95Ms": 16.8,
-      "p99Ms": 45.5,
-      "maxMs": 197.1,
-      "fps": 56.9,
+      "p99Ms": 16.8,
+      "maxMs": 24.7,
+      "fps": 60,
       "rq": "medium",
       "controller": "medium",
       "scale": 0.8,
       "rw": 1536,
       "rh": 864,
-      "passed": false
+      "passed": true
     },
     "portLow": {
-      "samples": 210,
+      "samples": 301,
       "avgMs": 16.67,
       "p50Ms": 16.7,
-      "p95Ms": 16.8,
-      "p99Ms": 16.9,
-      "maxMs": 29.2,
+      "p95Ms": 16.9,
+      "p99Ms": 19.7,
+      "maxMs": 27,
       "fps": 60,
       "rq": "low",
       "controller": "low",
@@ -79,12 +79,12 @@
       "passed": true
     },
     "seaMedium": {
-      "samples": 180,
+      "samples": 210,
       "avgMs": 16.67,
       "p50Ms": 16.7,
       "p95Ms": 16.8,
-      "p99Ms": 16.8,
-      "maxMs": 25.6,
+      "p99Ms": 16.9,
+      "maxMs": 28.6,
       "fps": 60,
       "rq": "medium",
       "controller": "medium",
@@ -105,15 +105,15 @@
   "portInfo": {
     "people": {
       "fixed": 7,
-      "crowd": 13,
-      "guards": 5,
+      "crowd": 10,
+      "guards": 4,
       "rosterFixed": 7,
-      "rosterCrowd": 13,
-      "rosterGuards": 5
+      "rosterCrowd": 10,
+      "rosterGuards": 4
     },
-    "crowdCap": 13,
-    "guardCap": 5,
-    "merged": 62,
+    "crowdCap": 10,
+    "guardCap": 4,
+    "merged": 29,
     "fauna": [
       "chicken",
       "dog",
@@ -129,11 +129,11 @@
     ],
     "gi": {
       "probe": true,
-      "materials": 136,
+      "materials": 92,
       "godRays": true,
       "engine": "WebGL"
     },
-    "lodDist": 12,
+    "lodDist": 7,
     "crowdRoles": [
       "refugee",
       "merchant",
@@ -144,24 +144,21 @@
       "vendor",
       "pickpocket",
       "child",
-      "child",
-      "carpenter",
-      "vendor",
-      "musician"
+      "child"
     ]
   },
   "portInfo_medium": {
     "people": {
       "fixed": 7,
-      "crowd": 9,
-      "guards": 4,
+      "crowd": 8,
+      "guards": 3,
       "rosterFixed": 7,
-      "rosterCrowd": 9,
-      "rosterGuards": 4
+      "rosterCrowd": 8,
+      "rosterGuards": 3
     },
-    "crowdCap": 9,
-    "guardCap": 4,
-    "merged": 62,
+    "crowdCap": 8,
+    "guardCap": 3,
+    "merged": 29,
     "fauna": 10,
     "rq": "medium"
   },
@@ -176,9 +173,10 @@
     },
     "crowdCap": 6,
     "guardCap": 2,
-    "merged": 44,
+    "merged": 18,
     "fauna": 10,
     "rq": "low"
   },
+  "failedSamples": [],
   "pass": true
 }

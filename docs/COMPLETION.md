@@ -3,15 +3,17 @@
 
 > **Gauntlet upgrade (feat/gauntlet-1):** `GAUNTLET-REPORT.md` records the
 > graphical/immersion pass: rigged Quaternius characters (outfits joined into
-> single skinned meshes with Blender 5.2.6 LTS) and UAL animation state machine,
-> first/third-person captain on foot, expanded sword/firearm armoury with save
-> persistence, wealth/defence/war-driven living towns, enhanced island
-> topography/flora (including CommonTree broadleaf trees)/fauna, upgraded hero
-> and AI ships, and the real verification evidence (unit/e2e/smoke/build, 1080p
-> SwiftShader and hardware-GPU screenshots, SwiftShader scaling plus RX 590
-> WebGPU/WebGL2 benchmarks with residual p99 gaps documented).
-> Where this older report describes procedural-only characters, fixed town
-> decoration or pre-gauntlet performance, treat the gauntlet report as current.
+> single skinned meshes with Blender 5.2.6 LTS) and a 67-channel UAL animation
+> state machine with animation LOD, first/third-person captain on foot,
+> expanded sword/firearm armoury with save persistence, wealth/defence/war-
+> driven living towns, enhanced island topography/flora (including CommonTree
+> broadleaf trees)/fauna, upgraded hero and AI ships, and the real verification
+> evidence (unit/e2e/smoke/build, 1080p SwiftShader and hardware-GPU
+> screenshots, SwiftShader scaling, and RX 590 WebGPU/WebGL2 1080p benchmarks
+> that pass every sample at ≥58 fps and p95 ≤19 ms — 60 fps game / 59.6 fps
+> first-person high). Where this older report describes procedural-only
+> characters, fixed town decoration or pre-gauntlet performance, treat the
+> gauntlet report as current.
 
 This document maps the GOAL.md acceptance criteria to what is in the build and
 how it was verified. It is deliberately explicit about the remaining gaps: the
@@ -101,7 +103,7 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 | Requirement | Status | Notes |
 | --- | --- | --- |
 | FFT ocean, foam, caustics, underwater volumetrics, LOD | ✅ | CPU and **WebGPU WGSL compute** FFT with shared-memory radix-2 butterflies; GPU/CPU parity 0.9999999 (`compute-check`); multi-LOD meshes, foam, surf, caustics, sun glitter. Underwater volumetrics remain a tint/fog |
-| Full PBR pipeline, GI/probes, volumetrics, storms | ✅/🟡 | All surfaces are PBRMaterial with metallic/roughness, a procedural sky IBL cube and **runtime local reflection probes** per port (`render/gi.js`, 393 town materials bound). ACES tone mapping, shadows, glow, fog, clouds, rain/lightning. Volumetric light-scattering god-rays run on **both WebGL2 and WebGPU** (verified `godRays:true`, 60 fps, `docs/qa/volumetric.json`) |
+| Full PBR pipeline, GI/probes, volumetrics, storms | ✅/🟡 | All surfaces are PBRMaterial with metallic/roughness, a procedural sky IBL cube and **runtime local reflection probes** per port (`render/gi.js`, 92–96 town materials bound in the gauntlet build). ACES tone mapping, shadows, glow, fog, clouds, rain/lightning. Volumetric light-scattering god-rays run on **both WebGL2 and WebGPU** (verified `godRays:true`, 60 fps, `docs/qa/volumetric.json`) |
 | Visible crew, rigging animation, cloth/flag physics, damage states | 🟡 | deck crew, animated sails/flags, splinter/sink visuals, torn sail value and flooding. No vertex cloth simulation |
 | Facial animation, lip-sync, cloth, era costuming | 🟡 | procedural blinking/talk head motion and period silhouettes; no skeletal facial rig or lip-sync |
 | Diegetic UI, radial, map table, logbook | ✅ | styled HUD, radial captain's wheel, chart table, logbook, codex, contextual prompts |
@@ -111,7 +113,7 @@ Legend: **✅ implemented and tested** · **🟡 implemented, partially verified
 
 | Requirement | Status | Notes |
 | --- | --- | --- |
-| 60 FPS at 1080p mid-range; 30 FPS integrated | 🟡 | Re-benchmarked on a real **AMD Radeon RX 590** through Vulkan at **1920×1080** with the full gauntlet build (`docs/qa/gauntlet-gpu-{webgpu,webgl2}-1080p.json`): sea high 59.5 fps WebGPU / 59.7 WebGL2; high town 51.6 fps WebGPU (p99 44.6 ms) / 58.5 WebGL2 (p99 20.3 ms); first-person cutlass high 49.7 / 56.6 fps; medium town 56.7 / 56.9 fps; low town 55.4 / 60.0 fps. Well above 30 fps, but WebGPU high-town 60 fps and rare p99 spikes are not locked — see `GAUNTLET-REPORT.md` remaining gaps |
+| 60 FPS at 1080p mid-range; 30 FPS integrated | ✅ | Benchmarked on a real **AMD Radeon RX 590** through Vulkan at **1920×1080** (`docs/qa/gauntlet-gpu-{webgpu,webgl2}-1080p.json`, both `pass: true`, `failedSamples: []`, each sample ≥58 fps and p95 ≤19 ms): WebGPU sea high 59.7 fps; high town 60.0 fps (avg 16.67 ms, p95 16.8 ms, p99 16.9, max 27.6); first-person cutlass high 59.6 fps (p95 16.8, max 48.6); medium town 60.0; low town 60.0; sea medium 60.0. WebGL2 all six samples 60.0 fps (p95 16.8 ms; max 22.0–28.6 ms). Steady-state after 1.2 s warmup; 60 Hz vsync-capped; single-GPU measurement, not a soak. Software SwiftShader is ~0.5–1.4 fps and only used for correctness/screenshots |
 | 10-hour soak, no leaks, full-state saves | 🟡 | full-state save/migrations tested, including **mid-duel, mid-boarding, mid-storm and replay** restore (e2e). `scripts/soak-10h.mjs` is the literal 10-hour sampler (heap/entities/FPS/hourly save); a 33 s validation run is in `docs/qa/soak-validation.json`. The full 10-hour wall-clock run is the only unrun acceptance item: it needs an unattended 10-hour machine, not a code change |
 | Chrome/Edge/Firefox/Safari, WebGPU + WebGL2 | ✅ | `browser-check.mjs`: Chromium WebGL2, Chromium WebGPU, Firefox and WebKit all boot, simulate and render a career |
 | Versioned, migration-safe saves | ✅ | v1→v4 migration chain + export/import tests |
@@ -139,13 +141,13 @@ screen. That full loop is exercised end-to-end by `scripts/e2e.mjs`.
 The remaining gaps are the literal wall-clock 10-hour soak and 20-hour campaign
 runs (scripts exist and are validated at short duration; they need an unattended
 machine), recorded orchestral/voice audio (explicitly scoped in `docs/AUDIO.md`;
-no performers/assets are available in this repository), and the gauntlet's
-residual WebGPU high-town performance gap (51.6 fps avg / p99 44.6 ms on RX 590
-at 1080p; WebGL2 58.5 fps) plus stylised character/cloth fidelity noted in
-`GAUNTLET-REPORT.md`. Everything else in §6 is implemented and verified:
-near-60 fps sea and ~55–60 fps medium/low towns at 1080p on real GPU hardware,
-WebGPU compute ocean, PBR/IBL + runtime GI probes, battle theatre with save
-persistence, mid-duel/boarding/storm saves, walkable lost cities, all five
-playstyles at rank #1 on all difficulties, and all endings.
-Everything in the vertical-slice milestone is implemented, playable and
-automated-tested.
+no performers/assets are available in this repository), and the qualitative
+gauntlet gaps noted in `GAUNTLET-REPORT.md` (stylised character/cloth fidelity,
+LOD-capped animated townsfolk, zone-based town roaming, bounded fauna, lighter
+AI ship models). Everything else in §6 is implemented and verified: 60 fps
+sea/town/first-person at 1080p on RX 590 WebGPU and WebGL2 (p95 16.8 ms,
+benchmark gate passing), WebGPU compute ocean, PBR/IBL + runtime GI probes,
+battle theatre with save persistence, mid-duel/boarding/storm saves, walkable
+lost cities, all five playstyles at rank #1 on all difficulties, and all
+endings. Everything in the vertical-slice milestone is implemented, playable
+and automated-tested.

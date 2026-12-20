@@ -1,5 +1,5 @@
 {
-  "at": "2026-12-20T03:22:58.736Z",
+  "at": "2026-12-20T04:49:50.077Z",
   "url": "http://localhost:5173/",
   "failures": [],
   "errors": [],
@@ -44,16 +44,15 @@
       "defense": 2,
       "dress": "Good cloth",
       "ambientTarget": 28,
-      "crowdCount": 9,
-      "guardCount": 4,
+      "crowdCount": 8,
+      "guardCount": 3,
       "roles": [
         "refugee",
         "merchant",
         "vendor",
         "beggar",
         "sailor",
-        "pickpocket",
-        "child"
+        "pickpocket"
       ],
       "fauna": {
         "land": 13,
@@ -96,9 +95,9 @@
         "no customs",
         "thriving"
       ],
-      "mergedMeshes": 62,
-      "crowdRigged": 9,
-      "guardRigged": 4,
+      "mergedMeshes": 29,
+      "crowdRigged": 8,
+      "guardRigged": 3,
       "npcRigged": 7
     },
     "movement": {
@@ -167,14 +166,14 @@
             "type": "draw",
             "weapon": "sword",
             "item": "cutlass",
-            "t": 24.558
+            "t": 21.303
           },
           {
             "type": "sword",
             "weapon": "cutlass",
             "combo": 1,
             "hit": null,
-            "t": 26.181
+            "t": 21.327
           }
         ],
         "state": "swordAttack",
@@ -189,27 +188,27 @@
           "type": "draw",
           "weapon": "sword",
           "item": "cutlass",
-          "t": 24.558
+          "t": 21.303
         },
         {
           "type": "sword",
           "weapon": "cutlass",
           "combo": 1,
           "hit": null,
-          "t": 26.181
+          "t": 21.327
         },
         {
           "type": "draw",
           "weapon": "firearm",
           "item": "flintlock_pistol",
-          "t": 27.023
+          "t": 21.337
         },
         {
           "type": "firearm",
           "weapon": "flintlock_pistol",
           "hit": "soldier",
           "ammo": 0,
-          "t": 27.041
+          "t": 21.345
         }
       ],
       "dryLog": [
@@ -218,16 +217,16 @@
           "weapon": "flintlock_pistol",
           "hit": "soldier",
           "ammo": 0,
-          "t": 27.041
+          "t": 21.345
         },
         {
           "type": "dryFire",
           "weapon": "flintlock_pistol",
-          "t": 28.955
+          "t": 21.406
         }
       ],
       "reloading": {
-        "reload": 1.0989333333273725,
+        "reload": 1.133333333333333,
         "ammo": 0
       },
       "loaded": {
@@ -238,13 +237,13 @@
             "type": "reload",
             "weapon": "flintlock_pistol",
             "duration": 1.2,
-            "t": 28.991
+            "t": 21.413
           },
           {
             "type": "loaded",
             "weapon": "flintlock_pistol",
             "ammo": 1,
-            "t": 29.172
+            "t": 21.45
           }
         ]
       }
@@ -291,7 +290,7 @@
         "weapon": "sword",
         "state": "swordIdle"
       },
-      "modeAfter": "sail"
+      "modeAfter": "battle"
     },
     "compare": {
       "rich": {
