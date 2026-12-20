@@ -169,8 +169,9 @@ Quaternius CC0 (see `CREDITS.md`); no Ubisoft or CC-BY assets are included.
 
 Environment: headless Chromium (`chromium-1234`, Playwright Core), SwiftShader
 ANGLE/Vulkan WebGL2, dev server `npx vite --host 0.0.0.0 --port 5173`
-(plus `127.0.0.1:5180` for the final screenshot/perf commands; the default
-scripts expect a running server on 5173). `PATH="$HOME/.local/bin:$PATH"`.
+(all scripts default to `http://localhost:5173/`; the final screenshot/perf
+runs used `GAME_URL=http://localhost:5180/` / `127.0.0.1:5180` while both local
+dev servers were running). `PATH="$HOME/.local/bin:$PATH"`.
 
 | Command | Result |
 | --- | --- |

@@ -8,7 +8,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 
 const CHROME = process.env.CHROME_PATH || path.join(process.env.HOME, '.cache/ms-playwright/chromium-1234/chrome-linux64/chrome');
-const URL = process.env.GAME_URL || 'http://localhost:5180/';
+const URL = process.env.GAME_URL || 'http://localhost:5173/';
 const OUT = process.env.SHOT_DIR || path.join(process.cwd(), 'docs/screenshots');
 fs.mkdirSync(OUT, { recursive: true });
 
