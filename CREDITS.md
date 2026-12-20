@@ -60,8 +60,10 @@ Characters pack in the staged CC0 library.
   native role recipes; female native arm meshes already include gloved hands.
 - The six hairstyle/beard meshes are shipped as rigid Head-attached GLBs in
   `public/assets/quaternius/characters/accessories/hair_{male,female}_*.glb`
-  (no second skeleton). Skin, eye, hair and eyebrow textures are the native
-  Universal Base Characters maps.
+  (no second skeleton). `accessories/fp_arm.glb` is a rigid first-person
+  forearm/bracer/glove view-model cut from the native Male Ranger Arms +
+  Arms_Bracer meshes and styled with the captain palette. Skin, eye, hair and
+  eyebrow textures are the native Universal Base Characters maps.
 - No native tricorn, bicorne, bandana, cap or other period hat mesh exists in
   these packs, so those procedural hats were removed and period headwear is
   omitted; roles use the native Ranger hood (priest, scoundrel, refugee) and
@@ -110,7 +112,7 @@ Each file is an individual `CC0-1.0` model from the staged Poly Pizza mirror
 ### How the assets are used
 
 - `src/render/assets.js` loads the 14 native-part recipe glTFs, the six rigid
-  hair accessories, the two UAL libraries and the placed flora/fauna/props
+  hair accessories and the native first-person arm view-model, the two UAL libraries and the placed flora/fauna/props
   once into Babylon asset containers. A shared texture pool (`characters/tex/`)
   assigns per-role cloth BaseColor variants plus shared Normal/ORM/skin/hair/eye
   maps at instantiation, so no image data is duplicated per recipe.
@@ -118,7 +120,7 @@ Each file is an individual `CC0-1.0` model from the staged Poly Pizza mirror
   skinned mesh per character) with native hair/beard accessories, small belt
   gear and held weapons; `ROLE_CFG`/`PALETTES` are driven by
   `src/data/character_styles.json`. No procedural coats, robes, gowns,
-  corsets, aprons, wigs or hats are built. A minimal unclothed fallback body
+  corsets, aprons, wigs, hats or box-sleeve view-model arms are built. A minimal unclothed fallback body
   remains only for quality-low / no-WebGL2 machines.
 - `src/render/port.js` merges static town/vegetation/prop geometry by material
   for performance; dynamic characters, fauna and banners opt out.
