@@ -16,20 +16,34 @@ included.
 
 ### Characters — Modular Character Outfits: Fantasy (Standard, CC0 1.0)
 
-`public/assets/quaternius/characters/outfits/{Male_Peasant,Female_Peasant,Male_Ranger,Female_Ranger}.glb`
+Source: `Modular Character Outfits - Fantasy[Standard]/Exports/glTF (Godot-Unreal)/Modular Parts/`
+from the staged CC0 pack.
 
-- Four 65-bone rigged outfits. The original 5/10 skinned clothing parts of each
-  Quaternius outfit were joined into a single skinned mesh with **Blender 5.2.6 LTS**
-  (`blender --background --python`, glTF import -> Object Join -> GLB export),
-  preserving the 65-joint skin and the original CC0 textures (resized 1024 px
-  JPEG, embedded in the GLB).
-- The outfits are clothing shells and do not include heads or (for
-  `Male_Peasant`) forearms/hands, so the matching **Quaternius Universal Base
-  Characters (Standard, CC0 1.0)** head/neck, eyes, eyebrows and hand geometry
-  (`public/assets/quaternius/characters/outfits`, plus hair meshes
-  `Hair_SimpleParted`, `Hair_Long`, `Hair_Buzzed`) were fitted to the same
-  65-bone rig and joined into each outfit mesh in Blender. Skin, eye and hair
-  textures were resized to 512/1024 px JPEG to keep the download compact.
+- **Native-part role recipes** (`public/assets/quaternius/characters/recipes/*.gltf` +
+  `.bin`): 14 skinned recipes (8 male, 6 female), each assembled by
+  `tools/build-character-recipes.py` (Blender 5.2.6 LTS) from the 26 native
+  Quaternius modular meshes — Peasant/Ranger `Body`, `Arms`, `Arms_Bracer`,
+  `Legs`, `Feet`, `Feet_Boots`, `Feet_Kneepads`, `Body_Belts`, `Head_Hood` and
+  `Acc_Pauldron(s)` — plus the matching Universal Base Characters head/hands,
+  eyes and eyebrows. Recipes cross-mix Peasant and Ranger parts, keep the
+  65-joint Quaternius skin and contain no procedural garment geometry and no
+  embedded image data.
+- **Styled native atlas variants** (`public/assets/quaternius/characters/tex/`):
+  `tools/build-character-textures.py` reads the native 4096 px
+  `T_Peasant_{BaseColor,Normal,ORM}` and `T_Ranger_{BaseColor,Normal,ORM}`
+  atlases from the same pack, segments cloth / leather / metal regions and
+  emits 512 px per-role `BaseColor` variants (29 roles plus 24 nation-uniform
+  and settlement dress-tier override colours) with subtle damask, stripe,
+  weave or patch patterns and wear/grime treatment. Native Normal/ORM maps,
+  skin, eye and hair maps from Universal Base Characters are shipped unchanged
+  apart from standard JPEG resizing; the neutral native hair mask is tinted
+  with the Universal Base Characters natural brown colour.
+- **Legacy joined reference meshes** (`public/assets/quaternius/characters/outfits/`):
+  `{Male_Peasant,Female_Peasant,Male_Ranger,Female_Ranger}.glb` remain as the
+  earlier Blender-joined single-mesh references (65-joint skin, native CC0
+  textures embedded, Universal Base Characters head/hand geometry fitted),
+  kept for compatibility with the existing immersion asset test rather than
+  used for runtime role outfits.
 - Licence: `public/assets/quaternius/licenses/ModularCharacterOutfits_License_Standard.txt`
   and `public/assets/quaternius/licenses/UniversalBaseCharacters_License_Standard.txt`.
 
@@ -37,11 +51,21 @@ included.
 
 Source files: `Universal Base Characters[Standard]/Base Characters/Godot - UE/`
 (`Superhero_Male_FullBody.gltf`, `Superhero_Female_FullBody.gltf`) and
-`Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/` (`Hair_SimpleParted`,
-`Hair_Long`, `Hair_Buzzed`) from the Quaternius Universal Base Characters pack
-in the staged CC0 library. Only the head/neck, eyes, eyebrows, hair and (male
-peasant) forearms/hands were retained and re-fitted to the outfit rigs; the
-full-body torso/leg geometry was removed to avoid clipping under the clothes.
+`Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/`
+(`Hair_SimpleParted`, `Hair_Buzzed`, `Hair_Beard`, `Hair_Long`, `Hair_Buns`,
+`Hair_BuzzedFemale`, plus eyes/eyebrows) from the Quaternius Universal Base
+Characters pack in the staged CC0 library.
+
+- Head/neck, eyes, eyebrows and male forearms/hands are merged into the 14
+  native role recipes; female native arm meshes already include gloved hands.
+- The six hairstyle/beard meshes are shipped as rigid Head-attached GLBs in
+  `public/assets/quaternius/characters/accessories/hair_{male,female}_*.glb`
+  (no second skeleton). Skin, eye, hair and eyebrow textures are the native
+  Universal Base Characters maps.
+- No native tricorn, bicorne, bandana, cap or other period hat mesh exists in
+  these packs, so those procedural hats were removed and period headwear is
+  omitted; roles use the native Ranger hood (priest, scoundrel, refugee) and
+  native hairstyles/beards instead.
 
 ### Animation — Universal Animation Library 1 & 2 (CC0 1.0)
 
@@ -85,15 +109,17 @@ Each file is an individual `CC0-1.0` model from the staged Poly Pizza mirror
 
 ### How the assets are used
 
-- `src/render/assets.js` loads the GLB/glTF files once into Babylon asset
-  containers, normalises scale/grounding, converts static instances to regular
-  shared-geometry meshes, retargets UAL clips per character skeleton, and
-  exposes stats for QA (`__GAME__.assetInfo()`). Outfits are the Blender-joined
-  single-mesh GLBs described above; `loadModel` handles both `.glb` and `.gltf`
-  catalog entries (the common trees use `.gltf` + shared textures).
-- `src/render/character.js` layers original procedural period garments, hats,
-  gowns, belts, scabbards and weapons over the Quaternius bodies and drives the
-  animation state machine.
+- `src/render/assets.js` loads the 14 native-part recipe glTFs, the six rigid
+  hair accessories, the two UAL libraries and the placed flora/fauna/props
+  once into Babylon asset containers. A shared texture pool (`characters/tex/`)
+  assigns per-role cloth BaseColor variants plus shared Normal/ORM/skin/hair/eye
+  maps at instantiation, so no image data is duplicated per recipe.
+- `src/render/character.js` instantiates native recipe outfits (one 65-bone
+  skinned mesh per character) with native hair/beard accessories, small belt
+  gear and held weapons; `ROLE_CFG`/`PALETTES` are driven by
+  `src/data/character_styles.json`. No procedural coats, robes, gowns,
+  corsets, aprons, wigs or hats are built. A minimal unclothed fallback body
+  remains only for quality-low / no-WebGL2 machines.
 - `src/render/port.js` merges static town/vegetation/prop geometry by material
   for performance; dynamic characters, fauna and banners opt out.
 - `src/render/fauna.js` adds procedural goats, iguanas and gulls alongside the
