@@ -58,6 +58,11 @@ Characters pack in the staged CC0 library.
 
 - Head/neck, eyes, eyebrows and male forearms/hands are merged into the 14
   native role recipes; female native arm meshes already include gloved hands.
+  The player hero uses the simple native Peasant outfit only (off-white shirt,
+  brown breeches/boots, small belt gear, simple parted hair) per the owner's
+  direction; the optional staged CC0-AI donors under `/home/c/assets/cc0-ai/`
+  (Grab3D pirate captain, Mint tricorn) are not copied into or loaded by the
+  project.
 - The six hairstyle/beard meshes are shipped as rigid Head-attached GLBs in
   `public/assets/quaternius/characters/accessories/hair_{male,female}_*.glb`
   (no second skeleton). `accessories/fp_arm.glb` is a rigid first-person

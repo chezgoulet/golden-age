@@ -51,6 +51,16 @@ Successive passes built on the first playable version:
    procedural shell geometry. **Period hats are honestly omitted:** the source
    packs contain no native tricorn/bicorne/bandana/cap meshes, so roles use
    native hoods and hairstyles instead.
+6. **Hero direction follow-up (`2c12d02`)** — per the owner's note, the player
+   hero is now the simple native Peasant base (`m_peasant` / `f_peasant`):
+   off-white native shirt (`#e8e1d2`), brown leather breeches/boots/cuffs
+   (`#5a3b24`), plain treatment, simple parted hair, no beard, small belt gear
+   and no Ranger bracers/pauldrons/coat styling. The staged CC0-AI donors under
+   `/home/c/assets/cc0-ai/` (`pirate/pirate.glb`, 27 MB static ~800k-tri
+   Grab3D captain; `tricorn/black-pirate-tricorn-hat.glb`, 1.4 MB ~18.8k-tri
+   Mint tricorn) were checked and deliberately left unused/uncommitted so they
+   do not derail the lightweight native-cloth rig, and because the owner's
+   chosen hero base is the simple native Peasant outfit.
 
 ## Commits
 
@@ -71,7 +81,8 @@ Successive passes built on the first playable version:
 | `bd15249` | `feat(characters): rebuild role outfits from native Quaternius parts` — native modular-part recipe pipeline (`tools/build-character-recipes.py`, 14 skinned `characters/recipes/*.gltf` + `.bin`), native-atlas role/override texture generator (`tools/build-character-textures.py`, 124 textures in `characters/tex/`), 6 rigid native hair/beard accessories, procedural coat/gown/hat removal and small belt-gear cleanup in `src/render/character.js`, shared texture pool in `src/render/assets.js`, role style data `src/data/character_styles.json`, native-outfit regression tests, updated character-shots harness |
 | `a4bcf8f` | `docs(gauntlet): record native character restyle and 1080p evidence` — initial native-restyle report, CREDITS and refreshed 1080p cast/close-up/town/main screenshots |
 | `409d189` | `feat(characters): use native Quaternius forearm for first-person view` — rigid `characters/accessories/fp_arm.glb` cut from native Male Ranger Arms + Arms_Bracer, shared captain-palette texturing in `assets.js`, pivot-placed native hand/bracer view-model in `createFirstPersonRig`, regression assertion |
-| this docs commit | `docs(gauntlet): record native first-person arm and final native-cloth evidence` — updated report, CREDITS and refreshed 1080p screenshots |
+| `2c12d02` | `fix(characters): keep hero in native Peasant white shirt and brown breeches` — simplified player captain/female hero to the native Peasant-only `m_peasant`/`f_peasant` recipe, off-white shirt/brown breeches palette, plain treatment, simple hair/no beard, small belt gear; hero regression test |
+| this docs commit | `docs(gauntlet): record simple native Peasant hero and refreshed evidence` — hero notes, donor decision, updated test count and refreshed 1080p screenshots |
 
 ## What changed against the brief
 
@@ -174,7 +185,10 @@ Successive passes built on the first playable version:
   forbidden procedural garment identifiers are absent from the source and from
   fallback output; that all six rigid hair/beard accessories parse as
   head-positioned meshes without skeletons, and that the rigid first-person
-  arm uses native `MI_Ranger` geometry with no skeleton.
+  arm uses native `MI_Ranger` geometry with no skeleton. A hero-specific test
+  pins captain/captain-female to Peasant-only parts (no Ranger bracer,
+  pauldron, kneepad, belt or hood), an off-white shirt (`min RGB > 190`),
+  warm brown breeches, plain patterning and no beard.
 - Browser QA verifies skeletons are bound and advancing (frame and bone
   quaternion change across renders) and that posed duelists/animations play in
   the real game.
@@ -375,11 +389,11 @@ exits non-zero if any sample fails).
 
 | Command | Result |
 | --- | --- |
-| `npm test` | **PASS** — 12 test files, **98 tests** (92 other existing tests + 6 native-outfit/hair/style regression tests in `tests/character-geometry.test.js`) |
-| `npm run build` | **PASS** — Vite production build succeeded (existing chunk-size / dynamic-import warnings only) |
-| `node scripts/character-shots.mjs` | **PASS** — 21 fixed 1920×1080 high-preset SwiftShader captures (captain/guard/sailor/daughter/governor/priest front/back/side, main cast, trades cast, live Tortuga town) + 0 page errors; files `docs/screenshots/gauntlet-char-*.png` |
-| `SHOT_DIR=/tmp/opencode/final2-smoke GAME_URL=http://localhost:5173/ node scripts/smoke.mjs` | **PASS** — 0 failures, 0 console errors, 25 checks; simulated step 12.91 ms, reported fps 26; screenshots in `/tmp/opencode/final2-smoke` |
-| `SHOT_DIR=/tmp/opencode/final2-e2e GAME_URL=http://localhost:5173/ node scripts/e2e.mjs` | **PASS** — 0 failures; 51 checks including all gauntlet browser checks |
+| `npm test` | **PASS** — 12 test files, **99 tests** (92 other existing tests + 7 native-outfit/hair/style/hero regression tests in `tests/character-geometry.test.js`) |
+| `npm run build` | **PASS** — Vite production build succeeded (existing chunk-size / dynamic-import warnings only; final run after hero change) |
+| `node scripts/character-shots.mjs` | **PASS** — 21 fixed 1920×1080 high-preset SwiftShader captures (captain/guard/sailor/daughter/governor/priest front/back/side, main cast, trades cast, live Tortuga town; refreshed again for the white-shirt captain) + 0 page errors; files `docs/screenshots/gauntlet-char-*.png` |
+| `SHOT_DIR=/tmp/opencode/hero-smoke GAME_URL=http://localhost:5173/ node scripts/smoke.mjs` | **PASS** — 0 failures, 0 console errors, 25 checks; simulated step 11.64 ms, reported fps 24; screenshots in `/tmp/opencode/hero-smoke` |
+| `SHOT_DIR=/tmp/opencode/hero-e2e GAME_URL=http://localhost:5173/ node scripts/e2e.mjs` | **PASS** — 0 failures; 51 checks including all gauntlet browser checks |
 | `GAME_URL=http://localhost:5173/ node scripts/gauntlet-check.mjs` | **PASS** — 0 failures, 0 console/page errors, 31 checks |
 | `GAME_URL=http://localhost:5173/ node scripts/gauntlet-shots.mjs` | **PASS** — 10 refreshed fixed 1920×1080 high-preset SwiftShader screenshots + 0 page errors; files in `docs/screenshots/gauntlet-01..10-*.png` |
 | `python3 tools/build-character-textures.py` | **PASS** — wrote 124 textures / 4.50 MB from the native CC0 atlases |
@@ -517,7 +531,7 @@ software smoke data, not a hardware FPS target):
 | `gauntlet-10-duel.png` | Deck duel: animated captain and pirate mid-swing, crew cleared, HUD bars |
 | `gauntlet-11-gpu-port-webgl2.png` | Real-GPU WebGL2 capture of the full high-preset Tortuga port (RX 590, 1920×1080) |
 | `gauntlet-12-gpu-port-webgpu.png` | Real-GPU WebGPU capture of the full high-preset Tortuga port (RX 590, 1920×1080) |
-| `gauntlet-char-{captain,guard,sailor,daughter,governor,priest}-{front,back,side}.png` | 18 native-cloth character close-ups (1920×1080): visible heads/hands, mixed Peasant/Ranger parts, role-styled native atlases, native hair/beards/hoods and small belt gear (front/back/side each) |
+| `gauntlet-char-{captain,guard,sailor,daughter,governor,priest}-{front,back,side}.png` | 18 native-cloth character close-ups (1920×1080): hero captain in the simple white Peasant shirt + brown breeches, mixed Peasant/Ranger parts for other roles, role-styled native atlases, native hair/beards/hoods and small belt gear (front/back/side each) |
 | `gauntlet-char-cast.png` | 12-role status/wealth lineup: captain, governor, guard, soldier, sailor, merchant, priest, native, scoundrel, beggar, daughter, courtier |
 | `gauntlet-char-cast-trades.png` | 8-role trades/civilian lineup: blacksmith, carpenter, shipwright, tavern, vendor, musician, child, refugee |
 | `gauntlet-char-town.png` | Live Tortuga town shot with the native-cloth third-person captain, crowd, guard and HUD |
@@ -544,7 +558,10 @@ models plus 3 CommonTree glTF trees and shared textures, 5 licence texts
 MegaKit). The full source/licence/asset list and build scripts are in
 `CREDITS.md` / `tools/build-character-*.py`. No QAL or CC-BY/Poly Pizza CC-BY
 assets are included. `@babylonjs/loaders@9.36.0` (Apache-2.0) was added as the
-only new dependency to load glTF/GLB.
+only new dependency to load glTF/GLB. The two optional **CC0-AI** donors under
+`/home/c/assets/cc0-ai/` (Grab3D static pirate captain and Mint tricorn) are
+not copied into the repo or loaded by the game; they remain staged reference
+only.
 
 ## Remaining gaps / honest notes
 
@@ -565,7 +582,8 @@ only new dependency to load glTF/GLB.
 - **Character fidelity:** characters are native Quaternius Modular Character
   Outfits parts (Peasant/Ranger mixes) plus Universal Base Characters
   head/hands/hair, with palette/pattern/wear-styled native atlases — stylised
-  low-poly meshes, not AAA facial rigs, lip-sync, cloth/hair physics or bespoke
+  low-poly meshes (the hero is deliberately the simple native Peasant white
+  shirt + brown breeches, not an ornate coat), not AAA facial rigs, lip-sync, cloth/hair physics or bespoke
   sculpts/female gowns. Period hats (tricornes, bicornes, bandanas, caps,
   straw/fancy/priest hats) are intentionally omitted because no native period
   hat meshes exist in the pack; native hoods/hairstyles are used instead.
