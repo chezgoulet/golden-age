@@ -116,6 +116,7 @@ export async function loadQuaterniusAssets(scene, { onProgress = null } = {}) {
     await Promise.all(keys.map((key) => loadModel(scene, key).catch((err) => {
       lib.failures.push(`${key}: ${err.message}`);
     }).finally(() => { mdone++; report(0.7 + 0.3 * (mdone / keys.length), 'Planting islands…'); })));
+    dedupeModelMaterials();
     lib.stats.outfitCount = lib.outfits.size;
     lib.stats.clipCount = lib.clips.size;
     lib.stats.modelCount = lib.models.size;
@@ -126,10 +127,28 @@ export async function loadQuaterniusAssets(scene, { onProgress = null } = {}) {
   return lib.loadingPromise;
 }
 
+// Strip constant scale tracks and non-root/pelvis translation tracks from a
+// loaded UAL group. Every clip carries 65 rotation + 65 position + 65 scale
+// channels; retaining only the 67 channels that move the skeleton keeps the
+// exact pose/rotation animation while dropping ~2/3 of the master keyframe
+// objects (never retargeted, so they can be collected) and ~2/3 of per-frame
+// interpolation garbage for live characters.
+function stripStaticAnimationChannels(g) {
+  const arr = g._targetedAnimations || g.targetedAnimations;
+  if (!arr?.length) return;
+  for (let i = arr.length - 1; i >= 0; i--) {
+    const ta = arr[i];
+    const prop = ta.animation?.targetProperty;
+    const n = ta.target?.name || '';
+    if (prop === 'scaling' || (prop === 'position' && !/^(root|pelvis)$/i.test(n))) arr.splice(i, 1);
+  }
+}
+
 async function loadAnimLibrary(scene, name) {
   const container = await LoadAssetContainerAsync(`${ROOT}characters/anims/${name}.glb`, scene, { pluginExtension: '.glb' });
   lib.animRoots.push(container);
   for (const g of container.animationGroups || []) {
+    stripStaticAnimationChannels(g);
     // Additive/root-motion variants aren't needed: these are the in-place clips.
     const clipName = g.name.replace(/^Armature\|/, '');
     if (!lib.clips.has(clipName) || name === 'ual2') {
@@ -146,6 +165,7 @@ async function loadAnimLibrary(scene, name) {
   }
   gStop(container);
 }
+
 
 function gStop(container) {
   for (const g of container.animationGroups || []) {
@@ -170,6 +190,34 @@ async function loadModel(scene, key) {
   }
   lib.models.set(key, container);
   return container;
+}
+
+// Share identical PBR materials across catalog containers (e.g. the three
+// CommonTree glTFs all reference the same bark/leaf maps, several props share
+// the same flat Green). Sharing the material object lets the static town
+// merger collapse those pieces into one draw call.
+function materialSignature(mat) {
+  const tex = (t) => (t ? (t.url || t.name || t.uniqueId || '') : '');
+  const col = (c) => (c ? [c.r, c.g, c.b, c.a ?? 1].map((v) => Math.round(v * 1000) / 1000).join(',') : '');
+  return [
+    mat.getClassName?.(), mat.name, tex(mat.albedoTexture), tex(mat.bumpTexture), tex(mat.metallicTexture),
+    col(mat.albedoColor), col(mat.emissiveColor), mat.metallic, mat.roughness, mat.alphaCutoff,
+    mat.backFaceCulling, mat.transparencyMode, mat.useAlphaFromAlbedoTexture,
+  ].join('|');
+}
+
+function dedupeModelMaterials() {
+  const canonical = new Map();
+  for (const container of lib.models.values()) {
+    for (const m of container.meshes || []) {
+      const mat = m.material;
+      if (!mat) continue;
+      const key = materialSignature(mat);
+      const existing = canonical.get(key);
+      if (existing && existing !== mat) m.material = existing;
+      else if (!existing) canonical.set(key, mat);
+    }
+  }
 }
 
 // Instantiate one outfit. Returns a TransformNode wrapper plus mesh/skeleton handles.
@@ -327,6 +375,13 @@ export function retargetClip(scene, clipName, boneMap, namePrefix = 'c') {
     const entry = boneMap.get(n);
     const node = entry?.getTransformNode ? (entry.getTransformNode() || entry) : entry;
     if (node) {
+      const prop = ta.animation?.targetProperty;
+      // 65-bone UAL clips carry translation + rotation + scale for every bone
+      // (195 animatables/character). Scale is constant and only root/pelvis
+      // translation carries body motion; skipping the other 127 constant tracks
+      // preserves the skeletal pose/animation while cutting keyframe GC ~3x.
+      if (prop === 'scaling') continue;
+      if (prop === 'position' && !/^(root|pelvis)$/i.test(n)) continue;
       mapped++;
       cloned.addTargetedAnimation(ta.animation, node);
     } else {

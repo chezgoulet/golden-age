@@ -115,13 +115,21 @@ export class UI {
     }
   }
 
-  setControls(text) { $('#hud-controls').innerHTML = text || ''; }
+  setControls(text) {
+    const v = text || '';
+    if (v === this._lastControls) return;
+    this._lastControls = v;
+    $('#hud-controls').innerHTML = v;
+  }
 
   setObjective(html) {
+    const v = html || '';
+    if (v === this._lastObjective) return;
+    this._lastObjective = v;
     const o = $('#hud-objective');
-    if (!html) { o.style.display = 'none'; return; }
+    if (!v) { o.style.display = 'none'; return; }
     o.style.display = 'block';
-    o.innerHTML = html;
+    o.innerHTML = v;
   }
 
   setHudVisible(v) { this.hud.style.opacity = v ? '1' : '0'; this.hud.style.pointerEvents = 'none'; }
@@ -133,51 +141,65 @@ export class UI {
     const hullPct = Math.round(100 * ship.hull / Math.max(1, ship.hullMax || cls.hull));
     const sailPct = Math.round(100 * (ship.sails ?? 1));
     const crewPct = Math.round(100 * ship.crew / Math.max(1, ship.crewMax || cls.maxCrew));
-    $('#hud-ship').textContent = ship.name;
-    $('#hud-flag').textContent = { England: '⚑', France: '⚜', Spain: '✠', Netherlands: '✳', Pirate: '☠', Native: '❧' }[world.player.nation] || '⚑';
-    $('#bar-hull').style.width = `${hullPct}%`;
-    $('#hud-hull').textContent = `${hullPct}%`;
-    $('#bar-sail').style.width = `${sailPct}%`;
-    $('#hud-sail').textContent = `${sailPct}%`;
-    $('#bar-crew').style.width = `${crewPct}%`;
-    $('#hud-crew').textContent = `${ship.crew}/${ship.crewMax || cls.maxCrew}`;
-    $('#bar-morale').style.width = `${Math.round(ship.morale)}%`;
-    $('#hud-morale').textContent = Math.round(ship.morale);
     const foodDays = Math.floor((ship.food || 0) / Math.max(0.001, ship.crew * 0.001667));
-    $('#bar-food').style.width = `${Math.min(100, foodDays / 2)}%`;
-    $('#hud-food').textContent = `${(ship.food || 0).toFixed(0)}t`;
     const d = dateParts(world);
     const hour = world.time.hour;
     const phase = hour < 5 ? 'Night' : hour < 8 ? 'Dawn' : hour < 18 ? 'Day' : hour < 21 ? 'Dusk' : 'Night';
-    $('#hud-date').textContent = `${d.day} ${d.month} ${d.year} · ${phase}`;
     const deg = (world.weather.windDir * 180 / Math.PI + 360) % 360;
     const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
     const dirName = dirs[Math.round(deg / 45) % 8];
-    $('#wind-arrow').style.transform = `rotate(${deg}deg)`;
-    $('#hud-wind-text').textContent = `${dirName} ${Math.round(world.weather.windSpeed)}kn`;
-    $('#hud-weather').textContent = world.weather.storm > 0.4 ? 'Storm' : world.weather.rain > 0.2 ? 'Rain' : world.weather.cloud > 0.6 ? 'Overcast' : 'Fair skies';
-    $('#hud-gold').textContent = `${fmt(world.player.gold)} 🪙`;
-    $('#hud-fame').textContent = `Fame ${Math.round(world.player.fame)} · Age ${world.player.age}`;
-    if (extras.pointOfSail) {
-      const pos = extras.pointOfSail;
-      $('#sail-point').textContent = pos.name;
-      $('#sail-needle').style.transform = `rotate(${pos.deg - 180}deg)`;
-    }
     const q = world.quests?.active?.[0];
+    let objective;
     if (mode === 'port' && extras.onFoot) {
       const f = extras.onFoot;
       const weapon = f.drawn === 'sword' ? `${f.swordName} drawn` : f.drawn === 'firearm' ? `${f.firearmName} (${f.ammo} shot${f.ammo === 1 ? '' : 's'}${f.reload > 0 ? ', reloading' : ''})` : 'Blade sheathed · Q sword · F firearm';
-      this.setObjective(`<div class="obj-title">${f.view === 'first' ? 'First person' : 'Third person'} · ${esc(f.portLabel)}</div><div>${esc(weapon)}</div><div class="obj-sub">${esc(f.townLine || '')}</div>`);
+      objective = `<div class="obj-title">${f.view === 'first' ? 'First person' : 'Third person'} · ${esc(f.portLabel)}</div><div>${esc(weapon)}</div><div class="obj-sub">${esc(f.townLine || '')}</div>`;
     } else {
-      this.setObjective(q ? `<div class="obj-title">Current Commission</div><div>${esc(q.title)}</div><div class="obj-sub">${esc(q.objective)}</div>` : '');
+      objective = q ? `<div class="obj-title">Current Commission</div><div>${esc(q.title)}</div><div class="obj-sub">${esc(q.objective)}</div>` : '';
     }
-    this.drawMinimap(world, extras);
-    if (mode === 'battle') $('#shot-selector').classList.remove('hidden');
-    else $('#shot-selector').classList.add('hidden');
-    const gauge = document.getElementById('sail-gauge');
-    if (gauge) gauge.style.display = (mode === 'sail' || mode === 'battle') ? 'block' : 'none';
-    this.setControls(extras.controls || '');
-    if (extras.tutorial) this._showTutorial(extras.tutorial);
+    const controls = extras.controls || '';
+    const pos = extras.pointOfSail ? extras.pointOfSail : null;
+    const sig = `${ship.name}|${world.player.nation}|${hullPct}|${sailPct}|${crewPct}|${Math.round(ship.morale)}|${ship.food}|${d.day}|${d.month}|${d.year}|${phase}|${deg.toFixed(0)}|${dirName}|${Math.round(world.weather.windSpeed)}|${world.weather.storm}|${world.weather.rain}|${world.weather.cloud}|${world.player.gold}|${Math.round(world.player.fame)}|${world.player.age}|${objective}|${controls}|${mode}|${pos ? pos.name + pos.deg : ''}|${extras.tutorial || ''}`;
+    if (sig !== this._hudSig) {
+      this._hudSig = sig;
+      $('#hud-ship').textContent = ship.name;
+      $('#hud-flag').textContent = { England: '⚑', France: '⚜', Spain: '✠', Netherlands: '✳', Pirate: '☠', Native: '❧' }[world.player.nation] || '⚑';
+      $('#bar-hull').style.width = `${hullPct}%`;
+      $('#hud-hull').textContent = `${hullPct}%`;
+      $('#bar-sail').style.width = `${sailPct}%`;
+      $('#hud-sail').textContent = `${sailPct}%`;
+      $('#bar-crew').style.width = `${crewPct}%`;
+      $('#hud-crew').textContent = `${ship.crew}/${ship.crewMax || cls.maxCrew}`;
+      $('#bar-morale').style.width = `${Math.round(ship.morale)}%`;
+      $('#hud-morale').textContent = Math.round(ship.morale);
+      $('#bar-food').style.width = `${Math.min(100, foodDays / 2)}%`;
+      $('#hud-food').textContent = `${(ship.food || 0).toFixed(0)}t`;
+      $('#hud-date').textContent = `${d.day} ${d.month} ${d.year} · ${phase}`;
+      $('#wind-arrow').style.transform = `rotate(${deg}deg)`;
+      $('#hud-wind-text').textContent = `${dirName} ${Math.round(world.weather.windSpeed)}kn`;
+      $('#hud-weather').textContent = world.weather.storm > 0.4 ? 'Storm' : world.weather.rain > 0.2 ? 'Rain' : world.weather.cloud > 0.6 ? 'Overcast' : 'Fair skies';
+      $('#hud-gold').textContent = `${fmt(world.player.gold)} 🪙`;
+      $('#hud-fame').textContent = `Fame ${Math.round(world.player.fame)} · Age ${world.player.age}`;
+      if (pos) {
+        $('#sail-point').textContent = pos.name;
+        $('#sail-needle').style.transform = `rotate(${pos.deg - 180}deg)`;
+      }
+      this.setObjective(objective);
+      if (mode === 'battle') $('#shot-selector').classList.remove('hidden');
+      else $('#shot-selector').classList.add('hidden');
+      const gauge = document.getElementById('sail-gauge');
+      if (gauge) gauge.style.display = (mode === 'sail' || mode === 'battle') ? 'block' : 'none';
+      this.setControls(controls);
+      if (extras.tutorial) this._showTutorial(extras.tutorial);
+    }
+    // Minimap only needs ~10 Hz; redraw when the player moved/heading changed.
+    const now = performance.now();
+    const mmKey = `${Math.round((extras.playerPos?.x || 0))}|${Math.round((extras.playerPos?.z || 0))}|${Math.round((extras.heading || 0) * 20)}|${mode}|${extras.minimapZoom || 1}`;
+    if (now - (this._lastMinimapDraw || 0) > 90 && (mmKey !== this._lastMinimapKey || now - (this._lastMinimapDraw || 0) > 1000)) {
+      this._lastMinimapDraw = now;
+      this._lastMinimapKey = mmKey;
+      this.drawMinimap(world, extras);
+    }
   }
 
   drawMinimap(world, extras = {}) {
@@ -251,7 +273,10 @@ export class UI {
       box.id = 'tutorial-box';
       this.hud.appendChild(box);
     }
-    box.innerHTML = `<div class="obj-title">Tutorial</div>${html}`;
+    const tut = `<div class="obj-title">Tutorial</div>${html}`;
+    if (box._lastHtml === tut) return;
+    box._lastHtml = tut;
+    box.innerHTML = tut;
   }
   hideTutorial() { document.getElementById('tutorial-box')?.remove(); }
 

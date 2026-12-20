@@ -595,6 +595,7 @@ function createRiggedCharacter(scene, opts, cfg) {
   let talkingAmt = 0;
   let activeSpeed = 1;
   let useLodPose = false;
+  let animPaused = false;
   const clipNames = new Set(libraryClipNames());
 
   function clipFor(stateName) {
@@ -628,7 +629,13 @@ function createRiggedCharacter(scene, opts, cfg) {
     currentGroup = g;
     currentClip = clipFor(name);
     activeSpeed = (speed ?? 1) * (def.speed || 1);
-    try { g.start(!!def.loop, activeSpeed, g.from, g.to, false); } catch { /* ignore */ }
+    if (!animPaused) {
+      try { g.start(!!def.loop, activeSpeed, g.from, g.to, false); } catch { /* ignore */ }
+    } else {
+      // Keep the group dormant while offscreen; resume via play() later.
+      g.loopAnimation = !!def.loop;
+      g.speedRatio = activeSpeed;
+    }
     if (!def.loop) {
       const dur = def.duration ?? (getLibraryClip(currentClip) ? Math.max(0.25, (g.to - g.from) / 60) : 0.6);
       oneShotTimer = dur / Math.max(0.3, activeSpeed);
@@ -710,6 +717,19 @@ function createRiggedCharacter(scene, opts, cfg) {
     setPosition(x, y, z) { root.position.set(x, y, z); },
     setRotation(y) { root.rotation.y = y; },
     setEnabled(v) { root.setEnabled(!!v); },
+    // Animation LOD: paused animatables skip keyframe interpolation entirely
+    // (large GC saving); restart() resumes from the paused frame.
+    setAnimationActive(active) {
+      const pause = !active;
+      if (animPaused === pause) return;
+      animPaused = pause;
+      if (!currentGroup) return;
+      try {
+        if (animPaused) currentGroup.stop(true);
+        else currentGroup.play();
+      } catch { /* ignore */ }
+    },
+    get animationPaused() { return animPaused; },
     setState(name, o = {}) { oneShotTimer = 0; startState(name, { force: true, ...o }); },
     setBaseState,
     setIdleMode,
@@ -720,6 +740,7 @@ function createRiggedCharacter(scene, opts, cfg) {
     holsterWeapon,
     setTraining(moving = 0) { curBaseMoving = moving; },
     update(dt, moving = 0, talking = 0) {
+      if (animPaused) return;
       t += dt;
       talkingAmt = talking;
       if (pendingReattach && activeWeapons.node && currentGroup) {
@@ -968,13 +989,15 @@ function createProceduralCharacter(scene, opts = {}, cfg = null) {
 }
 
 function fallbackApi(root, arms, legs, eyes, head, scale, t0, isStatic, kind) {
-  let t = t0, walk = 0;
+  let t = t0, walk = 0, animActive = true;
   const api = {
     root, arms, legs, eyes, head, kind, isRigged: false, animatedBy: 'procedural', state: 'idle',
     autoLocomotion: true, isStatic, _t: t, activeWeapons: { type: null, node: null }, weaponNodes: { sword: null, firearm: null },
     setPosition(x, y, z) { root.position.set(x, y, z); },
     setRotation(y) { root.rotation.y = y; },
     setEnabled(v) { root.setEnabled(!!v); },
+    setAnimationActive(active) { animActive = !!active; },
+    get animationPaused() { return !animActive; },
     setState(name) { api.state = name; },
     setTraining(m) { api.training = m; },
     setCombatStance(type) { api.autoLocomotion = false; api.state = type === 'sword' ? 'swordIdle' : type === 'firearm' ? 'pistolIdle' : 'idle'; },
@@ -997,6 +1020,7 @@ function fallbackApi(root, arms, legs, eyes, head, scale, t0, isStatic, kind) {
     animationSnapshot() { return { state: api.state, clip: null, group: false, frame: null, boneQuat: null, bonePos: root.position.asArray().slice(), procedural: true }; },
     update(dt, moving = 0, talking = 0) {
       t += dt; api._t = t;
+      if (!animActive) return;
       if (isStatic) {
         root.position.y += Math.sin(t * 2 + moving * 6) * 0.004 * (moving > 0.1 ? 1 : 0.15);
         return;
@@ -1199,6 +1223,10 @@ export function prewarmCharacters(scene) {
       roots.push(c);
     } catch { /* non-fatal */ }
   }
-  setTimeout(() => { for (const c of roots) { try { c.root.setEnabled(false); } catch { /* ignore */ } } }, 800);
+  setTimeout(() => {
+    for (const c of roots) {
+      try { c.setAnimationActive?.(false); c.root.setEnabled(false); } catch { /* ignore */ }
+    }
+  }, 800);
   return results;
 }

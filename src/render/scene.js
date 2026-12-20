@@ -97,8 +97,30 @@ export async function createRenderer(canvas, { quality = 'auto' } = {}) {
   // Glow is the single largest per-frame cost on mid-range GPUs when run at
   // full resolution. Render its intermediate target at 0.4x and a small blur
   // kernel; it stays subtle and off on low/medium presets.
-  const glow = new GlowLayer('glow', scene, { mainTextureRatio: 0.4, blurKernelSize: 10 });
-  glow.intensity = 0.26;
+  const glow = new GlowLayer('glow', scene, { mainTextureRatio: 0.25, blurKernelSize: 8 });
+  glow.intensity = 0.28;
+  // Only emissive meshes (lanterns, lit windows, muzzle flashes, gallery glass)
+  // need to enter the glow pass. By default GlowLayer re-renders the entire
+  // scene into its target (~1.5 ms/frame at 1080p WebGPU); restricting it to
+  // lit materials keeps the bloom while drawing a handful of meshes.
+  glow.setExcludedByDefault(true);
+  const glowIncluded = new Set();
+  const considerGlow = (mesh) => {
+    const mat = mesh?.material;
+    if (!mat) return;
+    const e = mat.emissiveColor;
+    const lit = !!mat.emissiveTexture || (e && Math.max(e.r, e.g, e.b) > 0.05);
+    if (lit) {
+      if (!glowIncluded.has(mesh.uniqueId)) { glowIncluded.add(mesh.uniqueId); glow.addIncludedOnlyMesh(mesh); }
+    } else if (glowIncluded.has(mesh.uniqueId)) {
+      glowIncluded.delete(mesh.uniqueId); glow.removeIncludedOnlyMesh(mesh);
+    }
+  };
+  for (const m of scene.meshes) considerGlow(m);
+  scene.onNewMeshAddedObservable.add((mesh) => {
+    considerGlow(mesh);
+    mesh.onMaterialChangedObservable?.add?.(() => considerGlow(mesh));
+  });
   glow.isEnabled = false;
 
   // The DefaultRenderingPipeline in Babylon 9 can leave scene.autoClear

@@ -23,18 +23,14 @@ export function createTownGI(scene, portVisual, { night = false } = {}) {
   let applied = 0;
   let attached = false;
   let disposed = false;
-  let timer = null;
   function attach() {
     if (disposed || attached) return;
-    // Attach only after the probe's own capture has rendered, otherwise the
-    // probe samples its own colour target while rendering and WebGL rightly
-    // complains about a framebuffer feedback loop.
     attached = true;
     applied = 0;
     for (const m of materials) {
       try {
-        originals.set(m, { reflection: m.reflectionTexture ?? null, env: m.environmentIntensity });
-        if (m.reflectionTexture == null || m.reflectionTexture === scene.environmentTexture) {
+        if (!originals.has(m)) originals.set(m, { reflection: m.reflectionTexture ?? null, env: m.environmentIntensity });
+        if (m.reflectionTexture == null || m.reflectionTexture === scene.environmentTexture || m.reflectionTexture === probe.cubeTexture) {
           m.reflectionTexture = probe.cubeTexture;
           if (m.environmentIntensity != null) m.environmentIntensity = night ? 0.55 : 0.8;
           applied++;
@@ -54,13 +50,15 @@ export function createTownGI(scene, portVisual, { night = false } = {}) {
         }
       } catch { /* ignore */ }
     }
-    originals.clear();
   }
-  const scheduleAttach = (delay = 120) => {
-    if (timer) clearTimeout(timer);
-    timer = setTimeout(() => { timer = null; attach(); }, delay);
-  };
-  scheduleAttach(140);
+  // During the probe's own six-face capture the town materials must sample
+  // their original IBL, never the probe target currently being rendered (a
+  // framebuffer/WebGPU usage feedback loop). Detach before each capture and
+  // reattach after the cube is complete; this is deterministic on both WebGL2
+  // and WebGPU regardless of first-frame pipeline compilation speed.
+  const onBeforeFace = probe.cubeTexture.onBeforeRenderObservable.add(() => { detach(); });
+  const onAfterCube = probe.cubeTexture.onAfterUnbindObservable.add(() => { attach(); });
+  attach();
   return {
     probe,
     get materials() { return applied; },
@@ -72,12 +70,15 @@ export function createTownGI(scene, portVisual, { night = false } = {}) {
       detach();
       probe.clearColor = new Color4(night ? 0.028 : 0.58, night ? 0.045 : 0.64, night ? 0.085 : 0.68, 1);
       probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
-      scheduleAttach(140);
+      try { probe.cubeTexture.resetRefreshCounter(); } catch { /* ignore */ }
     },
     dispose() {
       if (disposed) return;
       disposed = true;
-      if (timer) { clearTimeout(timer); timer = null; }
+      try {
+        probe.cubeTexture.onBeforeRenderObservable.remove(onBeforeFace);
+        probe.cubeTexture.onAfterUnbindObservable.remove(onAfterCube);
+      } catch { /* ignore */ }
       detach();
       probe.dispose();
     },

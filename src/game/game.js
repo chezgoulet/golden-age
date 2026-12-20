@@ -339,6 +339,12 @@ export class Game {
     this.playerVisual.root.position.set(this.body.x, this.body.y, this.body.z);
   }
 
+  setShipCrewAnimation(active) {
+    for (const c of this.playerVisual?.crew || []) {
+      try { c.setAnimationActive?.(active); } catch { /* ignore */ }
+    }
+  }
+
   // ---------- Main update ----------
   update(dt) {
     this.frame++;
@@ -1057,8 +1063,10 @@ export class Game {
     const _t0 = performance.now();
     if (this.portVisual) this.portVisual.root.setEnabled(false);
     // The docked flagship is not drawn while exploring ashore (it returns on
-    // leaving port); keeps the town view clear and saves draw calls.
+    // leaving port); keeps the town view clear and saves draw calls. Its crew
+    // animations pause too so hidden rigs don't tick 65 bones every frame.
     if (this.playerVisual) this.playerVisual.root.setEnabled(false);
+    this.setShipCrewAnimation(false);
     const cached = this.portVisuals.has(port.id);
     const townProf = townProfile(port, w);
     for (const [pid, pv] of this.portVisuals) if (pid !== port.id) pv.root.setEnabled(false);
@@ -1141,6 +1149,7 @@ export class Game {
     this.body.speed = 4;
     if (this.playerVisual) { this.playerVisual.root.setEnabled(true); }
     this.ensurePlayerVisual();
+    this.setShipCrewAnimation(true);
     this.world.flags.atPort = null;
     this.audio.setMode('sail', 0.4);
     this.ui.banner('Back aboard');
@@ -1713,6 +1722,8 @@ export class Game {
     if (!this.duelEnemyChar) this.duelEnemyChar = createCharacter(this.scene, { kind: deckOf?.kind === 'navy' ? 'guard' : 'pirate', name: 'duelEnemy' });
     this.duelPlayerChar.root.setEnabled(true);
     this.duelEnemyChar.root.setEnabled(true);
+    this.duelPlayerChar.setAnimationActive?.(true);
+    this.duelEnemyChar.setAnimationActive?.(true);
     const lo = this.duel.loadout || (this.world?.player ? effectiveLoadout(this.world.player, this.world.modifiers) : null);
     this.duelPlayerChar.equipWeapon?.('sword', lo?.sword?.id || 'cutlass');
     this.duelPlayerChar.equipWeapon?.('firearm', lo?.firearm?.id || 'flintlock_pistol');
@@ -1723,7 +1734,7 @@ export class Game {
     this.duelEnemyChar.drawWeapon?.('sword');
     // Give the duel a clear stage: deckhands step back to the rails while blades are out.
     if (!onEnemyDeck && this.playerVisual) this.playerVisual.root.setEnabled(true);
-    if (this.playerVisual?.crew) for (const c of this.playerVisual.crew) c.root.setEnabled(false);
+    if (this.playerVisual?.crew) for (const c of this.playerVisual.crew) { c.root.setEnabled(false); c.setAnimationActive?.(false); }
     this.duelPlayerChar.setPosition(pPos.x, pPos.y, pPos.z);
     this.duelPlayerChar.setRotation(Math.atan2(ePos.x - pPos.x, ePos.z - pPos.z));
     this.duelEnemyChar.setPosition(ePos.x, ePos.y, ePos.z);
@@ -1830,9 +1841,14 @@ export class Game {
   }
 
   cleanupDuel() {
+    this.duelPlayerChar?.setAnimationActive?.(false);
+    this.duelEnemyChar?.setAnimationActive?.(false);
     this.duelPlayerChar?.root.setEnabled(false);
     this.duelEnemyChar?.root.setEnabled(false);
-    if (this.playerVisual?.crew) for (const c of this.playerVisual.crew) { try { c.root.setEnabled(true); } catch { /* ignore */ } }
+    const shipShown = this.mode !== 'port' && this.mode !== 'stealth' && (this.playerVisual?.root.isEnabled?.() ?? false);
+    if (this.playerVisual?.crew) for (const c of this.playerVisual.crew) {
+      try { c.root.setEnabled(true); c.setAnimationActive?.(shipShown); } catch { /* ignore */ }
+    }
     this._duelEnded = false;
   }
 
@@ -1863,6 +1879,9 @@ export class Game {
     this.duelPlayerChar.root.setEnabled(true);
     this.duelEnemyChar.root.setEnabled(true);
     setTimeout(() => {
+      if (this.mode === 'duel') return;
+      this.duelPlayerChar?.setAnimationActive?.(false);
+      this.duelEnemyChar?.setAnimationActive?.(false);
       this.duelPlayerChar?.root.setEnabled(false);
       this.duelEnemyChar?.root.setEnabled(false);
     }, 700);
@@ -2024,8 +2043,10 @@ export class Game {
     const _t0 = performance.now();
     if (this.portVisual) this.portVisual.root.setEnabled(false);
     // The docked flagship is not drawn while exploring ashore (it returns on
-    // leaving port); keeps the town view clear and saves draw calls.
+    // leaving port); keeps the town view clear and saves draw calls. Its crew
+    // animations pause too so hidden rigs don't tick 65 bones every frame.
     if (this.playerVisual) this.playerVisual.root.setEnabled(false);
+    this.setShipCrewAnimation(false);
     const cached = this.portVisuals.has(port.id);
     const townProf = townProfile(port, w);
     for (const [pid, pv] of this.portVisuals) if (pid !== port.id) pv.root.setEnabled(false);
@@ -2599,6 +2620,7 @@ export class Game {
     this.theatrePaused = false;
     this.mode = 'theatre';
     this.playerVisual?.root.setEnabled(false);
+    this.setShipCrewAnimation(false);
     for (const vis of this.aiVisuals.values()) vis.root.setEnabled(false);
     this.theatreMeshes = [
       buildSimpleShip(this.scene, replay.playerClass || 'sloop', { nation: this.world.player.nation, key: 'theatreP' }),
@@ -2660,6 +2682,7 @@ export class Game {
     this.theatreMeshes = [];
     this.ui.clearModeHud();
     this.playerVisual?.root.setEnabled(true);
+    this.setShipCrewAnimation(true);
     for (const vis of this.aiVisuals.values()) vis.root.setEnabled(true);
     this.mode = 'sail';
     this.ui.setControls(this.controlsHint());

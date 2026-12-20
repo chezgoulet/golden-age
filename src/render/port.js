@@ -5,7 +5,7 @@
 // forts, NPCs and night lighting are all built here. The layout object is also
 // used by stealth (obstacles, guard posts) and by interactions.
 import {
-  MeshBuilder, Mesh, VertexData, Color3, Vector3, TransformNode, Matrix, Quaternion,
+  MeshBuilder, Mesh, VertexData, VertexBuffer, Color3, Vector3, TransformNode, Matrix, Quaternion,
   DynamicTexture, Texture, PointLight, Color4,
 } from '@babylonjs/core';
 import {
@@ -58,39 +58,148 @@ function hasNoMergeAncestor(m, stopAt) {
   return false;
 }
 
-// Collapse the static town geometry by material into a handful of merged meshes.
-// Without this the detailed facades, shutters, flora and props add ~2,000 draw
-// calls; merged, the same town renders in a few dozen. Dynamic objects
-// (characters, fauna, waving banners, island) carry metadata.noMerge.
-function mergeStaticTown(root, portId) {
+// Collapse the static town geometry into a handful of merged meshes. Pieces
+// whose only material difference is albedo colour (untextured produce/ropes/
+// flags, Quaternius colour materials, or building walls/roofs sharing one
+// procedural texture) are merged into a vertex-coloured batch using a cloned
+// white material; everything else groups by shared material object. This cuts
+// the 1080p high-town static batches dramatically without changing colours.
+function bakedColorKey(m) {
+  const mat = m.material;
+  if (!mat || typeof mat.needAlphaBlending !== 'function') return null;
+  if (mat.needAlphaBlending() || mat.needAlphaTesting?.() || mat.useAlphaFromAlbedoTexture) return null;
+  if ((mat.alpha ?? 1) < 0.999 || mat.backFaceCulling === false) return null;
+  if (mat.emissiveTexture) return null;
+  const e = mat.emissiveColor;
+  if (e && Math.max(e.r, e.g, e.b) > 0.05) return null;
+  const col = mat.albedoColor || mat.diffuseColor;
+  if (!col || typeof col.r !== 'number') return null;
+  const tex = (t) => (t ? (t.uniqueId ?? t.url ?? t.name ?? 0) : 0);
+  const rBucket = Math.round((mat.roughness ?? 0.76) / 0.15);
+  const mBucket = Math.round((mat.metallic ?? 0) * 10);
+  const tBucket = Math.round((mat.transparencyMode ?? 0));
+  const kinds = (m.getVerticesDataKinds?.() || []).slice().sort().join(',');
+  return ['vc', kinds, tex(mat.albedoTexture), tex(mat.bumpTexture), tex(mat.metallicTexture), mBucket, rBucket, tBucket, mat.twoSidedLighting ? 1 : 0].join('|');
+}
+
+function bakeVertexColors(m, mat) {
+  const col = mat.albedoColor || mat.diffuseColor || new Color3(1, 1, 1);
+  const pos = m.getVerticesData(VertexBuffer.PositionKind);
+  const n = pos ? pos.length / 3 : 0;
+  const colors = new Float32Array(n * 4);
+  // Write (not multiply) the material colour: cloned Quaternius meshes share
+  // geometry across town builds and ports, so the bake must be idempotent.
+  // (Models with genuine COLOR_0 — the alpha-tested foliage/trees — stay out
+  // of the baked batches via the alpha/double-sided eligibility checks.)
+  for (let i = 0; i < n; i++) {
+    const o = i * 4;
+    colors[o] = col.r; colors[o + 1] = col.g; colors[o + 2] = col.b; colors[o + 3] = 1;
+  }
+  m.setVerticesData(VertexBuffer.ColorKind, colors, false, 4);
+}
+
+function mergeStaticTown(root, portId, extraMaterials = []) {
   const targets = root.getChildMeshes().filter((m) => m.getTotalVertices() > 0 && m.material && m.isEnabled()
     && !m.skeleton && !hasNoMergeAncestor(m, root) && !m.name.startsWith('island_') && !m.name.startsWith('merged_'));
   if (targets.length < 2) return [];
   const groups = new Map();
   for (const m of targets) {
-    // Group by material object: after converting static instances to clones,
-    // every part from the same Quaternius source container shares its material
-    // (and vertex layout), so palms/ferns/props merge into a few draw calls.
-    const key = m.material?.uniqueId ?? m.material?.name ?? 'mat';
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(m);
+    const baked = bakedColorKey(m);
+    const key = baked || `m:${m.material?.uniqueId ?? m.material?.name ?? 'mat'}`;
+    if (!groups.has(key)) groups.set(key, { baked: !!baked, list: [] });
+    groups.get(key).list.push(m);
   }
   const mergedList = [];
   let mergedCount = 0;
-  for (const group of groups.values()) {
-    if (group.length < 2) continue;
+  const bakedGeoms = new Map(); // geometry uniqueId -> baked colour signature
+  for (const { baked, list } of groups.values()) {
+    if (list.length < 2) continue;
+    const firstMat = list[0].material;
+    const addedColors = [];
+    if (baked) {
+      for (const m of list) {
+        const col = m.material.albedoColor || m.material.diffuseColor || new Color3(1, 1, 1);
+        const colKey = [col.r, col.g, col.b, m.material.alpha ?? 1].map((v) => Math.round(v * 10000) / 10000).join(',');
+        const gk = m.geometry?.uniqueId ?? `u${m.uniqueId}`;
+        const prev = bakedGeoms.get(gk);
+        if (prev) {
+          if (prev.colKey !== colKey) console.warn('[mergeStaticTown] shared geometry colour conflict', portId, m.name, prev.colKey, colKey);
+          continue; // shared geometry already coloured once in this build
+        }
+        bakedGeoms.set(gk, { colKey });
+        const had = m.isVerticesDataPresent(VertexBuffer.ColorKind);
+        const existing = had ? m.getVerticesData(VertexBuffer.ColorKind) : null;
+        const existingCopy = existing ? existing.slice() : null;
+        bakeVertexColors(m, m.material);
+        addedColors.push({ m, had, existingCopy });
+      }
+    }
     try {
-      const merged = Mesh.MergeMeshes(group, false, true, undefined, false, false);
-      if (!merged) continue;
-      merged.material = group[0].material;
-      for (const m of group) { try { m.dispose(false, false); } catch { /* ignore */ } }
+      const merged = Mesh.MergeMeshes(list, false, true, undefined, false, false);
+      if (!merged) {
+        if (baked) {
+          for (const { m, had, existingCopy } of addedColors) {
+            try { if (had && existingCopy) m.setVerticesData(VertexBuffer.ColorKind, existingCopy, false, 4); else m.removeVerticesData(VertexBuffer.ColorKind); } catch { /* ignore */ }
+          }
+          for (const { m } of addedColors) {
+            const gk = m.geometry?.uniqueId ?? `u${m.uniqueId}`;
+            bakedGeoms.delete(gk);
+          }
+        }
+        continue;
+      }
+      let mat = firstMat;
+      if (baked) {
+        if (firstMat instanceof Mat) {
+          // Fresh white Mat sharing the source GPU textures. Cloning a Mat
+          // subclass (with its texture-less auto material hooks) can leave the
+          // clone not-ready; constructing and copying keeps it render-ready.
+          mat = new Mat(`mergedVC_${portId}_${mergedCount}`, firstMat.getScene?.() || root.getScene?.());
+          mat.albedoColor = new Color3(1, 1, 1);
+          mat.emissiveColor = new Color3(0, 0, 0);
+          mat.albedoTexture = firstMat.albedoTexture || null;
+          mat.bumpTexture = firstMat.bumpTexture || null;
+          if (firstMat.metallicTexture) {
+            mat.metallicTexture = firstMat.metallicTexture;
+            mat.useRoughnessFromMetallicTextureAlpha = firstMat.useRoughnessFromMetallicTextureAlpha;
+            mat.useRoughnessFromMetallicTextureGreen = firstMat.useRoughnessFromMetallicTextureGreen;
+            mat.useMetallnessFromMetallicTextureBlue = firstMat.useMetallnessFromMetallicTextureBlue;
+            mat.useAmbientOcclusionFromMetallicTextureRed = firstMat.useAmbientOcclusionFromMetallicTextureRed;
+          }
+          mat.roughness = firstMat.roughness;
+          mat.metallic = firstMat.metallic;
+          mat.environmentIntensity = firstMat.environmentIntensity;
+          mat.backFaceCulling = firstMat.backFaceCulling;
+          mat.sideOrientation = firstMat.sideOrientation;
+          mat.alpha = 1;
+        } else {
+          try { mat = firstMat.clone(`${firstMat.name}_vc_${mergedCount}`) || firstMat; } catch { mat = firstMat; }
+          mat.albedoColor = new Color3(1, 1, 1);
+          mat.emissiveColor = new Color3(0, 0, 0);
+          mat.alpha = 1;
+        }
+        mat.metadata = { ...(mat.metadata || {}), vertexColorMerged: true };
+        extraMaterials.push(mat);
+      }
+      merged.material = mat;
+      for (const m of list) { try { m.dispose(false, false); } catch { /* ignore */ } }
       merged.name = `merged_${portId}_${mergedCount++}`;
       merged.parent = root;
       merged.isPickable = false;
       merged.receiveShadows = true;
+      if (baked) { merged.useVertexColors = true; merged.hasVertexAlpha = false; }
       merged.metadata = { noMerge: true };
       mergedList.push(merged);
     } catch (err) {
+      if (baked) {
+        for (const { m, had, existingCopy } of addedColors) {
+          try { if (had && existingCopy) m.setVerticesData(VertexBuffer.ColorKind, existingCopy, false, 4); else m.removeVerticesData(VertexBuffer.ColorKind); } catch { /* ignore */ }
+        }
+        for (const { m } of addedColors) {
+          const gk = m.geometry?.uniqueId ?? `u${m.uniqueId}`;
+          bakedGeoms.delete(gk);
+        }
+      }
       // Leave this material group unmerged; correctness beats draw-call count.
     }
   }
@@ -1375,19 +1484,23 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
 
   // Merge static town geometry by material (characters/fauna/banners/island
   // opt out via metadata.noMerge). Cuts draw calls dramatically.
-  const mergedStatic = mergeStaticTown(root, port.id);
+  const townMadeMats = [];
+  const mergedStatic = mergeStaticTown(root, port.id, townMadeMats);
   timings.merge = performance.now() - _t; _t = performance.now();
 
   timings.walls = performance.now() - _t; _t = performance.now();
   // ---- Living population: key NPCs, nation/wealth-driven ambient crowd, patrols & fauna ----
   const lodRecords = [];
+  const animRecords = [];
   let lodClock = 0;
-  const lodDist = quality === 'high' ? 12 : quality === 'medium' ? 10 : 0;
+  let animClock = 0.25; // apply animation LOD on the first update
+  const lodDist = quality === 'high' ? 7 : quality === 'medium' ? 5 : 0;
   const collectGear = (rec) => {
     const ch = rec.character;
     if (!ch?.root) return rec;
     rec.gearNodes = ch.root.getChildMeshes().filter((m) => !m.skeleton && m.getTotalVertices() > 0).map((m) => ({ m, on: m.isEnabled() }));
     if (lodDist > 0 && rec.gearNodes.length) lodRecords.push(rec);
+    if (quality !== 'low') { rec._animActive = true; animRecords.push(rec); }
     return rec;
   };
   const popRng = new RNG(port.id, `npcs-${prof.wealth}-${prof.defense}-${prof.owner}-${prof.atWar ? 'w' : 'p'}-${prof.ambientCount}`);
@@ -1427,8 +1540,8 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
   // visible rigged roster is capped per preset while the profile still carries
   // the full simulation target (ambientTarget). Proportional caps preserve the
   // wealth/war signal (rich > poor) on every preset.
-  const crowdCap = quality === 'high' ? 13 : quality === 'medium' ? 9 : 6;
-  const guardCap = quality === 'high' ? 5 : quality === 'medium' ? 4 : 2;
+  const crowdCap = quality === 'high' ? 10 : quality === 'medium' ? 8 : 6;
+  const guardCap = quality === 'high' ? 4 : quality === 'medium' ? 3 : 2;
   const richScale = clamp(prof.ambientCount / 28, 0.3, 1);
   const visibleCrowdCap = Math.max(3, Math.round(crowdCap * richScale));
   const visibleGuardCap = Math.max(1, Math.round(guardCap * clamp(prof.guards / 9, 0.25, 1)));
@@ -1655,8 +1768,36 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
           }
         }
       }
+      // Animation LOD: only the nearest in-view rigged townsfolk tick their
+      // 65-bone UAL clips; hidden/far rigs pause their animatables. This keeps
+      // the visible street alive while avoiding tens of MB/s of keyframe GC
+      // churn (and keeps 1080p port pacing smooth on WebGPU).
+      if (quality !== 'low' && camera && animRecords.length) {
+        animClock += dt;
+        if (animClock >= 0.2) {
+          animClock = 0;
+          const animCap = quality === 'high' ? 5 : 3;
+          const cand = [];
+          for (const rec of animRecords) {
+            const wx = root.position.x + rec.x, wz = root.position.z + rec.z;
+            const dx = wx - camera.position.x, dz = wz - camera.position.z;
+            cand.push({ rec, d2: dx * dx + dz * dz });
+          }
+          cand.sort((a, b) => a.d2 - b.d2);
+          const chosen = new Set();
+          for (let i = 0; i < cand.length && i < animCap; i++) chosen.add(cand[i].rec);
+          for (const rec of animRecords) {
+            const on = chosen.has(rec);
+            if (rec._animActive !== on) {
+              rec._animActive = on;
+              try { rec.character.setAnimationActive?.(on); } catch { /* ignore */ }
+            }
+          }
+        }
+      }
       // Ambient crowd.
       for (const person of crowd) {
+        if (person._animActive === false) continue; // frozen until near the camera
         const c = person.character;
         if (person.stationary) {
           c.update(dt, 0, 0);
@@ -1681,10 +1822,11 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
           person.moving = person.speed > 1.5 ? 0.92 : 0.45;
         } else person.moving = 0;
         c.setPosition(person.x, yAt(person.x, person.z), person.z);
-        c.update(dt, person.moving, 0);
+        if (person._animActive !== false) c.update(dt, person.moving, 0);
       }
       // Guards: patrol points, or stand at a wartime checkpoint.
       for (const g of guards) {
+        if (g._animActive === false) continue; // frozen until near the camera
         const c = g.character;
         if (g.stationary) { c.update(dt, 0, 0); continue; }
         const post = layout.guards[g.patrolIndex]?.patrol || [{ x: 0, z: 10 }];
@@ -1700,16 +1842,16 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
             else { g.pointIndex = (g.pointIndex + 1) % post.length; }
             c.setRotation(Math.atan2(dx, dz));
             c.setPosition(g.x, 2.26, g.z);
-            c.update(dt, 0.62, 0);
+            if (g._animActive !== false) c.update(dt, 0.62, 0);
             g.moving = true;
             continue;
           }
         }
         c.setPosition(g.x, 2.26, g.z);
-        c.update(dt, 0, 0);
+        if (g._animActive !== false) c.update(dt, 0, 0);
       }
       // Key NPCs.
-      for (const n of npcDefs) n.character.update(dt, 0, 0);
+      for (const n of npcDefs) if (n._animActive !== false) n.character.update(dt, 0, 0);
       // Ambient life: fauna, pennants and banners.
       fauna?.update(dt, t);
       for (const b of bannerMeshes) { b.mesh.rotation.y = 0.12 + Math.sin(t * 1.4 + b.phase) * 0.16; b.mesh.rotation.z = Math.sin(t * 2.1 + b.phase) * 0.025; }
@@ -1719,6 +1861,7 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
       disposedFlag = true;
       try { fauna?.dispose(); } catch { /* ignore */ }
       root.dispose(false, false);
+      for (const m of townMadeMats) { try { m.dispose(false, false); } catch { /* ignore */ } }
       for (const l of lights) l.dispose();
     },
   };

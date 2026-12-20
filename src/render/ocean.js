@@ -183,6 +183,7 @@ export class FFTOcean {
     this.texture.wrapU = Texture.WRAP_ADDRESSMODE;
     this.texture.wrapV = Texture.WRAP_ADDRESSMODE;
     this.islands = Array.from({ length: 10 }, () => new Vector4(1e9, 1e9, 1, 0));
+    this._flatIslands = new Array(40).fill(0);
     this.islandCount = 0;
     this.materials = [];
     this.meshes = [];
@@ -390,7 +391,7 @@ export class FFTOcean {
         return;
       }
     }
-    if (this.acc < 1 / 30) return;
+    if (this.acc < 1 / 20) return;
     this.acc = 0;
     const n = this.res;
     this._evolve(this.time);
@@ -423,14 +424,14 @@ export class FFTOcean {
     this.texture.update(this.data);
     this._rawMax = maxH;
     this.maxHeight = maxH * scale;
-    this._flatIslands = this.islands.flatMap((v) => [v.x, v.y, v.z, v.w]);
     if (sun) this.applySun(sun);
   }
 
   applySun({ direction, color, intensity, night, skyColor, fogDensity, storm }) {
+    const sunColor = color.scale(intensity);
     for (const m of this.materials) {
       m.setVector3('sunDirection', direction);
-      m.setColor3('sunColor', color.scale(intensity));
+      m.setColor3('sunColor', sunColor);
       m.setFloat('uNight', night);
       if (skyColor) m.setColor3('skyColor', skyColor);
       if (fogDensity != null) m.setFloat('uFogDensity', fogDensity);
@@ -444,8 +445,9 @@ export class FFTOcean {
       const isl = list[i];
       this.islands[i] = isl ? new Vector4(isl.x, isl.z, isl.radius, 0) : new Vector4(1e9, 1e9, 1, 0);
     }
+    this._flatIslands = this.islands.flatMap((v) => [v.x, v.y, v.z, v.w]);
     for (const m of this.materials) {
-      m.setArray4('islands', this._flatIslands || new Array(40).fill(0));
+      m.setArray4('islands', this._flatIslands);
       m.setInt('islandCount', this.islandCount);
     }
   }

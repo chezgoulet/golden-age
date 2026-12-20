@@ -436,8 +436,11 @@ try {
 
   await page.evaluate(async () => {
     const G = window.__GAME__; await G.sailTo('tortuga'); await G.step(1 / 30, 4); await G.dock(); await G.stepPort(1 / 30, 2);
-    await new Promise((r) => setTimeout(r, 2200));
   });
+  // Incremental town population tasks (setTimeout batches) can trail slow
+  // software-GL frames; wait until every batch has populated before sampling.
+  await page.waitForFunction(() => window.__GAME__.game.portVisual?.peopleReady === true, null, { timeout: 60000 }).catch(() => {});
+  await page.waitForTimeout(500);
   const gauntletTown = await page.evaluate(async () => {
     const G = window.__GAME__; const g = G.game;
     const p0 = await G.portInfo(); const ti = await G.townInfo(); const pv = g.portVisual;
