@@ -17,13 +17,23 @@ Successive passes built on the first playable version:
    (`blender --background --python`) joined the multi-part Quaternius outfit
    meshes into single-mesh skinned GLBs; added leafy CommonTree assets; added
    town gear LOD/material merging; hardware benchmarking was introduced.
-3. **60 fps lock pass (current)** — profiled and removed the real 1080p town
+3. **60 fps lock pass** — profiled and removed the real 1080p town
    costs: animation-channel/keyframe bloat and offscreen animation ticking,
    per-frame GlowLayer scene re-rendering, GI-probe feedback/attach races,
    dynamic exposure grade churn, static-material draw calls, sky light churn,
    ocean texture cadence and per-frame HUD/minimap DOM churn. The final
    hardware benchmarks pass every sample on **WebGPU and WebGL2** at
    1920×1080 (60.0 / 59.6+ fps, p95 16.8 ms).
+4. **Character body/clothing pass (current)** — fixed the hollow-clothes look
+   visible in the gauntlet screenshots. The joined Quaternius outfits are
+   clothing shells, so matching Quaternius **Universal Base Characters (CC0)**
+   heads/necks, eyes, eyebrows, hair and (Male Peasant) forearms/hands were
+   fitted to the 65-bone rigs in Blender; the rig facing was corrected (+Z
+   forward); and the closed cylinder/sphere coat, robe and gown shells were
+   replaced with open-front/cutaway arc panels, arm-bone sleeves/cuffs, curved
+   draped sashes, shoulder-mounted epaulettes, snug headwear and a face-clearing
+   periwig. A headless geometry regression test covers every role (male and
+   female variants), plus fresh 1080p character close-ups and a town shot.
 
 ## Commits
 
@@ -39,7 +49,9 @@ Successive passes built on the first playable version:
 | `d2c33d4` | `perf(gauntlet): join outfits in Blender, add common trees and town LOD` — Blender-joined outfit GLBs, CommonTree assets + licence, initial caps/gear LOD/material cache, docked flagship hidden ashore, deterministic debug duel finish, hardware benchmark script |
 | `30ca935` | `docs(gauntlet): refresh 1080p evidence, hardware benchmarks and report` — refreshed SwiftShader screenshots, first hardware benchmark evidence and docs |
 | `52b1c58` | `perf(gauntlet): lock 60 fps hardware targets with render and animation LOD` — 67-channel animation retarget, animation LOD/pause, prewarm/duel/ship crew animation stop, vertex-coloured static batches (29 meshes) with idempotent colour bake, shared model-material dedup, emissive-only GlowLayer, GI probe detach/capture/attach, static IP grade + throttled sky lights, 20 Hz ocean texture, cached HUD + 10 Hz minimap, benchmark warmup + enforced 58 fps/p95 19 ms thresholds |
-| final docs commit | `docs(gauntlet): record locked 60 fps hardware evidence` — this report, architecture/completion updates, refreshed screenshots, GPU shots and QA JSON |
+| `b3226f5` | `docs(gauntlet): record locked 60 fps hardware evidence` — report, architecture/completion updates, refreshed screenshots, GPU shots and QA JSON |
+| `3e86efa` | `fix(characters): rework period garments and fit rigged heads and hands` — Universal Base Characters heads/hands/eyes/hair joined into all 4 outfit GLBs, non-cloth skin/eye/hair materials excluded from palette tint, corrected rig facing, open-front/cutaway coat/robe/gown panels, arm-bone sleeves/cuffs, draped sashes/baldrics, shoulder epaulettes, head-fitted hats/hoods/wig, 5-test geometry regression suite, 14 new 1080p character screenshots, credits/licence |
+| this docs commit | `docs(gauntlet): record character clothing and head fixes` — this report and refreshed screenshot/asset notes |
 
 ## What changed against the brief
 
@@ -94,12 +106,31 @@ Successive passes built on the first playable version:
   and guards freeze in place instead of sliding until the camera approaches.
   Low quality uses static merged procedural townsfolk; player/duel/boarding
   characters remain fully animated.
-- Layered period garments are original procedural geometry attached to bones:
-  tricornes/bicornes/bandanas/straw/caps/feathered hats, coats with skirt,
-  lapels, cuffs and brass buttons, gowns with stomacher/flounce/bows, sashes,
-  belts, buckles, epaulettes, wigs, aprons, robes, necklaces, scabbards,
-  holsters, pouches, tools and native regalia. They are merged per bone and
-  material to reduce draw calls.
+- **Character body/clothing pass (`3e86efa`):** the Quaternius outfits are
+  clothing shells (no head; Male Peasant also lacks forearms/hands), so the
+  matching CC0 Universal Base Characters head/neck, eyes, eyebrows, hair and
+  male hand/forearm geometry were fitted in Blender to the same 65-bone rig
+  and joined into each outfit GLB. Skin/eye/hair materials are excluded from
+  the role-coat tint; the imported rig is turned 180° so characters face +Z
+  (matching `atan2(dx,dz)` heading and forward regalia). Layered period garments
+  are original procedural geometry attached to bones: open-front/cutaway
+  curved coat, cassock/robe and gown panels (no closed torso cylinders or
+  shoulder spheres), coat sleeves/cuffs parented to the upper/lower arm bones,
+  curved torso-hugging sashes/baldrics, shoulder-mounted epaulettes on the
+  clavicles, front/back gown bodice panels with layered open overskirt and
+  petticoat, aprons as curved front panels, fitted headwear (tricornes,
+  bicornes, snug bandanas/wraps, flat caps, straw and fancy hats, feather
+  headband, priest cap, open cowl) seated on the head, and a face-clearing
+  powdered wig plus queue. They are merged per bone and material to reduce
+  draw calls.
+- **Regression guard:** `tests/character-geometry.test.js` builds the actual
+  procedural regalia and headwear in a NullEngine scene for every role (and
+  female variants), cross-sections the torso at chest/waist heights to reject
+  closed wrapping shells (with a synthetic cylinder-shell self-test), checks
+  ray-parity arm enclosure against idle arm joints, verifies sleeves are
+  arm-bone-parented, checks hat widths/height/bandana torus fit, and validates
+  that all four outfit GLBs contain skin/eye/hair primitives and head/hand
+  geometry.
 - Browser QA verifies skeletons are bound and advancing (frame and bone
   quaternion change across renders) and that posed duelists/animations play in
   the real game.
@@ -277,8 +308,9 @@ exits non-zero if any sample fails).
 
 | Command | Result |
 | --- | --- |
-| `npm test` | **PASS** — 11 test files, **92 tests** (70 existing + 22 in `tests/weapons.test.js`, `tests/towns.test.js`, `tests/immersion.test.js`) |
+| `npm test` | **PASS** — 12 test files, **97 tests** (92 existing + 5 new character-geometry regression tests in `tests/character-geometry.test.js`) |
 | `npm run build` | **PASS** — Vite production build succeeded (existing chunk-size / dynamic-import warnings only) |
+| `node scripts/character-shots.mjs` | **PASS** — 14 fixed 1920×1080 high-preset SwiftShader captures (captain/guard/sailor/gown front/back/side, cast lineup, live Tortuga town) + 0 page errors; files `docs/screenshots/gauntlet-char-*.png` |
 | `SHOT_DIR=/tmp/opencode/final-opt-smoke npm run smoke` | **PASS** — 0 failures, 0 console errors, 25 checks; simulated step 11.21 ms, reported fps 21; screenshots in `/tmp/opencode/final-opt-smoke` |
 | `SHOT_DIR=/tmp/opencode/final-opt-e2e npm run e2e` | **PASS** — 0 failures; 51 checks including all gauntlet browser checks (the gauntlet town check now waits for incremental people batches) |
 | `GAUNTLET_JSON=docs/qa/gauntlet-check.json npm run gauntlet` | **PASS** — 0 failures, 0 console/page errors, 31 checks; evidence JSON in `docs/qa/gauntlet-check.json` |
@@ -410,21 +442,27 @@ software smoke data, not a hardware FPS target):
 | `gauntlet-10-duel.png` | Deck duel: animated captain and pirate mid-swing, crew cleared, HUD bars |
 | `gauntlet-11-gpu-port-webgl2.png` | Real-GPU WebGL2 capture of the full high-preset Tortuga port (RX 590, 1920×1080) |
 | `gauntlet-12-gpu-port-webgpu.png` | Real-GPU WebGPU capture of the full high-preset Tortuga port (RX 590, 1920×1080) |
+| `gauntlet-char-{captain,guard,sailor,gown}-{front,back,side}.png` | 12 character close-ups (1920×1080): visible face/head, open-front coats and gown panels, arm-bone sleeves/cuffs, draped sashes, hats seated on the head (front/back/side each) |
+| `gauntlet-char-cast.png` | 8-role lineup: captain, guard, sailor, daughter/gown, governor/wig, priest/robe, merchant, native |
+| `gauntlet-char-town.png` | Live Tortuga town shot with the third-person captain, NPC and HUD after the character pass |
 | `gauntlet-compare-town.png`, `gauntlet-compare-duel.png`, `gauntlet-compare-ship.png` | Before (`origin/testing` look-pass baseline) vs after side-by-side sheets |
 
-The first ten are fixed-camera, high-preset SwiftShader captures (adaptive
+The first twelve are fixed-camera, high-preset SwiftShader captures (adaptive
 quality controller pinned) from `scripts/gauntlet-shots.mjs`; 11–12 are
-hardware GPU captures from `scripts/gpu-gauntlet-benchmark.mjs`. All were
-regenerated on the current tree after the 60 fps pass; the rich/poor Havana
-shots confirm the multi-port idempotent static-colour bake.
+hardware GPU captures from `scripts/gpu-gauntlet-benchmark.mjs`. The
+`gauntlet-char-*` set is generated by `scripts/character-shots.mjs` and is the
+current character/body evidence after `3e86efa` (the earlier 60 fps-pass
+captures above were kept for regression comparison).
 
 ## Assets and credits
 
-Curated Quaternius CC0 1.0 files only — **59 files, ~32 MB** under
-`public/assets/quaternius/`: 4 Blender-joined outfit GLBs (65-bone rigs,
-embedded 1024 px maps); UAL1 + UAL2 = 85 clips; 15 nature, 14 animal and 11
-prop models plus 3 CommonTree glTF trees and their shared textures; 4 licence
-texts. The full source/licence/asset list is in `CREDITS.md`. No QAL or
+Curated Quaternius CC0 1.0 files only — **60 files, ~35 MB** under
+`public/assets/quaternius/`: 4 Blender-joined outfit GLBs (65-bone rigs;
+clothing + fitted Universal Base Characters skin/eye/hair maps embedded at
+512–1024 px JPEG); UAL1 + UAL2 = 85 clips; 15 nature, 14 animal and 11 prop
+models plus 3 CommonTree glTF trees and their shared textures; 5 licence texts
+(Modular Character Outfits, Universal Base Characters, UAL1/2, Stylized Nature
+MegaKit). The full source/licence/asset list is in `CREDITS.md`. No QAL or
 CC-BY/Poly Pizza CC-BY assets are included. `@babylonjs/loaders@9.36.0`
 (Apache-2.0) was added as the only new dependency to load glTF/GLB.
 
@@ -444,12 +482,14 @@ CC-BY/Poly Pizza CC-BY assets are included. `@babylonjs/loaders@9.36.0`
   population still reflect wealth/defence/war/nation on every preset. The
   original 195-channel UAL clips are reduced to 67 active channels (rotations +
   root/pelvis translation), omitting constant scale/secondary translation.
-- **Character fidelity:** Quaternius outfits are stylised, low-poly rigs layered
-  with procedural period garments — not AAA facial rigs, lip-sync, cloth/hair
-  physics or bespoke sculpts. First-person arms are procedural sleeves/gloves.
-  Animation transitions switch clips rather than a full blend tree; attack
-  timing is state-timer based. Outfits are single-mesh joined in Blender but
-  still use the original 65-bone skeleton.
+- **Character fidelity:** Quaternius outfits are stylised, low-poly clothing
+  shells now fitted with the matching CC0 Universal Base Characters head,
+  hands, eyes, eyebrows and hair meshes, then layered with procedural period
+  panels, sleeves/cuffs, sashes and headwear — not AAA facial rigs, lip-sync,
+  cloth/hair physics or bespoke sculpts. First-person arms are procedural
+  sleeves/gloves. Animation transitions switch clips rather than a full blend
+  tree; attack timing is state-timer based. Outfits are single-mesh joined in
+  Blender but still use the original 65-bone skeleton.
 - **On-foot combat** is a port/land exploration layer: sword strikes and
   firearm shots raycast/stagger nearby townsfolk/guards (non-lethal) and log
   for QA; there is no full on-foot enemy health/duel encounter outside the
