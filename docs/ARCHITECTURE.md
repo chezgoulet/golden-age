@@ -88,8 +88,10 @@ core simulation uses explicit arrays for predictable save/load.
   houses, markets, signs, palms, props, NPCs and night lights. The same layout
   powers stealth obstacles and interaction points.
 * **`render/assets.js`** — loads the selected Quaternius CC0 library
-  (`public/assets/quaternius`, 4 rigged outfits, UAL1/UAL2 = 85 clips, 40
-  flora/fauna/prop GLBs) once into Babylon asset containers. Static instances
+  (`public/assets/quaternius`: 4 rigged outfits — authored as single-mesh GLBs
+  from the Quaternius parts with Blender 5.2.6 LTS — UAL1/UAL2 = 85 clips,
+  15 nature + 3 CommonTree glTF + 14 animal + 11 prop models) once into Babylon
+  asset containers. `loadModel` handles both `.glb` and `.gltf`. Static instances
   are converted to shared-geometry clones so the town merger can collapse them;
   UAL clips are retargeted per skeleton by bone name (all 65 bones match).
 * **`render/character.js`** — rigged Quaternius characters with layered
@@ -109,12 +111,14 @@ core simulation uses explicit arrays for predictable save/load.
   escort pod (dolphins, shark, manta, whale, gulls) that follows the flagship.
 * **`render/port.js`** — enhanced topography (town plateau, carved harbour
   inlet, rolling hill ring, dunes, beaches, seabed), harbour quays/ramps,
-  lush Quaternius palms/bamboo/ferns/bushes/rocks, merged static geometry by
-  material (with dynamic characters/fauna/banners opting out), and a living
-  town built from `sim/towns.js`: ambient roles, nation uniforms, dress tiers,
-  stalls, lanterns, bunting/banners, barricades, boarded windows, puddles,
-  rubble and key NPCs. Town profile signature changes (conquest, wealth, war,
-  blockade, unrest) rebuild the town on the next landing.
+  lush Quaternius palms, CommonTree broadleaf trees, bamboo, ferns, bushes and
+  rocks; merged static geometry grouped by shared material object
+  (`material.uniqueId`, with dynamic characters/fauna/banners opting out);
+  cached colour-only decorative materials; and a living town built from
+  `sim/towns.js`: ambient roles, nation uniforms, dress tiers, stalls,
+  lanterns, bunting/banners, barricades, boarded windows, puddles, rubble and
+  key NPCs. Town profile signature changes (conquest, wealth, war, blockade,
+  unrest) rebuild the town on the next landing.
 * **`render/ship.js`** — hero ship builder: lofted textured hull with national
   wale stripes, bowsprit/jib, class-specific sail plans (square tiers, gaff,
   lateen, war canoe), billowing sail animation, gun ports with lids/frames and
@@ -194,19 +198,30 @@ from live war/wealth/pirate state rather than a static list.
 ## Performance
 
 Quality is chosen from the measured frame time (48/58 FPS thresholds) and scales
-render resolution, fog, glow and shadow use, and the gauntlet content load:
-high keeps the full ambient roster, fauna and hero-gear crowd; medium caps
-rigged crowd/guards, uses minimal gear and fewer fauna; low falls back to
-procedural characters, fewer people/animals and no Quaternius flora.
-Proportional caps keep the wealth/war signal visible on every preset. Static
-town geometry is merged by material into ~40 meshes (characters, fauna and
-waving banners opt out), Quaternius instances are converted to shared-geometry
-clones, only the current town is enabled, and town visual state is cached then
-rebuilt only when the profile signature changes. Ocean FFT runs at 30 Hz.
-Textures are generated once and cached. The headless test environment uses
-SwiftShader (software GL) and reports 16–25 FPS; hardware WebGL2/WebGPU is
-expected to be substantially faster. `docs/COMPLETION.md` records the exact
-performance evidence and what has not been hardware-verified.
+render resolution, fog, glow and shadow use, and the gauntlet content load.
+The gauntlet was tuned against a real **AMD Radeon RX 590** at 1920×1080
+(`scripts/gpu-gauntlet-benchmark.mjs`, WebGPU + WebGL2, `docs/qa/`):
+- Each outfit is a Blender-joined single skinned mesh, cutting skinned parts per
+  character from 4–10 to 1; this was the largest single character draw-call win.
+- Visible rigged population caps scale by preset while the simulation roster is
+  unchanged: high 13 crowd + 5 guards, medium 9 + 4, low 6 + 2, proportional to
+  wealth/defence so rich > poor remains visible. All town NPCs use minimal gear;
+  small non-skinned gear sub-meshes are hidden beyond 12 m (high) / 10 m
+  (medium); low uses static merged procedural townsfolk.
+- Static town geometry merges by shared material object into 44–62 meshes
+  (characters, fauna and waving banners opt out); Quaternius static instances
+  become shared-geometry clones; colour-only decorative materials are cached;
+  only the current town is enabled; town visual state is cached and rebuilt only
+  when the profile signature changes; the docked flagship is hidden ashore.
+- Ocean FFT runs at 30 Hz; generated textures are cached; the bench script pins
+  the quality controller per sample and waits for first-entry GI/material
+  pipelines before steady-state measurement.
+Measured RX 590 results: sea high ~59.5–59.7 fps; high town 58.5 fps WebGL2
+(p99 20.3 ms) and 51.6 fps WebGPU (p99 44.6 ms); medium town ~56.7–56.9 fps;
+low town 55.4–60 fps. The WebGPU high town/first-person p99 outliers remain a
+known gap. Headless SwiftShader is ~1 fps and is used only for correctness,
+scaling and fixed-camera screenshots. Exact tables and gaps are in
+`GAUNTLET-REPORT.md` and `docs/COMPLETION.md`.
 
 ## Extending
 

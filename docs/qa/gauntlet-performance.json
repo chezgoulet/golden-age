@@ -6,13 +6,13 @@
     {
       "quality": "low",
       "frames": 3,
-      "seconds": 3.81,
-      "paintedFps": 0.79,
-      "paintedMs": 1269,
+      "seconds": 2.91,
+      "paintedFps": 1.03,
+      "paintedMs": 971,
       "hardwareScale": 0.6,
       "renderWidth": 768,
       "renderHeight": 432,
-      "visibleMeshes": 587,
+      "visibleMeshes": 173,
       "people": {
         "fixed": 7,
         "crowd": 6,
@@ -22,7 +22,7 @@
         "rosterGuards": 2
       },
       "crowdCap": 6,
-      "mergedMeshes": 39,
+      "mergedMeshes": 44,
       "glow": false,
       "shadows": false,
       "crowds": 6,
@@ -64,20 +64,20 @@
       "hardwareScale": 0.8,
       "renderWidth": 1024,
       "renderHeight": 576,
-      "visibleMeshes": 901,
+      "visibleMeshes": 477,
       "people": {
         "fixed": 7,
-        "crowd": 11,
+        "crowd": 9,
         "guards": 4,
         "rosterFixed": 7,
-        "rosterCrowd": 11,
+        "rosterCrowd": 9,
         "rosterGuards": 4
       },
-      "crowdCap": 11,
-      "mergedMeshes": 42,
+      "crowdCap": 9,
+      "mergedMeshes": 62,
       "glow": false,
       "shadows": true,
-      "crowds": 11,
+      "crowds": 9,
       "guards": 4,
       "fauna": {
         "land": 13,
@@ -116,21 +116,21 @@
       "hardwareScale": 1,
       "renderWidth": 1280,
       "renderHeight": 720,
-      "visibleMeshes": 1190,
+      "visibleMeshes": 512,
       "people": {
         "fixed": 7,
-        "crowd": 19,
-        "guards": 11,
+        "crowd": 13,
+        "guards": 5,
         "rosterFixed": 7,
-        "rosterCrowd": 19,
-        "rosterGuards": 11
+        "rosterCrowd": 13,
+        "rosterGuards": 5
       },
-      "crowdCap": 28,
-      "mergedMeshes": 42,
+      "crowdCap": 13,
+      "mergedMeshes": 62,
       "glow": true,
       "shadows": true,
-      "crowds": 19,
-      "guards": 11,
+      "crowds": 13,
+      "guards": 5,
       "fauna": {
         "land": 17,
         "sea": 6,
@@ -163,14 +163,14 @@
   ],
   "simulation": {
     "steps": 120,
-    "avgUpdateMs": 1.83
+    "avgUpdateMs": 1.34
   },
   "errors": [],
   "seaMedium": {
     "mode": "sail",
     "quality": "medium",
-    "frames": 5,
+    "frames": 6,
     "seconds": 3.6,
-    "paintedFps": 1.39
+    "paintedFps": 1.67
   }
 }
