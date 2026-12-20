@@ -49,7 +49,7 @@ export const PALETTES = {
 };
 
 // Role-specific outfitting: body, tint strength, hat, layers and gear.
-const ROLE_CFG = {
+export const ROLE_CFG = {
   captain: { outfit: 'Male_Peasant', tint: 0.22, hat: 'tricorn', regalia: ['sash', 'epaulettes', 'baldric', 'coat'], gear: ['scabbard', 'holster', 'pouch'] },
   governor: { outfit: 'Male_Peasant', tint: 0.22, hat: 'bicorne', regalia: ['sash', 'epaulettes', 'coat', 'wig'], gear: ['scabbard'] },
   noble: { outfit: 'Male_Peasant', tint: 0.22, hat: 'tricorn', regalia: ['sash', 'coat', 'wig'], gear: ['scabbard'] },
@@ -133,7 +133,7 @@ const STATIC_TEMPLATES = new Map();
 const RIG_SEQ = { n: 0 };
 
 function hexColor(hex) { return Color3.FromHexString(hex || '#888888'); }
-function roleConfig(kind, female) {
+export function roleConfig(kind, female) {
   const base = ROLE_CFG[kind] || ROLE_CFG.sailor;
   const pal = { ...(PALETTES[kind] || PALETTES.captain) };
   const isFemale = female ?? !!base.female;
@@ -141,6 +141,359 @@ function roleConfig(kind, female) {
   if (isFemale && outfit.startsWith('Male_')) outfit = `Female_${outfit.slice(5)}`;
   if (!isFemale && outfit.startsWith('Female_') && !base.female) outfit = `Male_${outfit.slice(7)}`;
   return { ...base, outfit, pal, female: isFemale };
+}
+
+
+// ---------------------------------------------------------------------------
+// Procedural period garments layered on the rigged Quaternius body. Exported
+// so headless geometry tests can verify open panels / arm clearance.
+// ---------------------------------------------------------------------------
+export function buildRiggedRegalia(scene, rig) {
+  const { uid, cfg, minimal = false, kind, gMats, restPos, attachToBone, addMesh, hatNode, headRest } = rig;
+  const reg = cfg.regalia || [];
+    // ---- Torso / waist regalia ----
+    const regaliaNode = new TransformNode(`regalia_${uid}`, scene);
+    const pelvisRest = restPos('pelvis');
+    const spine02Rest = restPos('spine_02');
+    const spineRest = restPos('spine_03');
+    const neckRest = restPos('neck_01');
+    const hipY = pelvisRest.y + 0.04;
+
+    const quatY = (yaw) => Quaternion.RotationYawPitchRoll(yaw, 0, 0);
+    const quatFromYTo = (dir) => {
+      const d = dir.clone(); d.normalize();
+      const up = new Vector3(0, 1, 0);
+      const dot = Math.max(-1, Math.min(1, Vector3.Dot(up, d)));
+      if (dot > 0.9999) return Quaternion.Identity();
+      if (dot < -0.9999) return Quaternion.RotationAxis(new Vector3(1, 0, 0), Math.PI);
+      const axis = Vector3.Cross(up, d); axis.normalize();
+      return Quaternion.RotationAxis(axis, Math.acos(dot));
+    };
+    // Open arc garment panel (partial cylinder, no caps). `beta` is the centre
+    // direction in the X/Z plane measured from +X toward +Z (+PI/2 = front,
+    // -PI/2 = back); the arc leaves a real opening instead of wrapping the torso.
+    const arcPanel = (name, material, spec, posRoot, bone, extraQ = null) => {
+      const m = MeshBuilder.CreateCylinder(name, {
+        height: spec.height, diameterTop: spec.top, diameterBottom: spec.bottom,
+        tessellation: spec.tess || 12, arc: spec.arc, cap: Mesh.NO_CAP,
+        sideOrientation: Mesh.DOUBLESIDE,
+      }, scene);
+      m.material = material;
+      m.metadata = { ...(m.metadata || {}), garment: spec.tag || name, openShell: true, panelArc: spec.arc, panelBeta: spec.beta };
+      let q = quatY(-Math.PI * spec.arc - spec.beta);
+      if (extraQ) q = q.multiply(extraQ);
+      attachToBone(m, bone, posRoot, q, 1);
+      return m;
+    };
+    const addSleeveSet = (side, { upperMat, lowerMat, cuffMat, cuffLinen = false, cuffsOnly = false }) => {
+      const upper = restPos(`upperarm_${side}`);
+      const lower = restPos(`lowerarm_${side}`);
+      const hand = restPos(`hand_${side}`);
+      const dUp = lower.subtract(upper); const lUp = dUp.length(); dUp.scaleInPlace(1 / Math.max(0.001, lUp));
+      const dLo = hand.subtract(lower); const lLo = dLo.length(); dLo.scaleInPlace(1 / Math.max(0.001, lLo));
+      if (!cuffsOnly) {
+        // Sized to clear the muscular Quaternius forearms (no skin poking through).
+        const up = MeshBuilder.CreateCylinder('coatSleeveUpper', { height: lUp * 0.98, diameterTop: 0.232, diameterBottom: 0.19, tessellation: 12 }, scene);
+        up.material = upperMat; up.metadata = { ...(up.metadata || {}), garment: 'sleeve', armBone: `upperarm_${side}` };
+        attachToBone(up, `upperarm_${side}`, upper.add(dUp.scale(lUp * 0.49)), quatFromYTo(dUp), 1);
+        const lo = MeshBuilder.CreateCylinder('coatSleeveLower', { height: lLo * 0.92, diameterTop: 0.186, diameterBottom: 0.142, tessellation: 12 }, scene);
+        lo.material = lowerMat; lo.metadata = { ...(lo.metadata || {}), garment: 'sleeve', armBone: `lowerarm_${side}` };
+        attachToBone(lo, `lowerarm_${side}`, lower.add(dLo.scale(lLo * 0.44)), quatFromYTo(dLo), 1);
+      }
+      const cuff = MeshBuilder.CreateCylinder(cuffLinen ? 'laceCuff' : 'coatCuff', { height: cuffLinen ? 0.052 : 0.068, diameterTop: cuffLinen ? 0.116 : 0.146, diameterBottom: cuffLinen ? 0.13 : 0.162, tessellation: 12 }, scene);
+      cuff.material = cuffMat; cuff.metadata = { ...(cuff.metadata || {}), garment: 'cuff', armBone: `lowerarm_${side}` };
+      attachToBone(cuff, `lowerarm_${side}`, lower.add(dLo.scale(lLo * 0.88)), quatFromYTo(dLo), 1);
+    };
+
+    // Curved cross-strap built as a thin ribbon draped over the torso ellipse;
+    // hugs chest and back without boards poking out in profile or hooping over
+    // the arms.
+    const addCrossStrap = (name, material, { x0, x1, yTop, yBot, R, width, tag }) => {
+      const segs = 8;
+      const mk = (sign) => {
+        const a = [], b = [];
+        const dx = x1 - x0, dy = yBot - yTop;
+        const len = Math.hypot(dx, dy) || 1;
+        const nx = -dy / len, ny = dx / len;
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const cx = x0 + dx * t, cy = yTop + dy * t;
+          const ax = cx + nx * width * 0.5, ay = cy + ny * width * 0.5;
+          const bx = cx - nx * width * 0.5, by = cy - ny * width * 0.5;
+          const zAt = (x) => sign * (Math.sqrt(Math.max(0.0004, R * R - x * x)) + 0.004);
+          a.push(new Vector3(ax, ay, zAt(ax)));
+          b.push(new Vector3(bx, by, zAt(bx)));
+        }
+        return [a, b];
+      };
+      for (const sign of [1, -1]) {
+        const paths = mk(sign);
+        const band = MeshBuilder.CreateRibbon(`${name}_${sign > 0 ? 'f' : 'b'}`, {
+          pathArray: paths, sideOrientation: Mesh.DOUBLESIDE, updatable: false,
+        }, scene);
+        band.material = material;
+        band.metadata = { ...(band.metadata || {}), garment: tag, openShell: true };
+        attachToBone(band, 'spine_02', spine02Rest.clone(), Quaternion.Identity(), 1);
+      }
+    };
+    if (reg.includes('sash')) {
+      const coatOn = reg.includes('coat') && !cfg.female;
+      const R = coatOn ? 0.186 : 0.158;
+      addCrossStrap('sash', gMats.trim, { x0: -R * 0.70, x1: R * 0.72, yTop: 0.255, yBot: -0.25, R, width: 0.06, tag: 'sash' });
+      if (!minimal) {
+        const belt = MeshBuilder.CreateTorus('belt', { diameter: coatOn ? 0.345 : 0.32, thickness: 0.04, tessellation: 14 }, scene);
+        belt.material = gMats.darkLeather; belt.scaling.set(1, 0.55, 0.82);
+        attachToBone(belt, 'pelvis', pelvisRest.add(new Vector3(0, 0.03, 0.0)), Quaternion.Identity(), 1);
+        const buckle = MeshBuilder.CreateBox('buckle', { width: 0.07, height: 0.06, depth: 0.026 }, scene);
+        buckle.material = gMats.gold;
+        attachToBone(buckle, 'pelvis', pelvisRest.add(new Vector3(0, 0.03, coatOn ? 0.165 : 0.138)), Quaternion.Identity(), 1);
+      }
+    }
+    if (reg.includes('baldric')) {
+      const coatOn = reg.includes('coat') && !cfg.female;
+      const R = coatOn ? 0.193 : 0.169;
+      addCrossStrap('baldric', gMats.leather, { x0: R * 0.72, x1: -R * 0.74, yTop: 0.255, yBot: -0.25, R, width: 0.052, tag: 'baldric' });
+    }
+    if (reg.includes('apron')) {
+      arcPanel('apron', gMats.linen, { height: 0.54, top: 0.34, bottom: 0.39, arc: 0.22, beta: Math.PI / 2, tag: 'apron', tess: 12 }, pelvisRest.add(new Vector3(0, -0.16, 0)), 'pelvis');
+    }
+    if (reg.includes('robe')) {
+      // Cassock: open-front torso panels and a split, open-front skirt so the
+      // rigged body, arms and boots stay readable.
+      const robeMat = gMats.coat;
+      const torsoPos = spine02Rest.add(new Vector3(0, 0.06, 0));
+      arcPanel('robeBack', robeMat, { height: 0.44, top: 0.34, bottom: 0.38, arc: 0.32, beta: -Math.PI / 2, tag: 'robe' }, torsoPos, 'spine_02');
+      for (const s of [-1, 1]) {
+        arcPanel('robeFront', robeMat, { height: 0.44, top: 0.34, bottom: 0.38, arc: 0.13, beta: Math.PI / 2 - s * 0.60, tag: 'robe' }, torsoPos, 'spine_02');
+        arcPanel('robeSkirtFront', robeMat, { height: 0.84, top: 0.38, bottom: 0.58, arc: 0.13, beta: Math.PI / 2 - s * 0.60, tag: 'robe' }, pelvisRest.add(new Vector3(0, -0.34, 0)), 'pelvis');
+      }
+      arcPanel('robeSkirtBack', robeMat, { height: 0.84, top: 0.38, bottom: 0.58, arc: 0.50, beta: -Math.PI / 2, tag: 'robe' }, pelvisRest.add(new Vector3(0, -0.34, 0)), 'pelvis');
+      const collar = MeshBuilder.CreateTorus('collar', { diameter: 0.23, thickness: 0.042, tessellation: 14 }, scene);
+      collar.material = gMats.linen;
+      attachToBone(collar, 'neck_01', neckRest.add(new Vector3(0, 0.025, 0.0)), Quaternion.Identity(), 1);
+    }
+    if (reg.includes('gown')) {
+      const gownMat = mat(scene, `gown_${uid}`, cfg.pal.coat, 0.12);
+      gownMat.metadata = { noMerge: true };
+      if (cfg.female) {
+        // Court gown: fitted front bodice panel (open back/sides so arms show),
+        // layered open-front overskirt + petticoat below the waist, lace cuffs.
+        const bodicePos = spine02Rest.add(new Vector3(0, 0.04, 0));
+        arcPanel('gownBodice', gMats.dress, { height: 0.30, top: 0.30, bottom: 0.29, arc: 0.29, beta: Math.PI / 2, tag: 'gown' }, bodicePos, 'spine_02');
+        arcPanel('gownBack', gMats.dress, { height: 0.39, top: 0.31, bottom: 0.29, arc: 0.27, beta: -Math.PI / 2, tag: 'gown' }, spine02Rest.add(new Vector3(0, 0.01, 0)), 'spine_02');
+        arcPanel('gownBackWaist', gMats.dress, { height: 0.20, top: 0.31, bottom: 0.30, arc: 0.29, beta: -Math.PI / 2, tag: 'gown' }, pelvisRest.add(new Vector3(0, 0.14, 0)), 'pelvis');
+        const stomacher = MeshBuilder.CreateBox('stomacher', { width: 0.105, height: 0.25, depth: 0.022 }, scene);
+        stomacher.material = gMats.linen;
+        stomacher.metadata = { ...(stomacher.metadata || {}), garment: 'gown' };
+        attachToBone(stomacher, 'spine_02', spine02Rest.add(new Vector3(0, 0.045, 0.15)), Quaternion.Identity(), 1);
+        const waist = MeshBuilder.CreateTorus('gownWaist', { diameter: 0.305, thickness: 0.042, tessellation: 14 }, scene);
+        waist.material = gMats.trim; waist.scaling.set(1, 0.58, 0.85);
+        attachToBone(waist, 'pelvis', pelvisRest.add(new Vector3(0, 0.082, 0.0)), Quaternion.Identity(), 1);
+        const skirtPos = pelvisRest.add(new Vector3(0, -0.31, 0));
+        arcPanel('gownSkirt', gMats.dress, { height: 0.76, top: 0.31, bottom: 0.80, arc: 0.78, beta: -Math.PI / 2, tag: 'gown', tess: 16 }, skirtPos, 'pelvis');
+        arcPanel('gownPetticoat', mat(scene, `gownPetti_${uid}`, cfg.pal.trim || '#f0e2c8', 0.08), { height: 0.72, top: 0.29, bottom: 0.68, arc: 0.43, beta: Math.PI / 2, tag: 'gown', tess: 16 }, pelvisRest.add(new Vector3(0, -0.33, 0)), 'pelvis');
+        arcPanel('gownHem', gMats.trim, { height: 0.06, top: 0.78, bottom: 0.81, arc: 0.78, beta: -Math.PI / 2, tag: 'gown', tess: 16 }, pelvisRest.add(new Vector3(0, -0.675, 0)), 'pelvis');
+        for (const side of ['l', 'r']) addSleeveSet(side, { upperMat: gMats.dress, lowerMat: gMats.dress, cuffMat: gMats.linen, cuffLinen: true, cuffsOnly: true });
+      } else {
+        // Native guardian / ceremonial long coat: open front, rigid skirt panels
+        // that clear the arms and reveal the tunic and boots.
+        const torsoPos = spine02Rest.add(new Vector3(0, 0.06, 0));
+        arcPanel('gownBack', gownMat, { height: 0.44, top: 0.34, bottom: 0.38, arc: 0.32, beta: -Math.PI / 2, tag: 'gown' }, torsoPos, 'spine_02');
+        for (const s of [-1, 1]) {
+          arcPanel('gownFront', gownMat, { height: 0.44, top: 0.34, bottom: 0.38, arc: 0.13, beta: Math.PI / 2 - s * 0.60, tag: 'gown' }, torsoPos, 'spine_02');
+          arcPanel('gownSkirtFront', gownMat, { height: 0.80, top: 0.37, bottom: 0.56, arc: 0.13, beta: Math.PI / 2 - s * 0.60, tag: 'gown' }, pelvisRest.add(new Vector3(0, -0.32, 0)), 'pelvis');
+        }
+        arcPanel('gownSkirtBack', gownMat, { height: 0.80, top: 0.37, bottom: 0.56, arc: 0.50, beta: -Math.PI / 2, tag: 'gown' }, pelvisRest.add(new Vector3(0, -0.32, 0)), 'pelvis');
+        arcPanel('gownHem', gMats.trim, { height: 0.055, top: 0.55, bottom: 0.575, arc: 0.50, beta: -Math.PI / 2, tag: 'gown' }, pelvisRest.add(new Vector3(0, -0.70, 0)), 'pelvis');
+      }
+    }
+    if (reg.includes('epaulettes') && !cfg.female && !minimal) {
+      for (const side of ['l', 'r']) {
+        const upper = restPos(`upperarm_${side}`);
+        const sx = upper.x >= 0 ? 1 : -1;
+        const epPos = new Vector3(upper.x + sx * 0.012, upper.y + 0.052, upper.z + 0.005);
+        const ep = MeshBuilder.CreateBox('epaulette', { width: 0.145, height: 0.03, depth: 0.15 }, scene);
+        ep.material = gMats.gold;
+        ep.metadata = { ...(ep.metadata || {}), garment: 'epaulette' };
+        attachToBone(ep, `clavicle_${side}`, epPos, quatY(sx * 0.05), 1);
+        const fringe = MeshBuilder.CreateBox('epFringe', { width: 0.13, height: 0.042, depth: 0.032 }, scene);
+        fringe.material = gMats.gold;
+        fringe.metadata = { ...(fringe.metadata || {}), garment: 'epaulette' };
+        attachToBone(fringe, `clavicle_${side}`, epPos.add(new Vector3(sx * 0.012, -0.035, 0.0)), quatY(sx * 0.05), 1);
+        const stud = MeshBuilder.CreateSphere('epStud', { diameter: 0.032, segments: 6 }, scene);
+        stud.material = gMats.gold;
+        attachToBone(stud, `clavicle_${side}`, epPos.add(new Vector3(-sx * 0.045, 0.022, 0.0)), Quaternion.Identity(), 1);
+      }
+    }
+    if (reg.includes('coat') && !cfg.female) {
+      // Justaucorps / officer's coat: open-front curved torso panels + open
+      // skirt panels over the rigged tunic, with proper sleeves/cuffs attached
+      // to the arm bones. No closed torso cylinder or shoulder sphere.
+      const coatMat = gMats.coat;
+      const torsoPos = spine02Rest.add(new Vector3(0, 0.06, 0));
+      arcPanel('coatBack', coatMat, { height: 0.44, top: 0.33, bottom: 0.37, arc: 0.31, beta: -Math.PI / 2, tag: 'coat' }, torsoPos, 'spine_02');
+      for (const s of [-1, 1]) {
+        arcPanel('coatFront', coatMat, { height: 0.44, top: 0.33, bottom: 0.37, arc: 0.14, beta: Math.PI / 2 - s * 0.60, tag: 'coat' }, torsoPos, 'spine_02');
+        const sidePanel = MeshBuilder.CreateBox('coatSide', { width: 0.024, height: 0.24, depth: 0.15 }, scene);
+        sidePanel.material = coatMat;
+        sidePanel.metadata = { ...(sidePanel.metadata || {}), garment: 'coat' };
+        attachToBone(sidePanel, 'spine_02', spine02Rest.add(new Vector3(s * 0.148, -0.005, 0.0)), Quaternion.Identity(), 1);
+        arcPanel('coatSkirtFront', coatMat, { height: 0.38, top: 0.35, bottom: 0.48, arc: 0.13, beta: Math.PI / 2 - s * 0.60, tag: 'coat' }, pelvisRest.add(new Vector3(0, -0.19, 0)), 'pelvis');
+      }
+      arcPanel('coatSkirtBack', coatMat, { height: 0.38, top: 0.35, bottom: 0.50, arc: 0.50, beta: -Math.PI / 2, tag: 'coat' }, pelvisRest.add(new Vector3(0, -0.19, 0)), 'pelvis');
+      if (!minimal) {
+        for (const s of [-1, 1]) {
+          const lapel = MeshBuilder.CreateBox('coatLapel', { width: 0.032, height: 0.40, depth: 0.018 }, scene);
+          lapel.material = gMats.trim;
+          lapel.metadata = { ...(lapel.metadata || {}), garment: 'coat' };
+          attachToBone(lapel, 'spine_02', spine02Rest.add(new Vector3(s * 0.045, 0.06, 0.168)), Quaternion.RotationAxis(new Vector3(0, 0, 1), -s * 0.14), 1);
+        }
+        for (let i = 0; i < 4; i++) {
+          const btn = MeshBuilder.CreateSphere('coatButton', { diameter: 0.032, segments: 6 }, scene);
+          btn.material = gMats.gold;
+          attachToBone(btn, 'spine_02', spine02Rest.add(new Vector3(0.075, 0.19 - i * 0.115, 0.16)), Quaternion.Identity(), 1);
+        }
+      }
+      for (const side of ['l', 'r']) addSleeveSet(side, { upperMat: coatMat, lowerMat: coatMat, cuffMat: gMats.trim });
+    }
+    if (reg.includes('necklace')) {
+      const neck = MeshBuilder.CreateTorus('necklace', { diameter: 0.235, thickness: 0.024, tessellation: 16 }, scene);
+      neck.material = reg.includes('gown') ? gMats.gold : gMats.trim;
+      attachToBone(neck, 'spine_03', spineRest.add(new Vector3(0, 0.105, 0.01)), Quaternion.RotationAxis(new Vector3(1, 0, 0), -0.28), 1);
+    }
+    if (reg.includes('wig') && !cfg.female) {
+      // Powdered periwig built around the head (leaves the face visible):
+      // back mass, side rolls, forehead roll and a hanging queue.
+      const wigMat = mat(scene, `wig_${uid}`, '#e8e2d8', 0.04);
+      const applyWig = (m, p, r = null, sc = null) => {
+        m.material = wigMat;
+        if (sc) m.scaling.set(sc[0], sc[1], sc[2]);
+        addMesh(m, hatNode || regaliaNode, p, r);
+        return m;
+      };
+      // attach directly to Head via the hat transform so it aligns with hats.
+      const wigRoot = new TransformNode(`wig_${uid}`, scene);
+      const back = MeshBuilder.CreateSphere('wigBack', { diameter: 0.25, segments: 8 }, scene);
+      applyWig(back, [0, 0.095, -0.10], null, [1.1, 0.95, 0.58]);
+      back.parent = wigRoot;
+      for (const s of [-1, 1]) {
+        const roll = MeshBuilder.CreateSphere('wigRoll', { diameter: 0.105, segments: 7 }, scene);
+        applyWig(roll, [s * 0.108, 0.06, -0.01], null, [0.82, 1.35, 1.0]);
+        roll.parent = wigRoot;
+      }
+      const topRoll = MeshBuilder.CreateBox('wigTop', { width: 0.17, height: 0.04, depth: 0.06 }, scene);
+      applyWig(topRoll, [0, 0.135, 0.055]);
+      topRoll.parent = wigRoot;
+      const tail = MeshBuilder.CreateCylinder('wigTail', { height: 0.28, diameterTop: 0.06, diameterBottom: 0.035, tessellation: 7 }, scene);
+      applyWig(tail, [0, -0.075, -0.12], [-0.22, 0, 0]);
+      tail.parent = wigRoot;
+      attachToBone(wigRoot, 'Head', headRest.clone(), Quaternion.Identity(), 1);
+    }
+
+  return regaliaNode;
+}
+
+
+// ---------------------------------------------------------------------------
+// Procedural period headwear attached to the Head bone. Exported for
+// headless hat-fit/placement tests.
+// ---------------------------------------------------------------------------
+export function buildRiggedHeadwear(scene, rig) {
+  const { uid, cfg, hatType, minimal = false, gMats, attachToBone, addMesh, headRest } = rig;
+  if (!hatType) return null;
+  const hatNode = new TransformNode(`hat_${uid}`, scene);
+  const crownColor = gMats.hat;
+  const bandMat = cfg.pal.trim ? gMats.trim : gMats.gold;
+  if (hatType === 'tricorn' || hatType === 'bicorne') {
+    const brimW = hatType === 'bicorne' ? 0.62 : 0.54;
+    const brim = MeshBuilder.CreateCylinder('tricornBrim', { height: 0.035, diameter: 0.52, tessellation: 12 }, scene);
+    brim.material = crownColor; brim.scaling.set(hatType === 'bicorne' ? 1.55 : 1.12, 1, 1.0); addMesh(brim, hatNode, [0, 0.04, 0]);
+    const crown = MeshBuilder.CreateCylinder('tricornCrown', { height: 0.17, diameterTop: 0.27, diameterBottom: 0.34, tessellation: 12 }, scene);
+    crown.material = crownColor; addMesh(crown, hatNode, [0, 0.13, 0]);
+    const n = hatType === 'bicorne' ? 2 : 3;
+    for (let i = 0; i < n; i++) {
+      const ang = hatType === 'bicorne' ? (i === 0 ? Math.PI / 2 : -Math.PI / 2) : (i / 3) * Math.PI * 2 + 0.5;
+      const flap = MeshBuilder.CreateBox('tricornFlap', { width: 0.34, height: 0.13, depth: 0.035 }, scene);
+      flap.material = crownColor;
+      addMesh(flap, hatNode, [Math.sin(ang) * 0.23, 0.085, Math.cos(ang) * 0.23], [0.45, ang, 0]);
+      const edge = MeshBuilder.CreateBox('tricornEdge', { width: 0.35, height: 0.022, depth: 0.045 }, scene);
+      edge.material = bandMat;
+      addMesh(edge, hatNode, [Math.sin(ang) * 0.26, 0.14, Math.cos(ang) * 0.26], [0.45, ang, 0]);
+    }
+    const band = MeshBuilder.CreateCylinder('hatBand', { height: 0.045, diameterTop: 0.325, diameterBottom: 0.345, tessellation: 12 }, scene);
+    band.material = bandMat; addMesh(band, hatNode, [0, 0.075, 0]);
+    if (!minimal) {
+      const cockade = MeshBuilder.CreateSphere('cockade', { diameter: 0.09, segments: 6 }, scene);
+      cockade.material = mat(scene, `cockade_${uid}`, cfg.pal.coat, 0.1); addMesh(cockade, hatNode, [0.08, 0.12, 0.235]);
+    }
+  } else if (hatType === 'straw') {
+    const brim = MeshBuilder.CreateCylinder('strawBrim', { height: 0.03, diameter: 0.62, tessellation: 14 }, scene);
+    brim.material = mat(scene, `straw_${uid}`, '#c8a55a', 0.03); addMesh(brim, hatNode, [0, 0.035, 0]);
+    const crown = MeshBuilder.CreateCylinder('strawCrown', { height: 0.14, diameterTop: 0.2, diameterBottom: 0.3, tessellation: 12 }, scene);
+    crown.material = brim.material; addMesh(crown, hatNode, [0, 0.12, 0]);
+    const ribbon = MeshBuilder.CreateCylinder('strawRibbon', { height: 0.035, diameterTop: 0.27, diameterBottom: 0.3, tessellation: 12 }, scene);
+    ribbon.material = mat(scene, `ribbon_${uid}`, cfg.pal.coat, 0.1); addMesh(ribbon, hatNode, [0, 0.075, 0]);
+  } else if (hatType === 'bandana' || hatType === 'wrap') {
+    // Snug head wrap: sits on the forehead/crown instead of a floating halo.
+    const band = MeshBuilder.CreateTorus('bandana', { diameter: 0.225, thickness: 0.045, tessellation: 16 }, scene);
+    band.material = mat(scene, `bandana_${uid}`, hatType === 'bandana' ? (cfg.pal.trim || '#b64a3a') : '#d4c7a8', 0.03);
+    band.scaling.set(1.0, 1.0, 1.18);
+    addMesh(band, hatNode, [0, -0.015, 0]);
+    const knot = MeshBuilder.CreateSphere('bandKnot', { diameter: 0.075, segments: 6 }, scene);
+    knot.material = band.material; addMesh(knot, hatNode, [0.065, -0.01, -0.115]);
+    for (let i = 0; i < 2; i++) {
+      const tail = MeshBuilder.CreateBox('bandTail', { width: 0.045, height: 0.19, depth: 0.018 }, scene);
+      tail.material = band.material; addMesh(tail, hatNode, [0.075 + i * 0.038, -0.11, -0.125], [0.16, 0, -0.22 + i * 0.36]);
+    }
+  } else if (hatType === 'cap') {
+    // Flat wool cap / sailor cap: low crown with a soft flat top and short
+    // front visor, seated down over the hair rather than a floating dome.
+    const crown = MeshBuilder.CreateCylinder('cap', { height: 0.09, diameterTop: 0.235, diameterBottom: 0.245, tessellation: 12 }, scene);
+    crown.material = crownColor; crown.scaling.set(1.05, 1, 1.06); addMesh(crown, hatNode, [0, 0.075, -0.008]);
+    const capTop = MeshBuilder.CreateCylinder('capTop', { height: 0.028, diameterTop: 0.285, diameterBottom: 0.25, tessellation: 12 }, scene);
+    capTop.material = crownColor; capTop.scaling.set(1.05, 1, 1.08); addMesh(capTop, hatNode, [0, 0.13, -0.008]);
+    const capBand = MeshBuilder.CreateCylinder('capBand', { height: 0.032, diameterTop: 0.248, diameterBottom: 0.252, tessellation: 12 }, scene);
+    capBand.material = bandMat; capBand.scaling.set(1.05, 1, 1.06); addMesh(capBand, hatNode, [0, 0.052, -0.008]);
+    if (!minimal) {
+      const brim = MeshBuilder.CreateBox('capBrim', { width: 0.19, height: 0.018, depth: 0.095 }, scene);
+      brim.material = crownColor; addMesh(brim, hatNode, [0, 0.052, 0.135], [0.16, 0, 0]);
+    }
+  } else if (hatType === 'fancy') {
+    // Feathered court hat; the rigged hair mesh supplies the curls.
+    const brim = MeshBuilder.CreateCylinder('fancyBrim', { height: 0.028, diameter: 0.43, tessellation: 14 }, scene);
+    brim.material = mat(scene, `fancyHat_${uid}`, cfg.pal.trim || '#f0dcc0', 0.06); addMesh(brim, hatNode, [0, 0.04, -0.01]);
+    const crown = MeshBuilder.CreateCylinder('fancyCrown', { height: 0.11, diameterTop: 0.21, diameterBottom: 0.26, tessellation: 12 }, scene);
+    crown.material = brim.material; addMesh(crown, hatNode, [0, 0.105, -0.01]);
+    const plume = MeshBuilder.CreateSphere('plume', { diameter: 0.12, segments: 6 }, scene);
+    plume.material = mat(scene, `plume_${uid}`, '#f2e8dc', 0.05); plume.scaling.set(0.75, 1.5, 0.75);
+    addMesh(plume, hatNode, [0.15, 0.16, -0.06], [0.2, 0, -0.5]);
+  } else if (hatType === 'feather') {
+    const band = MeshBuilder.CreateTorus('headband', { diameter: 0.222, thickness: 0.038, tessellation: 14 }, scene);
+    band.scaling.set(1.0, 1.0, 1.18);
+    band.material = gMats.leather; addMesh(band, hatNode, [0, -0.01, 0]);
+    for (let i = 0; i < 2; i++) {
+      const feather = MeshBuilder.CreateBox('feather', { width: 0.03, height: 0.27, depth: 0.026 }, scene);
+      feather.material = mat(scene, `feather_${uid}_${i}`, i ? '#e8dcc0' : (cfg.pal.trim || '#d85c3a'), 0.05);
+      addMesh(feather, hatNode, [-0.045 - i * 0.04, 0.115, -0.075], [-0.72, 0, 0.32 + i * 0.24]);
+    }
+  } else if (hatType === 'priest') {
+    const cap = MeshBuilder.CreateCylinder('priestCap', { height: 0.11, diameterTop: 0.23, diameterBottom: 0.31, tessellation: 12 }, scene);
+    cap.material = crownColor; addMesh(cap, hatNode, [0, 0.11, 0]);
+  } else if (hatType === 'ragged') {
+    // Open-front cowl: wraps the back/sides of the head and crowns it, with
+    // the face left clear instead of a closed sphere floating overhead.
+    const hoodMat = mat(scene, `rag_${uid}`, '#5c5040', 0.03);
+    const hoodArc = 0.72;
+    const cowl = MeshBuilder.CreateCylinder('ragHood', { height: 0.30, diameterTop: 0.265, diameterBottom: 0.33, tessellation: 12, arc: hoodArc, cap: Mesh.NO_CAP, sideOrientation: Mesh.DOUBLESIDE }, scene);
+    cowl.material = hoodMat; cowl.scaling.set(1.04, 1, 1.08);
+    addMesh(cowl, hatNode, [0, -0.07, 0], [0, -Math.PI * hoodArc + Math.PI / 2, 0]);
+    const crownHood = MeshBuilder.CreateSphere('ragHoodTop', { diameter: 0.275, segments: 10, slice: 0.48 }, scene);
+    crownHood.material = hoodMat; crownHood.scaling.set(1.04, 0.95, 1.12);
+    addMesh(crownHood, hatNode, [0, 0.055, -0.008]);
+  }
+  attachToBone(hatNode, 'Head', headRest.add(new Vector3(0, 0.145, 0.0)), Quaternion.Identity(), 1);
+  attachToBone(hatNode, 'Head', headRest.add(new Vector3(0, 0.145, 0.0)), Quaternion.Identity(), 1);
+  return hatNode;
 }
 
 // ---------------------------------------------------------------------------
@@ -167,7 +520,9 @@ function createRiggedCharacter(scene, opts, cfg) {
   root.metadata = { noMerge: true, character: true };
   const modelRoot = new TransformNode(`charModel_${name}_${uid}`, scene);
   modelRoot.parent = root;
-  modelRoot.rotation.y = 0;
+  // The imported Quaternius model faces -Z; turn it so the rig root faces +Z
+  // (matching atan2(dx,dz) heading and the +Z period-regalia offsets).
+  modelRoot.rotation.y = Math.PI;
   inst.root.parent = modelRoot;
   inst.root.position.set(0, 0, 0);
   inst.root.rotation.set(0, 0, 0);
@@ -256,205 +611,13 @@ function createRiggedCharacter(scene, opts, cfg) {
   // ---- Hats / headwear (attached to Head) ----
   const headRest = restPos('Head');
   const hatType = opts.hat !== undefined ? opts.hat : (cfg.hat || null);
-  let hatNode = null;
-  if (hatType) {
-    hatNode = new TransformNode(`hat_${uid}`, scene);
-    const crownColor = gMats.hat;
-    const bandMat = cfg.pal.trim ? gMats.trim : gMats.gold;
-    if (hatType === 'tricorn' || hatType === 'bicorne') {
-      const brimW = hatType === 'bicorne' ? 0.62 : 0.54;
-      const brim = MeshBuilder.CreateCylinder('tricornBrim', { height: 0.035, diameter: 0.52, tessellation: 12 }, scene);
-      brim.material = crownColor; brim.scaling.set(hatType === 'bicorne' ? 1.55 : 1.12, 1, 1.0); addMesh(brim, hatNode, [0, 0.04, 0]);
-      const crown = MeshBuilder.CreateCylinder('tricornCrown', { height: 0.17, diameterTop: 0.27, diameterBottom: 0.34, tessellation: 12 }, scene);
-      crown.material = crownColor; addMesh(crown, hatNode, [0, 0.13, 0]);
-      const n = hatType === 'bicorne' ? 2 : 3;
-      for (let i = 0; i < n; i++) {
-        const ang = hatType === 'bicorne' ? (i === 0 ? Math.PI / 2 : -Math.PI / 2) : (i / 3) * Math.PI * 2 + 0.5;
-        const flap = MeshBuilder.CreateBox('tricornFlap', { width: 0.34, height: 0.13, depth: 0.035 }, scene);
-        flap.material = crownColor;
-        addMesh(flap, hatNode, [Math.sin(ang) * 0.23, 0.085, Math.cos(ang) * 0.23], [0.45, ang, 0]);
-        const edge = MeshBuilder.CreateBox('tricornEdge', { width: 0.35, height: 0.022, depth: 0.045 }, scene);
-        edge.material = bandMat;
-        addMesh(edge, hatNode, [Math.sin(ang) * 0.26, 0.14, Math.cos(ang) * 0.26], [0.45, ang, 0]);
-      }
-      const band = MeshBuilder.CreateCylinder('hatBand', { height: 0.045, diameterTop: 0.325, diameterBottom: 0.345, tessellation: 12 }, scene);
-      band.material = bandMat; addMesh(band, hatNode, [0, 0.075, 0]);
-      if (!minimal) {
-        const cockade = MeshBuilder.CreateSphere('cockade', { diameter: 0.09, segments: 6 }, scene);
-        cockade.material = mat(scene, `cockade_${uid}`, cfg.pal.coat, 0.1); addMesh(cockade, hatNode, [0.08, 0.12, 0.235]);
-      }
-    } else if (hatType === 'straw') {
-      const brim = MeshBuilder.CreateCylinder('strawBrim', { height: 0.03, diameter: 0.62, tessellation: 14 }, scene);
-      brim.material = mat(scene, `straw_${uid}`, '#c8a55a', 0.03); addMesh(brim, hatNode, [0, 0.035, 0]);
-      const crown = MeshBuilder.CreateCylinder('strawCrown', { height: 0.14, diameterTop: 0.2, diameterBottom: 0.3, tessellation: 12 }, scene);
-      crown.material = brim.material; addMesh(crown, hatNode, [0, 0.12, 0]);
-      const ribbon = MeshBuilder.CreateCylinder('strawRibbon', { height: 0.035, diameterTop: 0.27, diameterBottom: 0.3, tessellation: 12 }, scene);
-      ribbon.material = mat(scene, `ribbon_${uid}`, cfg.pal.coat, 0.1); addMesh(ribbon, hatNode, [0, 0.075, 0]);
-    } else if (hatType === 'bandana' || hatType === 'wrap') {
-      const band = MeshBuilder.CreateTorus('bandana', { diameter: 0.36, thickness: 0.07, tessellation: 14 }, scene);
-      band.material = mat(scene, `bandana_${uid}`, hatType === 'bandana' ? (cfg.pal.trim || '#b64a3a') : '#d4c7a8', 0.03);
-      addMesh(band, hatNode, [0, -0.015, 0]);
-      const knot = MeshBuilder.CreateSphere('bandKnot', { diameter: 0.1, segments: 6 }, scene);
-      knot.material = band.material; addMesh(knot, hatNode, [0.07, 0.0, -0.19]);
-      for (let i = 0; i < 2; i++) {
-        const tail = MeshBuilder.CreateBox('bandTail', { width: 0.055, height: 0.24, depth: 0.02 }, scene);
-        tail.material = band.material; addMesh(tail, hatNode, [0.09 + i * 0.045, -0.14, -0.2], [0.15, 0, -0.2 + i * 0.34]);
-      }
-    } else if (hatType === 'cap') {
-      const cap = MeshBuilder.CreateSphere('cap', { diameter: 0.39, segments: 10, slice: 0.55 }, scene);
-      cap.material = crownColor; cap.scaling.set(1, 0.72, 1.05); addMesh(cap, hatNode, [0, 0.02, 0]);
-      const brim = MeshBuilder.CreateBox('capBrim', { width: 0.26, height: 0.025, depth: 0.16 }, scene);
-      brim.material = crownColor; addMesh(brim, hatNode, [0, 0.0, 0.2], [0.18, 0, 0]);
-    } else if (hatType === 'fancy') {
-      // Feathered court hat + curls for the governor's daughter / courtiers.
-      const brim = MeshBuilder.CreateCylinder('fancyBrim', { height: 0.028, diameter: 0.45, tessellation: 14 }, scene);
-      brim.material = mat(scene, `fancyHat_${uid}`, cfg.pal.trim || '#f0dcc0', 0.06); addMesh(brim, hatNode, [0, 0.04, -0.01]);
-      const crown = MeshBuilder.CreateCylinder('fancyCrown', { height: 0.11, diameterTop: 0.22, diameterBottom: 0.27, tessellation: 12 }, scene);
-      crown.material = brim.material; addMesh(crown, hatNode, [0, 0.105, -0.01]);
-      const plume = MeshBuilder.CreateSphere('plume', { diameter: 0.13, segments: 6 }, scene);
-      plume.material = mat(scene, `plume_${uid}`, '#f2e8dc', 0.05); plume.scaling.set(0.75, 1.5, 0.75);
-      addMesh(plume, hatNode, [0.16, 0.16, -0.06], [0.2, 0, -0.5]);
-      const hairBack = MeshBuilder.CreateSphere('hairBack', { diameter: 0.34, segments: 8 }, scene);
-      hairBack.material = gMats.hair; hairBack.scaling.set(1.05, 0.95, 0.85); addMesh(hairBack, hatNode, [0, -0.15, -0.1]);
-    } else if (hatType === 'feather') {
-      const band = MeshBuilder.CreateTorus('headband', { diameter: 0.36, thickness: 0.045, tessellation: 12 }, scene);
-      band.material = gMats.leather; addMesh(band, hatNode, [0, -0.02, 0]);
-      for (let i = 0; i < 2; i++) {
-        const feather = MeshBuilder.CreateBox('feather', { width: 0.035, height: 0.34, depth: 0.035 }, scene);
-        feather.material = mat(scene, `feather_${uid}_${i}`, i ? '#e8dcc0' : (cfg.pal.trim || '#d85c3a'), 0.05);
-        addMesh(feather, hatNode, [-0.06 - i * 0.05, 0.17, -0.12], [-0.45, 0, 0.35 + i * 0.25]);
-      }
-    } else if (hatType === 'priest') {
-      const cap = MeshBuilder.CreateCylinder('priestCap', { height: 0.11, diameterTop: 0.24, diameterBottom: 0.33, tessellation: 12 }, scene);
-      cap.material = crownColor; addMesh(cap, hatNode, [0, 0.08, 0]);
-    } else if (hatType === 'ragged') {
-      const hood = MeshBuilder.CreateSphere('ragHood', { diameter: 0.42, segments: 8, slice: 0.6 }, scene);
-      hood.material = mat(scene, `rag_${uid}`, '#5c5040', 0.03); hood.scaling.set(1.05, 0.9, 1.05); addMesh(hood, hatNode, [0, 0.02, -0.02]);
-    }
-    attachToBone(hatNode, 'Head', headRest.add(new Vector3(0, 0.13, 0.01)), Quaternion.Identity(), 1);
-  }
+  const hatNode = buildRiggedHeadwear(scene, { uid, cfg, hatType, minimal, gMats, attachToBone, addMesh, headRest });
 
-  // ---- Torso / waist regalia ----
-  const regaliaNode = new TransformNode(`regalia_${uid}`, scene);
-  const reg = cfg.regalia || [];
+  const regaliaNode = buildRiggedRegalia(scene, {
+    uid, cfg, minimal, kind, gMats, restPos, attachToBone, addMesh, hatNode, headRest,
+  });
   const pelvisRest = restPos('pelvis');
   const spineRest = restPos('spine_03');
-  const hipY = pelvisRest.y + 0.04;
-  if (reg.includes('sash')) {
-    const sash = MeshBuilder.CreateBox('sash', { width: 0.075, height: 0.64, depth: 0.045 }, scene);
-    sash.material = gMats.trim;
-    attachToBone(sash, 'spine_02', spineRest.add(new Vector3(-0.01, -0.15, 0.105)), Quaternion.RotationAxis(new Vector3(0, 0, 1), 0.62), 1);
-    if (!minimal) {
-      const belt = MeshBuilder.CreateTorus('belt', { diameter: 0.35, thickness: 0.045, tessellation: 14 }, scene);
-      belt.material = gMats.darkLeather; belt.scaling.set(1, 0.55, 0.8);
-      attachToBone(belt, 'pelvis', pelvisRest.add(new Vector3(0, 0.02, 0.0)), Quaternion.Identity(), 1);
-      const buckle = MeshBuilder.CreateBox('buckle', { width: 0.075, height: 0.065, depth: 0.03 }, scene);
-      buckle.material = gMats.gold;
-      attachToBone(buckle, 'pelvis', pelvisRest.add(new Vector3(0, 0.02, 0.155)), Quaternion.Identity(), 1);
-    }
-  } else if (reg.includes('baldric')) {
-    const strap = MeshBuilder.CreateBox('baldric', { width: 0.06, height: 0.72, depth: 0.035 }, scene);
-    strap.material = gMats.leather;
-    attachToBone(strap, 'spine_02', spineRest.add(new Vector3(0.02, -0.16, 0.105)), Quaternion.RotationAxis(new Vector3(0, 0, 1), -0.68), 1);
-  }
-  if (reg.includes('apron')) {
-    const apron = MeshBuilder.CreateBox('apron', { width: 0.34, height: 0.58, depth: 0.03 }, scene);
-    apron.material = gMats.linen;
-    attachToBone(apron, 'pelvis', pelvisRest.add(new Vector3(0, -0.16, 0.135)), Quaternion.RotationAxis(new Vector3(1, 0, 0), 0.06), 1);
-  }
-  if (reg.includes('robe')) {
-    const robe = MeshBuilder.CreateCylinder('robe', { height: 0.86, diameterTop: 0.34, diameterBottom: 0.55, tessellation: 12, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    robe.material = gMats.coat;
-    attachToBone(robe, 'pelvis', pelvisRest.add(new Vector3(0, -0.34, 0)), Quaternion.Identity(), 1);
-    const collar = MeshBuilder.CreateTorus('collar', { diameter: 0.26, thickness: 0.05, tessellation: 12 }, scene);
-    collar.material = gMats.linen;
-    attachToBone(collar, 'neck_01', restPos('neck_01').add(new Vector3(0, 0.03, 0)), Quaternion.Identity(), 1);
-  }
-  if (reg.includes('gown')) {
-    const gown = MeshBuilder.CreateCylinder('gown', { height: 0.9, diameterTop: 0.33, diameterBottom: 1.12, tessellation: 16, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    gown.material = mat(scene, `gown_${uid}`, cfg.pal.coat, 0.12);
-    gown.metadata = { noMerge: true };
-    attachToBone(gown, 'pelvis', pelvisRest.add(new Vector3(0, -0.38, 0.01)), Quaternion.Identity(), 1);
-    const hem = MeshBuilder.CreateTorus('gownHem', { diameter: 1.08, thickness: 0.055, tessellation: 18 }, scene);
-    hem.material = gMats.trim;
-    attachToBone(hem, 'pelvis', pelvisRest.add(new Vector3(0, -0.81, 0.01)), Quaternion.Identity(), 1);
-    const bodice = MeshBuilder.CreateTorus('bodice', { diameter: 0.33, thickness: 0.05, tessellation: 14 }, scene);
-    bodice.material = gMats.trim; bodice.scaling.set(1, 0.7, 0.85);
-    attachToBone(bodice, 'spine_02', spineRest.add(new Vector3(0, -0.28, 0.02)), Quaternion.Identity(), 1);
-    const corset = MeshBuilder.CreateCylinder('gownBodice', { height: 0.42, diameterTop: 0.35, diameterBottom: 0.32, tessellation: 12, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    corset.material = gMats.dress;
-    attachToBone(corset, 'spine_02', spineRest.add(new Vector3(0, -0.08, 0.0)), Quaternion.Identity(), 1);
-    const stomacher = MeshBuilder.CreateBox('stomacher', { width: 0.13, height: 0.3, depth: 0.035 }, scene);
-    stomacher.material = gMats.linen;
-    attachToBone(stomacher, 'spine_02', spineRest.add(new Vector3(0, -0.1, 0.165)), Quaternion.Identity(), 1);
-    const flounce = MeshBuilder.CreateCylinder('gownFlounce', { height: 0.24, diameterTop: 0.96, diameterBottom: 1.2, tessellation: 16, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    flounce.material = mat(scene, `gownFlounce_${uid}`, cfg.pal.trim || '#f0e2c8', 0.08);
-    attachToBone(flounce, 'pelvis', pelvisRest.add(new Vector3(0, -0.74, 0.01)), Quaternion.Identity(), 1);
-    for (let i = 0; i < 7; i++) {
-      const bow = MeshBuilder.CreateSphere('gownBow', { diameter: 0.055, segments: 5 }, scene);
-      bow.material = gMats.trim;
-      const ang = (i / 7) * Math.PI * 1.25 + Math.PI * 0.38;
-      attachToBone(bow, 'pelvis', pelvisRest.add(new Vector3(Math.sin(ang) * 0.26, -0.37, Math.cos(ang) * 0.26)), Quaternion.Identity(), 1);
-    }
-  }
-  if (reg.includes('epaulettes') && !cfg.female && !minimal) {
-    for (const side of ['l', 'r']) {
-      const upper = restPos(`upperarm_${side}`);
-      const ep = MeshBuilder.CreateBox('epaulette', { width: 0.16, height: 0.045, depth: 0.18 }, scene);
-      ep.material = gMats.gold;
-      attachToBone(ep, `upperarm_${side}`, upper.add(new Vector3(0, 0.07, 0)), Quaternion.Identity(), 1);
-      const fringe = MeshBuilder.CreateCylinder('epFringe', { height: 0.1, diameter: 0.13, tessellation: 8 }, scene);
-      fringe.material = gMats.gold;
-      attachToBone(fringe, `upperarm_${side}`, upper.add(new Vector3(0, 0.0, 0.0)), Quaternion.Identity(), 1);
-    }
-  }
-  if (reg.includes('coat') && !cfg.female) {
-    // Justaucorps / officer's coat: fitted jacket, flared skirt, cuffs and
-    // brass buttons layered over the rigged base body.
-    const jacket = MeshBuilder.CreateCylinder('coatJacket', { height: 0.62, diameterTop: 0.36, diameterBottom: 0.45, tessellation: 12, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    jacket.material = gMats.coat;
-    attachToBone(jacket, 'spine_02', spineRest.add(new Vector3(0, -0.12, 0.0)), Quaternion.Identity(), 1);
-    const shoulders = MeshBuilder.CreateSphere('coatShoulders', { diameter: 0.44, segments: 10 }, scene);
-    shoulders.material = gMats.coat; shoulders.scaling.set(1.18, 0.55, 0.72);
-    attachToBone(shoulders, 'spine_03', spineRest.add(new Vector3(0, 0.0, 0.0)), Quaternion.Identity(), 1);
-    const skirt = MeshBuilder.CreateCylinder('coatSkirt', { height: 0.42, diameterTop: 0.43, diameterBottom: 0.58, tessellation: 12, sideOrientation: Mesh.DOUBLESIDE }, scene);
-    skirt.material = gMats.coat;
-    attachToBone(skirt, 'pelvis', pelvisRest.add(new Vector3(0, -0.2, 0.0)), Quaternion.Identity(), 1);
-    if (!minimal) {
-      for (const side of [-1, 1]) {
-        const lapel = MeshBuilder.CreateBox('coatLapel', { width: 0.07, height: 0.44, depth: 0.035 }, scene);
-        lapel.material = gMats.trim;
-        attachToBone(lapel, 'spine_02', spineRest.add(new Vector3(side * 0.085, -0.07, 0.175)), Quaternion.RotationAxis(new Vector3(0, 0, 1), side * 0.16), 1);
-        const cuff = MeshBuilder.CreateCylinder('coatCuff', { height: 0.09, diameter: 0.17, tessellation: 10 }, scene);
-        cuff.material = gMats.trim;
-        const lower = restPos(`lowerarm_${side === -1 ? 'l' : 'r'}`);
-        attachToBone(cuff, `lowerarm_${side === -1 ? 'l' : 'r'}`, lower, Quaternion.RotationAxis(new Vector3(0, 0, 1), Math.PI / 2), 1);
-      }
-      for (let i = 0; i < 3; i++) {
-        const btn = MeshBuilder.CreateSphere('coatButton', { diameter: 0.04, segments: 6 }, scene);
-        btn.material = gMats.gold;
-        attachToBone(btn, 'spine_02', spineRest.add(new Vector3(0.055, -0.02 - i * 0.14, 0.185)), Quaternion.Identity(), 1);
-      }
-    }
-  }
-  if (reg.includes('necklace')) {
-    const neck = MeshBuilder.CreateTorus('necklace', { diameter: 0.28, thickness: 0.028, tessellation: 14 }, scene);
-    neck.material = reg.includes('gown') ? gMats.gold : gMats.trim;
-    attachToBone(neck, 'spine_03', restPos('spine_03').add(new Vector3(0, 0.1, 0.02)), Quaternion.RotationAxis(new Vector3(1, 0, 0), 0.3), 1);
-  }
-  if (reg.includes('wig') && !cfg.female) {
-    const wig = MeshBuilder.CreateSphere('wig', { diameter: 0.36, segments: 8 }, scene);
-    wig.material = mat(scene, `wig_${uid}`, '#e8e2d8', 0.04); wig.scaling.set(1.06, 0.9, 0.95);
-    attachToBone(wig, 'Head', headRest.add(new Vector3(0, 0.06, -0.045)), Quaternion.Identity(), 1);
-    const tail = MeshBuilder.CreateCylinder('wigTail', { height: 0.32, diameterTop: 0.07, diameterBottom: 0.045, tessellation: 7 }, scene);
-    tail.material = wig.material;
-    attachToBone(tail, 'Head', headRest.add(new Vector3(0, -0.12, -0.14)), Quaternion.RotationAxis(new Vector3(1, 0, 0), -0.25), 1);
-  }
-  if (cfg.female && !['daughter', 'courtier'].includes(kind)) {
-    const bun = MeshBuilder.CreateSphere('hairBun', { diameter: 0.22, segments: 7 }, scene);
-    bun.material = gMats.hair;
-    attachToBone(bun, 'Head', headRest.add(new Vector3(0, 0.02, -0.17)), Quaternion.Identity(), 1);
-  }
 
   // ---- Belt gear: scabbard, holster, pouch ----
   const gearList = cfg.gear || [];

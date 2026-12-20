@@ -18,13 +18,30 @@ included.
 
 `public/assets/quaternius/characters/outfits/{Male_Peasant,Female_Peasant,Male_Ranger,Female_Ranger}.glb`
 
-- Four 65-bone rigged bodies. The original 5/10 skinned parts of each Quaternius
-  outfit were joined into a single skinned mesh with **Blender 5.2.6 LTS**
+- Four 65-bone rigged outfits. The original 5/10 skinned clothing parts of each
+  Quaternius outfit were joined into a single skinned mesh with **Blender 5.2.6 LTS**
   (`blender --background --python`, glTF import -> Object Join -> GLB export),
   preserving the 65-joint skin and the original CC0 textures (resized 1024 px
-  JPEG, embedded in the GLB). This lets each character render as one skinned
-  draw call instead of 4-10.
-- Licence: `public/assets/quaternius/licenses/ModularCharacterOutfits_License_Standard.txt`.
+  JPEG, embedded in the GLB).
+- The outfits are clothing shells and do not include heads or (for
+  `Male_Peasant`) forearms/hands, so the matching **Quaternius Universal Base
+  Characters (Standard, CC0 1.0)** head/neck, eyes, eyebrows and hand geometry
+  (`public/assets/quaternius/characters/outfits`, plus hair meshes
+  `Hair_SimpleParted`, `Hair_Long`, `Hair_Buzzed`) were fitted to the same
+  65-bone rig and joined into each outfit mesh in Blender. Skin, eye and hair
+  textures were resized to 512/1024 px JPEG to keep the download compact.
+- Licence: `public/assets/quaternius/licenses/ModularCharacterOutfits_License_Standard.txt`
+  and `public/assets/quaternius/licenses/UniversalBaseCharacters_License_Standard.txt`.
+
+### Characters — Universal Base Characters (Standard, CC0 1.0)
+
+Source files: `Universal Base Characters[Standard]/Base Characters/Godot - UE/`
+(`Superhero_Male_FullBody.gltf`, `Superhero_Female_FullBody.gltf`) and
+`Hairstyles/Rigged to Head Bone/glTF (Godot -Unreal)/` (`Hair_SimpleParted`,
+`Hair_Long`, `Hair_Buzzed`) from the Quaternius Universal Base Characters pack
+in the staged CC0 library. Only the head/neck, eyes, eyebrows, hair and (male
+peasant) forearms/hands were retained and re-fitted to the outfit rigs; the
+full-body torso/leg geometry was removed to avoid clipping under the clothes.
 
 ### Animation — Universal Animation Library 1 & 2 (CC0 1.0)
 

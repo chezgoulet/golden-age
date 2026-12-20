@@ -247,6 +247,10 @@ export function instantiateOutfit(scene, outfitName, { name = 'char', tint = nul
   if (tint && cloneMaterials) {
     for (const mat of materials) {
       try {
+        // Only the dyed cloth layer takes the role palette; skin, hair and
+        // eyes keep their natural Quaternius textures.
+        const n = mat.name || '';
+        if (/Superhero|Hair|Eye/i.test(n)) continue;
         if (mat.albedoColor) mat.albedoColor = mat.albedoColor.multiply(tint);
         else if (mat.diffuseColor) mat.diffuseColor = mat.diffuseColor.multiply(tint);
         mat.environmentIntensity = Math.min(1.0, (mat.environmentIntensity ?? 1) * 0.7);
