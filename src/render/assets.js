@@ -4,11 +4,17 @@
 // AssetContainers, then instantiated cheaply per character, town or ship.
 import '@babylonjs/loaders/glTF/index.js';
 import {
-  LoadAssetContainerAsync, TransformNode, Vector3, Quaternion, Matrix, AnimationGroup,
+  LoadAssetContainerAsync, TransformNode, Vector3, Quaternion, Matrix, AnimationGroup, Texture, Color3,
 } from '@babylonjs/core';
+import charStyles from '../data/character_styles.json';
 
 const ROOT = '/assets/quaternius/';
-const OUTFITS = ['Male_Peasant', 'Female_Peasant', 'Male_Ranger', 'Female_Ranger'];
+const OUTFITS = Object.keys(charStyles.recipes);
+const HAIR_ASSETS = [];
+for (const [gender, styles] of Object.entries(charStyles.hairStyles || {})) {
+  for (const style of Object.keys(styles)) HAIR_ASSETS.push({ gender, style, key: `hair_${gender}_${style}` });
+}
+const TEX_ROOT = `${ROOT}characters/tex/`;
 const ANIMS = ['ual1', 'ual2'];
 
 export const MODEL_CATALOG = {
@@ -65,18 +71,21 @@ const lib = {
   loaded: false,
   loadingPromise: null,
   outfits: new Map(),
+  hair: new Map(),
+  textures: new WeakMap(),
   models: new Map(),
   clips: new Map(),          // clip name -> AnimationGroup (library master)
   clipMeta: new Map(),       // clip name -> { duration, frames, targets }
   animRoots: [],             // containers kept alive
   failures: [],
-  stats: { outfitCount: 0, clipCount: 0, modelCount: 0, instances: 0 },
+  stats: { outfitCount: 0, hairCount: 0, clipCount: 0, modelCount: 0, instances: 0 },
 };
 
 export function assetsLoaded() { return lib.loaded; }
 export function getAssetLib() { return lib; }
 export function getOutfitContainer(name) { return lib.outfits.get(name) || null; }
 export function getModelContainer(key) { return lib.models.get(key) || null; }
+export function getHairContainer(gender, style) { return lib.hair.get(`hair_${gender}_${style}`) || null; }
 export function getLibraryClip(name) {
   const c = lib.clips.get(name);
   return c || null;
@@ -86,6 +95,7 @@ export function assetStats() {
   return {
     loaded: lib.loaded,
     outfits: lib.outfits.size,
+    hair: lib.hair.size,
     clips: lib.clips.size,
     models: lib.models.size,
     instances: lib.stats.instances,
@@ -107,8 +117,11 @@ export async function loadQuaterniusAssets(scene, { onProgress = null } = {}) {
     for (const o of OUTFITS) {
       jobs.push(loadOutfit(scene, o).catch((err) => { lib.failures.push(`${o}: ${err.message}`); }));
     }
+    for (const h of HAIR_ASSETS) {
+      jobs.push(loadHair(scene, h).catch((err) => { lib.failures.push(`${h.key}: ${err.message}`); }));
+    }
     let done = 0;
-    const total = ANIMS.length + OUTFITS.length;
+    const total = ANIMS.length + OUTFITS.length + HAIR_ASSETS.length;
     await Promise.all(jobs.map((p) => p.then(() => { done++; report(0.15 + 0.55 * (done / total), 'Rigging characters…'); })));
     // Environment models load in parallel; a single missing prop should never stop the game.
     const keys = Object.keys(MODEL_CATALOG);
@@ -118,6 +131,7 @@ export async function loadQuaterniusAssets(scene, { onProgress = null } = {}) {
     }).finally(() => { mdone++; report(0.7 + 0.3 * (mdone / keys.length), 'Planting islands…'); })));
     dedupeModelMaterials();
     lib.stats.outfitCount = lib.outfits.size;
+    lib.stats.hairCount = lib.hair.size;
     lib.stats.clipCount = lib.clips.size;
     lib.stats.modelCount = lib.models.size;
     lib.loaded = lib.outfits.size > 0 || lib.models.size > 0;
@@ -174,11 +188,16 @@ function gStop(container) {
 }
 
 async function loadOutfit(scene, name) {
-  // Each outfit is a single joined skinned mesh (authored from the four/five
-  // Quaternius parts with Blender) so every character costs one skinned draw
-  // call instead of 4-5.
-  const container = await LoadAssetContainerAsync(`${ROOT}characters/outfits/${name}.glb`, scene, { pluginExtension: '.glb' });
+  // Native-part recipe: one skinned mesh with one primitive per native atlas
+  // (and skin/eye/brow primitives). Textures are shared from characters/tex/
+  // and applied per role at instantiation, so no image data is duplicated.
+  const container = await LoadAssetContainerAsync(`${ROOT}characters/recipes/${name}.gltf`, scene, { pluginExtension: '.gltf' });
   lib.outfits.set(name, container);
+}
+
+async function loadHair(scene, { key }) {
+  const container = await LoadAssetContainerAsync(`${ROOT}characters/accessories/${key}.glb`, scene, { pluginExtension: '.glb' });
+  lib.hair.set(key, container);
 }
 
 async function loadModel(scene, key) {
@@ -220,14 +239,91 @@ function dedupeModelMaterials() {
   }
 }
 
-// Instantiate one outfit. Returns a TransformNode wrapper plus mesh/skeleton handles.
-export function instantiateOutfit(scene, outfitName, { name = 'char', tint = null, cloneMaterials = true } = {}) {
+// Shared texture pool: role base-colour variants are generated offline from
+// the native Quaternius atlases (tools/build-character-textures.py), and every
+// character role shares the same GPU textures and PBR maps.
+export function getCharacterTexture(scene, file) {
+  let cache = lib.textures.get(scene);
+  if (!cache) { cache = new Map(); lib.textures.set(scene, cache); }
+  if (cache.has(file)) return cache.get(file);
+  const tex = new Texture(`${TEX_ROOT}${file}`, scene, {
+    noMipmap: false, invertY: false, samplingMode: Texture.TRILINEAR_SAMPLINGMODE,
+  });
+  tex.name = file;
+  cache.set(file, tex);
+  return tex;
+}
+
+function setPbrMaps(mat, maps) {
+  try {
+    if (maps.albedo) {
+      mat.albedoTexture = getCharacterTexture(mat.getScene(), maps.albedo);
+      if (mat.albedoColor) mat.albedoColor = Color3.White();
+    }
+    if (maps.normal) {
+      const nt = getCharacterTexture(mat.getScene(), maps.normal);
+      if (mat.bumpTexture !== nt) {
+        mat.bumpTexture = nt;
+        mat.bumpTexture.level = 1;
+      }
+    }
+    if (maps.orm) {
+      mat.metallicTexture = getCharacterTexture(mat.getScene(), maps.orm);
+      mat.useRoughnessFromMetallicTextureAlpha = false;
+      mat.useRoughnessFromMetallicTextureGreen = true;
+      mat.useMetallnessFromMetallicTextureBlue = true;
+      mat.metallic = maps.metallic ?? 1;
+      mat.roughness = maps.roughness ?? 1;
+    } else if (!maps.metallicTexture) {
+      mat.metallic = maps.metallic ?? 0;
+      mat.roughness = maps.roughness ?? 0.8;
+    }
+    mat.environmentIntensity = maps.env ?? 0.78;
+  } catch { /* tolerate NullEngine / stub material cases */ }
+}
+
+export function nativeMaterialMaps(matName, role = null, gender = null) {
+  const n = matName || '';
+  if (/Peasant/i.test(n)) {
+    return {
+      albedo: role ? `T_Peasant_BaseColor_${role}.jpg` : 'T_Peasant_BaseColor.jpg',
+      normal: 'T_Peasant_Normal.jpg', orm: 'T_Peasant_ORM.jpg',
+    };
+  }
+  if (/Ranger/i.test(n)) {
+    return {
+      albedo: role ? `T_Ranger_BaseColor_${role}.jpg` : 'T_Ranger_BaseColor.jpg',
+      normal: 'T_Ranger_Normal.jpg', orm: 'T_Ranger_ORM.jpg',
+    };
+  }
+  if (/Superhero/i.test(n)) {
+    const female = /Female/i.test(n) || gender === 'female';
+    const p = female ? 'f' : 'm';
+    return { albedo: `skin_${p}_base.jpg`, normal: `skin_${p}_norm.jpg`, orm: `skin_${p}_orm.jpg`, metallic: 0 };
+  }
+  if (/Hair_2/i.test(n)) return { albedo: 'hair2_base.jpg', normal: 'hair2_norm.jpg', orm: null, metallic: 0, roughness: 0.82 };
+  if (/Hair_1/i.test(n)) return { albedo: 'hair1_base.jpg', normal: 'hair1_norm.jpg', orm: null, metallic: 0, roughness: 0.82 };
+  if (/Eyes/i.test(n)) return { albedo: 'eye_base.jpg', normal: 'eye_norm.jpg', orm: null, metallic: 0, roughness: 0.35 };
+  return null;
+}
+
+export function applyNativeMaterialStyle(materials, { role = null, gender = null } = {}) {
+  for (const mat of materials || []) {
+    const maps = nativeMaterialMaps(mat?.name, role, gender);
+    if (maps) setPbrMaps(mat, maps);
+  }
+  return materials;
+}
+
+// Instantiate one native outfit recipe. Returns a TransformNode wrapper plus
+// mesh/skeleton handles; materials share role-styled textures from the pool.
+export function instantiateOutfit(scene, outfitName, { name = 'char', role = null, gender = null, cloneMaterials = true } = {}) {
   const container = lib.outfits.get(outfitName);
   if (!container) return null;
   const inst = container.instantiateModelsToScene((n) => `${name}_${n}`, cloneMaterials, { doNotInstantiate: false });
   const root = new TransformNode(`rig_${name}`, scene);
   for (const rn of inst.rootNodes || []) {
-    if (rn.parent) rn.parent = root; else rn.parent = root;
+    rn.parent = root;
     rn.position.setAll?.(0);
     rn.rotation?.set?.(0, 0, 0);
     rn.scaling?.setAll?.(1);
@@ -242,24 +338,40 @@ export function instantiateOutfit(scene, outfitName, { name = 'char', tint = nul
     m.isPickable = false;
     m.receiveShadows = true;
     if (m.material) materials.add(m.material);
-    if (m.skeleton || rn0HasSkeleton(m)) m.alwaysSelectAsActiveMesh = false;
+    if (m.skeleton) m.alwaysSelectAsActiveMesh = false;
   }
-  if (tint && cloneMaterials) {
-    for (const mat of materials) {
-      try {
-        // Only the dyed cloth layer takes the role palette; skin, hair and
-        // eyes keep their natural Quaternius textures.
-        const n = mat.name || '';
-        if (/Superhero|Hair|Eye/i.test(n)) continue;
-        if (mat.albedoColor) mat.albedoColor = mat.albedoColor.multiply(tint);
-        else if (mat.diffuseColor) mat.diffuseColor = mat.diffuseColor.multiply(tint);
-        mat.environmentIntensity = Math.min(1.0, (mat.environmentIntensity ?? 1) * 0.7);
-      } catch { /* ignore material quirks */ }
-    }
-  }
+  applyNativeMaterialStyle(materials, { role, gender });
   const skeleton = inst.skeletons?.[0] || meshes.find((m) => m.skeleton)?.skeleton || null;
   lib.stats.instances++;
   return { root, meshes, materials, skeleton, inst };
+}
+
+// Instantiate a native Universal Base Characters hairstyle/beard accessory.
+export function instantiateHair(scene, gender, style, { name = 'hair' } = {}) {
+  const key = `hair_${gender}_${style}`;
+  const container = lib.hair.get(key);
+  if (!container) return null;
+  const inst = container.instantiateModelsToScene((n) => `${name}_${n}`, true, { doNotInstantiate: false });
+  const root = new TransformNode(`hair_${name}`, scene);
+  for (const rn of inst.rootNodes || []) {
+    rn.parent = root;
+    rn.position.setAll?.(0);
+    rn.rotation?.set?.(0, 0, 0);
+    rn.scaling?.setAll?.(1);
+  }
+  const meshes = [];
+  const materials = new Set();
+  for (const rn of inst.rootNodes || []) {
+    if (rn.getTotalVertices?.()) meshes.push(rn);
+    for (const m of rn.getChildMeshes?.() || []) if (m.getTotalVertices?.()) meshes.push(m);
+  }
+  for (const m of meshes) {
+    m.isPickable = false;
+    m.receiveShadows = true;
+    if (m.material) materials.add(m.material);
+  }
+  applyNativeMaterialStyle(materials, { gender });
+  return { root, meshes, materials, inst };
 }
 
 function rn0HasSkeleton(m) { return !!m.skeleton; }
@@ -402,6 +514,9 @@ export function disposeAssetLibrary() {
   lib.animRoots = [];
   for (const c of lib.outfits.values()) { try { c.dispose(); } catch { /* ignore */ } }
   lib.outfits.clear();
+  for (const c of lib.hair.values()) { try { c.dispose(); } catch { /* ignore */ } }
+  lib.hair.clear();
+  lib.textures = new WeakMap();
   for (const c of lib.models.values()) { try { c.dispose(); } catch { /* ignore */ } }
   lib.models.clear();
   lib.clips.clear();

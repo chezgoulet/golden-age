@@ -1,337 +1,235 @@
 import { describe, it, expect, afterAll } from 'vitest';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
+import { NullEngine, Scene } from '@babylonjs/core';
 import {
-  NullEngine, Scene, TransformNode, Vector3, Quaternion, Matrix, StandardMaterial, VertexBuffer, MeshBuilder, Mesh,
-} from '@babylonjs/core';
-import {
-  ROLE_CFG, roleConfig, buildRiggedRegalia, buildRiggedHeadwear,
+  ROLE_CFG, PALETTES, roleConfig, createCharacter,
 } from '../src/render/character.js';
+import { nativeMaterialMaps } from '../src/render/assets.js';
+import charStyles from '../src/data/character_styles.json';
+import { NATION_UNIFORMS, DRESS_TIERS } from '../src/sim/towns.js';
 
 const ROOT = process.cwd();
+const QROOT = path.join(ROOT, 'public/assets/quaternius');
+const CHAR_ROOT = path.join(QROOT, 'characters');
+const NATIVE_PARTS = new Set([
+  'Male_Peasant_Body', 'Male_Peasant_Arms', 'Male_Peasant_Legs', 'Male_Peasant_Feet',
+  'Male_Ranger_Body', 'Male_Ranger_Arms', 'Male_Ranger_Arms_Bracer', 'Male_Ranger_Legs',
+  'Male_Ranger_Feet_Boots', 'Male_Ranger_Feet_KneePads', 'Male_Ranger_Head_Hood',
+  'Male_Ranger_Body_Belts', 'Male_Ranger_Acc_Pauldron',
+  'Female_Peasant_Body', 'Female_Peasant_Arms', 'Female_Peasant_Legs', 'Female_Peasant_Feet',
+  'Female_Ranger_Body', 'Female_Ranger_Arms', 'Female_Ranger_Arms_Bracer', 'Female_Ranger_Legs',
+  'Female_Ranger_Feet_Boots', 'Female_Ranger_Feet_Kneepads', 'Female_Ranger_Head_Hood',
+  'Female_Ranger_Body_Belts', 'Female_Ranger_Acc_Pauldrons',
+]);
+const NATIVE_MATERIALS = new Set([
+  'MI_Peasant', 'MI_Ranger', 'MI_Superhero_Male', 'MI_Superhero_Female',
+  'MI_Hair_1', 'MI_Hair_2', 'MI_Eyes',
+]);
 
-// Rest-pose bone positions of the 65-bone Quaternius rig in rig-root space
-// (root faces +Z after the model's 180-degree facing correction).
-const REST = {
-  pelvis: [0, 0.958, -0.014],
-  spine_02: [0, 1.178, -0.006],
-  spine_03: [0, 1.311, -0.007],
-  neck_01: [0, 1.52, -0.041],
-  Head: [0, 1.6, -0.017],
-  clavicle_l: [0.019, 1.472, 0.034],
-  clavicle_r: [-0.019, 1.472, 0.034],
-  upperarm_l: [0.184, 1.425, -0.055],
-  upperarm_r: [-0.184, 1.425, -0.055],
-  lowerarm_l: [0.466, 1.425, -0.068],
-  lowerarm_r: [-0.466, 1.425, -0.068],
-  hand_l: [0.735, 1.425, -0.037],
-  hand_r: [-0.735, 1.425, -0.037],
-};
-
-// Hanging arm joint positions from the idle clip (after the facing flip).
-// Torso shells that wrap the torso hide/enclose these.
-const IDLE_ARM_POINTS = {
-  male: [
-    [0.169, 1.33, -0.006], [0.275, 1.075, -0.068], [0.322, 0.822, 0.015],
-    [-0.165, 1.338, -0.117], [-0.225, 1.096, -0.25], [-0.294, 0.844, -0.176],
-  ],
-  female: [
-    [0.132, 1.314, -0.006], [0.222, 1.091, -0.053], [0.258, 0.893, 0.014],
-    [-0.128, 1.32, -0.092], [-0.18, 1.108, -0.203], [-0.235, 0.912, -0.142],
-  ],
-};
-
-function glbJson(file) {
+function gltfJson(file) {
+  if (file.toLowerCase().endsWith('.gltf')) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const buf = fs.readFileSync(file);
   expect(buf.toString('ascii', 0, 4)).toBe('glTF');
   const chunkLen = buf.readUInt32LE(12);
   return JSON.parse(buf.toString('utf8', 20, 20 + chunkLen));
 }
+function sha(file) { return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex'); }
 
-function makeFakeRig(scene, uid, cfg) {
-  const gMats = {};
-  for (const key of ['coat', 'trim', 'hat', 'leather', 'darkLeather', 'linen', 'steel', 'gold', 'hair', 'dress']) {
-    const m = new StandardMaterial(`${key}_${uid}`, scene);
-    gMats[key] = m;
-  }
-  const attachedTo = new Map();
-  const restPos = (name) => {
-    const r = REST[name] || [0, 1, 0];
-    return new Vector3(r[0], r[1], r[2]);
-  };
-  // Keep nodes in rig-root rest space (the test inspects rest-pose geometry).
-  const attachToBone = (node, boneName, posRoot, quatRoot = Quaternion.Identity(), scaleRoot = 1) => {
-    node.parent = null;
-    if (!node.rotationQuaternion) node.rotationQuaternion = Quaternion.Identity();
-    node.scaling.setAll(scaleRoot);
-    node.position.copyFrom(posRoot);
-    node.rotationQuaternion.copyFrom(quatRoot || Quaternion.Identity());
-    node.computeWorldMatrix(true);
-    attachedTo.set(node, boneName);
-    return true;
-  };
-  const addMesh = (mesh, parent, p = null, r = null) => {
-    if (p) mesh.position.set(p[0], p[1], p[2]);
-    if (r) mesh.rotation.set(r[0], r[1], r[2]);
-    mesh.parent = parent;
-    mesh.metadata = { ...(mesh.metadata || {}), gear: true };
-    return mesh;
-  };
-  const hatNode = new TransformNode(`hat_${uid}`, scene);
-  const headRest = restPos('Head');
-  return {
-    uid, cfg, minimal: false, kind: 'test', gMats, restPos, attachToBone, addMesh, hatNode, headRest, attachedTo,
-  };
+const ualJoints = (() => {
+  const j = gltfJson(path.join(CHAR_ROOT, 'anims/ual1.glb'));
+  return j.skins[0].joints.map((i) => j.nodes[i].name);
+})();
+
+function recipePrimitives(name) {
+  const file = path.join(CHAR_ROOT, 'recipes', `${name}.gltf`);
+  const j = JSON.parse(fs.readFileSync(file, 'utf8'));
+  return { j, file, prims: j.meshes[0].primitives };
 }
 
-function worldGeometry(mesh) {
-  const pos = mesh.getVerticesData(VertexBuffer.PositionKind);
-  const idx = mesh.getIndices();
-  if (!pos || !idx) return null;
-  const wm = mesh.computeWorldMatrix(true);
-  const verts = [];
-  for (let i = 0; i < pos.length; i += 3) {
-    const v = Vector3.TransformCoordinates(new Vector3(pos[i], pos[i + 1], pos[i + 2]), wm);
-    verts.push(v);
-  }
-  const min = new Vector3(Infinity, Infinity, Infinity);
-  const max = new Vector3(-Infinity, -Infinity, -Infinity);
-  for (const v of verts) {
-    min.minimizeInPlace(v);
-    max.maximizeInPlace(v);
-  }
-  // Deduplicate coincident faces (double-sided builders duplicate reversed
-  // triangles; ray parity needs one surface per geometric face).
-  const seen = new Set();
-  const tris = [];
-  const key = (v) => `${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)}`;
-  for (let i = 0; i < idx.length; i += 3) {
-    const a = verts[idx[i]], b = verts[idx[i + 1]], c = verts[idx[i + 2]];
-    const k = [key(a), key(b), key(c)].sort().join('|');
-    if (seen.has(k)) continue;
-    seen.add(k);
-    tris.push([a, b, c]);
-  }
-  return { verts, tris, min, max, wm };
-}
-
-// Ray/triangle parity test for a point inside a garment mesh. An open shell
-// cannot contain a point in every direction; a closed coat/gown shell does.
-const RAY_DIRS = [
-  [1, 0.13, 0.07], [-1, 0.09, 0.11], [0.08, 0.17, 1], [0.11, -0.12, -1],
-  [0.7, 0.8, 0.2], [-0.6, 0.75, -0.35], [0.55, -0.7, 0.45], [-0.65, -0.6, -0.3],
-].map((d) => new Vector3(d[0], d[1], d[2]).normalize());
-
-function rayHitsTriangle(origin, dir, a, b, c) {
-  const EPS = 1e-6;
-  const e1 = b.subtract(a), e2 = c.subtract(a);
-  const p = Vector3.Cross(dir, e2);
-  const det = Vector3.Dot(e1, p);
-  if (Math.abs(det) < EPS) return false;
-  const inv = 1 / det;
-  const tvec = origin.subtract(a);
-  const u = Vector3.Dot(tvec, p) * inv;
-  if (u < 0 || u > 1) return false;
-  const q = Vector3.Cross(tvec, e1);
-  const v = Vector3.Dot(dir, q) * inv;
-  if (v < 0 || u + v > 1) return false;
-  const t = Vector3.Dot(e2, q) * inv;
-  return t > 1e-4;
-}
-
-function enclosedByMesh(point, geom) {
-  const m = 0.015;
-  if (point.x < geom.min.x - m || point.x > geom.max.x + m ||
-      point.y < geom.min.y - m || point.y > geom.max.y + m ||
-      point.z < geom.min.z - m || point.z > geom.max.z + m) return false;
-  let allOdd = true;
-  for (const dir of RAY_DIRS) {
-    let hits = 0;
-    for (const [a, b, c] of geom.tris) {
-      if (rayHitsTriangle(point, dir, a, b, c)) hits++;
+describe('native Quaternius character outfits', () => {
+  it('assembles every role recipe only from native Peasant/Ranger parts and Universal base bodies', () => {
+    const usedParts = new Set();
+    const recipeNames = Object.keys(charStyles.recipes);
+    expect(recipeNames.length).toBeGreaterThanOrEqual(10);
+    let mixedAtlasRecipes = 0;
+    for (const [name, recipe] of Object.entries(charStyles.recipes)) {
+      expect(recipe.parts.length, name).toBeGreaterThanOrEqual(4);
+      for (const part of recipe.parts) {
+        expect(NATIVE_PARTS.has(part), `${name}: ${part}`).toBe(true);
+        usedParts.add(part);
+      }
+      expect(recipe.parts.some((p) => /Body$/.test(p)), `${name} body`).toBe(true);
+      expect(recipe.parts.some((p) => /Arms/.test(p)), `${name} arms`).toBe(true);
+      expect(recipe.parts.some((p) => /Legs/.test(p)), `${name} legs`).toBe(true);
+      expect(recipe.parts.some((p) => /Feet/.test(p)), `${name} feet`).toBe(true);
+      const { j, file, prims } = recipePrimitives(name);
+      expect(fs.existsSync(file.replace(/\.gltf$/, '.bin')), `${name} bin`).toBe(true);
+      expect(j.skins?.length, `${name} skin count`).toBe(1);
+      expect(j.skins[0].joints.length, `${name} joints`).toBe(65);
+      const joints = j.skins[0].joints.map((i) => j.nodes[i].name);
+      for (const b of ['root', 'pelvis', 'spine_02', 'neck_01', 'Head', 'hand_r', 'thigh_l', 'calf_l']) {
+        expect(joints, `${name} ${b}`).toContain(b);
+      }
+      expect(joints.length).toBe(65);
+      expect([...joints].sort()).toEqual([...ualJoints].sort());
+      expect(j.meshes.length, name).toBe(1);
+      expect((j.images || []).length, `${name} embeds no textures`).toBe(0);
+      expect((j.textures || []).length, `${name} embeds no textures`).toBe(0);
+      expect(j.meshes[0].primitives.length, `${name} primitives`).toBeGreaterThanOrEqual(4);
+      let top = -Infinity, maxAbsX = 0;
+      const mats = new Set();
+      for (const p of prims) {
+        const m = j.materials[p.material]?.name;
+        expect(NATIVE_MATERIALS.has(m), `${name} material ${m}`).toBe(true);
+        mats.add(m);
+        const a = j.accessors[p.attributes.POSITION];
+        top = Math.max(top, a.max[1]);
+        maxAbsX = Math.max(maxAbsX, Math.abs(a.min[0]), Math.abs(a.max[0]));
+        expect(p.attributes.JOINTS_0, `${name} skinned`).toBeDefined();
+        expect(p.attributes.WEIGHTS_0, `${name} skinned`).toBeDefined();
+      }
+      // Visible head and hands/arms on every recipe.
+      expect(top, `${name} head height`).toBeGreaterThan(1.70);
+      expect(maxAbsX, `${name} hand/arm span`).toBeGreaterThan(0.60);
+      expect([...mats].some((m) => m.startsWith('MI_Superhero_')), `${name} skin body`).toBe(true);
+      expect([...mats].some((m) => m.startsWith('MI_Eyes')), `${name} eyes`).toBe(true);
+      if (mats.has('MI_Peasant') && mats.has('MI_Ranger')) mixedAtlasRecipes++;
+      expect(j.asset.extras.nativeParts, `${name} provenance`).toEqual(recipe.parts);
     }
-    if (hits % 2 === 0) { allOdd = false; break; }
-  }
-  return allOdd;
-}
-
-function torsoRingCoverage(geom, slices = [1.32, 1.20, 1.02]) {
-  // Cross-section angular coverage around the vertical torso axis at several
-  // heights. A closed cylinder/sphere coat shell forms a near-complete ring
-  // (small max angular gap); open/cutaway panels leave a large gap.
-  let worstMinGap = 360, maxR = 0;
-  for (const ySlice of slices) {
-    const pts = [];
-    const addPt = (a, b) => {
-      const da = a.y - ySlice, db = b.y - ySlice;
-      if ((da < 0 && db < 0) || (da > 0 && db > 0) || Math.abs(da - db) < 1e-9) return;
-      const t = da / (da - db);
-      pts.push([a.x + (b.x - a.x) * t, a.z + (b.z - a.z) * t]);
-    };
-    for (const [a, b, c] of geom.tris) {
-      addPt(a, b); addPt(b, c); addPt(c, a);
+    // Every native garment family is used somewhere across the role table.
+    for (const token of ['Body', 'Arms', 'Arms_Bracer', 'Legs', 'Feet', 'Feet_Boots', 'Kneepads', 'Body_Belts', 'Head_Hood', 'Acc_Pauldron']) {
+      expect([...usedParts].some((p) => p.includes(token)), `native part ${token} used`).toBe(true);
     }
-    if (pts.length < 6) continue;
-    const angles = [];
-    for (const [x, z] of pts) {
-      const r = Math.hypot(x, z + 0.006);
-      if (r > maxR) maxR = r;
-      if (r >= 0.04) angles.push(Math.atan2(z + 0.006, x));
+    // Recipes truly mix Peasant and Ranger primitives rather than using four joined outfits.
+    expect(mixedAtlasRecipes).toBeGreaterThanOrEqual(5);
+  });
+
+  it('maps every role to native recipes, native hairstyles and generated palette leather/trim textures', () => {
+    for (const [kind, cfg] of Object.entries(ROLE_CFG)) {
+      expect(cfg.hat, `${kind} has no procedural hat`).toBe(null);
+      expect(cfg.regalia, `${kind} has no procedural regalia`).toEqual([]);
+      for (const female of [false, true]) {
+        const rc = roleConfig(kind, female);
+        const recipe = rc.outfit;
+        expect(charStyles.recipes[recipe], `${kind}/${female ? 'f' : 'm'} recipe`).toBeTruthy();
+        const expectedGender = female ? 'female' : 'male';
+        expect(charStyles.recipes[recipe].gender, `${kind}/${expectedGender} recipe gender`).toBe(expectedGender);
+        expect(charStyles.hairStyles[expectedGender][rc.hair], `${kind}/${expectedGender} hair ${rc.hair}`).toBeTruthy();
+      }
+      const pal = PALETTES[kind];
+      expect(pal.coat).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(pal.trim).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(pal.leather).toMatch(/^#[0-9a-f]{6}$/i);
+      for (const atlas of ['Peasant', 'Ranger']) {
+        const file = path.join(CHAR_ROOT, 'tex', `T_${atlas}_BaseColor_${kind}.jpg`);
+        expect(fs.existsSync(file), `${kind} ${atlas} palette variant`).toBe(true);
+        expect(nativeMaterialMaps(`MI_${atlas}`, kind).albedo).toBe(`T_${atlas}_BaseColor_${kind}.jpg`);
+      }
     }
-    if (angles.length < 6) continue;
-    angles.sort((a, b) => a - b);
-    let maxGap = angles[0] + Math.PI * 2 - angles[angles.length - 1];
-    for (let i = 1; i < angles.length; i++) maxGap = Math.max(maxGap, angles[i] - angles[i - 1]);
-    const gapDeg = maxGap * 180 / Math.PI;
-    worstMinGap = Math.min(worstMinGap, gapDeg);
-  }
-  return { maxGapDeg: worstMinGap, maxR };
-}
+    // Several roles get visibly different cloth palettes from the same native atlas.
+    const hashes = new Set(['captain', 'governor', 'guard', 'soldier', 'sailor', 'merchant', 'priest', 'beggar']
+      .map((r) => sha(path.join(CHAR_ROOT, 'tex', `T_Ranger_BaseColor_${r}.jpg`))));
+    expect(hashes.size).toBe(8);
+    expect(sha(path.join(CHAR_ROOT, 'tex', 'T_Ranger_BaseColor_captain.jpg')))
+      .not.toBe(sha(path.join(CHAR_ROOT, 'tex', 'T_Ranger_BaseColor.jpg')));
+  });
 
-describe('rigged character period garments keep the body and arms visible', () => {
-  let engine, scene;
-  afterAll(() => { try { scene?.dispose(); engine?.dispose(); } catch { /* ignore */ } });
-
-  function inspectRole(kind, female) {
-    if (!engine) { engine = new NullEngine(); scene = new Scene(engine); }
-    const cfg = roleConfig(kind, female);
-    const rig = makeFakeRig(scene, `t_${kind}_${female ? 'f' : 'm'}`, cfg);
-    const start = scene.meshes.length;
-    buildRiggedRegalia(scene, rig);
-    const created = scene.meshes.slice(start);
-    const garments = [];
-    for (const mesh of created) {
-      if (!mesh.getTotalVertices || !mesh.getTotalVertices()) continue;
-      const meta = mesh.metadata || {};
-      const name = mesh.name || '';
-      // Sleeves/cuffs are meant to wrap the arms; everything else must stay
-      // clear of the hanging arm corridor and must not form a closed shell.
-      if (meta.armBone || /sleeve|cuff/i.test(name)) continue;
-      const geom = worldGeometry(mesh);
-      if (!geom) continue;
-      garments.push({ mesh, geom });
+  it('preserves skin/hair maps and ships palette variants for nation and dress-tier colour overrides', () => {
+    expect(nativeMaterialMaps('MI_Superhero_Male', 'captain', 'male')).toMatchObject({ albedo: 'skin_m_base.jpg', metallic: 0 });
+    expect(nativeMaterialMaps('MI_Superhero_Female', 'daughter', 'female')).toMatchObject({ albedo: 'skin_f_base.jpg', metallic: 0 });
+    expect(nativeMaterialMaps('MI_Hair_1', 'governor', 'male')).toMatchObject({ albedo: 'hair1_base.jpg' });
+    expect(nativeMaterialMaps('MI_Hair_2', 'daughter', 'female')).toMatchObject({ albedo: 'hair2_base.jpg' });
+    expect(nativeMaterialMaps('MI_Eyes', 'captain', 'male')).toMatchObject({ albedo: 'eye_base.jpg' });
+    // Cloth maps get role base colour plus native normal and ORM atlases.
+    expect(nativeMaterialMaps('MI_Peasant', 'captain')).toMatchObject({
+      albedo: 'T_Peasant_BaseColor_captain.jpg', normal: 'T_Peasant_Normal.jpg', orm: 'T_Peasant_ORM.jpg',
+    });
+    expect(nativeMaterialMaps('MI_Ranger', 'captain')).toMatchObject({
+      albedo: 'T_Ranger_BaseColor_captain.jpg', normal: 'T_Ranger_Normal.jpg', orm: 'T_Ranger_ORM.jpg',
+    });
+    for (const file of ['skin_m_base.jpg', 'skin_f_base.jpg', 'hair1_base.jpg', 'hair2_base.jpg', 'eye_base.jpg']) {
+      expect(fs.existsSync(path.join(CHAR_ROOT, 'tex', file)), file).toBe(true);
     }
-    return { cfg, rig, garments };
-  }
-
-  it('has no closed torso shell enclosing the hanging arms for any role', () => {
-    for (const kind of Object.keys(ROLE_CFG)) {
-      for (const female of [undefined, true]) {
-        const { cfg, garments } = inspectRole(kind, female);
-        const armPts = (cfg.female ? IDLE_ARM_POINTS.female : IDLE_ARM_POINTS.male).map((p) => new Vector3(...p));
-        for (const { mesh, geom } of garments) {
-          const cov = torsoRingCoverage(geom);
-          const accessory = /waist|belt|buckle|necklace|collar/i.test(mesh.name || '');
-          if (!accessory && cov.maxR > 0.14 && cov.maxGapDeg < 359) {
-            expect(cov.maxGapDeg, `${kind}${female ? ':f' : ''} ${mesh.name} wraps the torso (max angular gap ${cov.maxGapDeg.toFixed(0)}deg)`).toBeGreaterThanOrEqual(55);
-          }
-          for (const p of armPts) {
-            expect(enclosedByMesh(p, geom), `${kind}${female ? ':f' : ''} ${mesh.name} encloses the arm at ${p.x.toFixed(2)},${p.y.toFixed(2)},${p.z.toFixed(2)}`).toBe(false);
-          }
-        }
-        // A coat/robe/gown role must actually build visible open garment panels.
-        if ((cfg.regalia || []).some((r) => ['coat', 'robe', 'gown', 'sash', 'apron'].includes(r))) {
-          expect(garments.length, `${kind} garments`).toBeGreaterThan(0);
-          expect(garments.some((g) => g.mesh.metadata?.openShell), `${kind} has open garment panels`).toBe(true);
-        }
+    // Nation uniforms and settlement dress-tier colours get pre-styled native
+    // atlas variants so guards/crowds keep nation and wealth colour variation.
+    const overrideColours = new Set([
+      ...Object.values(NATION_UNIFORMS).map((u) => u.coat),
+      ...DRESS_TIERS.flatMap((t) => t.colors),
+    ]);
+    for (const color of overrideColours) {
+      const key = `tint_${color.replace('#', '').toLowerCase()}`;
+      expect(charStyles.overrides[color.toLowerCase()], `${color} override style`).toBeTruthy();
+      for (const atlas of ['Peasant', 'Ranger']) {
+        expect(fs.existsSync(path.join(CHAR_ROOT, 'tex', `T_${atlas}_BaseColor_${key}.jpg`)), `${atlas} ${color}`).toBe(true);
       }
     }
   });
 
-  it('detector would catch a closed cylinder or shoulder-sphere coat shell', () => {
-    if (!engine) { engine = new NullEngine(); scene = new Scene(engine); }
-    const shell = MeshBuilder.CreateCylinder('regressionCoatShell', {
-      height: 0.62, diameterTop: 0.36, diameterBottom: 0.45, tessellation: 12, sideOrientation: Mesh.DOUBLESIDE,
-    }, scene);
-    shell.position.set(0, 1.19, 0);
-    const geom = worldGeometry(shell);
-    const cov = torsoRingCoverage(geom);
-    expect(cov.maxGapDeg).toBeLessThan(40);
-    expect(cov.maxR).toBeGreaterThan(0.155);
-    const armPt = new Vector3(...IDLE_ARM_POINTS.male[0]);
-    expect(enclosedByMesh(armPt, geom)).toBe(true);
-    shell.dispose(false, false);
+  it('contains no procedural coat/gown/hat shell geometry in character code or fallback output', () => {
+    const src = fs.readFileSync(path.join(ROOT, 'src/render/character.js'), 'utf8');
+    const code = src.split('\n').filter((line) => !/^\s*\/\//.test(line)).join('\n');
+    const forbidden = [
+      'buildRiggedRegalia', 'buildRiggedHeadwear', 'arcPanel',
+      'coatJacket', 'coatShoulders', 'coatSkirt', 'coatBack', 'coatFront', 'coatLapel', 'coatButton',
+      'robeBack', 'robeFront', 'robeSkirt', 'gownBodice', 'gownSkirt', 'gownPetticoat', 'gownHem', 'stomacher', 'gownWaist',
+      'tricorn', 'bicorne', 'bandana', 'bandKnot', 'bandTail', 'strawBrim', 'strawCrown', 'fancyBrim', 'fancyCrown',
+      'priestCap', 'ragHood', 'headband', 'epaulette', 'epFringe', 'epStud', 'wigBack', 'wigRoll', 'wigTail', 'corset', 'apron',
+    ];
+    for (const token of forbidden) {
+      expect(code.includes(token), `procedural garment token ${token} removed`).toBe(false);
+    }
+    let engine, scene;
+    try {
+      engine = new NullEngine();
+      scene = new Scene(engine);
+      const c = createCharacter(scene, { kind: 'captain', name: 'fallback_check', forceProcedural: true });
+      expect(c.isRigged).toBe(false);
+      const meshes = c.root.getChildMeshes ? c.root.getChildMeshes() : [];
+      for (const m of meshes) {
+        expect(/coat|gown|robe|tricorn|bicorne|bandana|hat_|brim|skirt|corset|apron|epaulette|lapel|sash|wig/i.test(m.name || ''), m.name).toBe(false);
+        expect(m.metadata?.garment, m.name).toBeUndefined();
+        expect(m.metadata?.openShell, m.name).toBeUndefined();
+      }
+    } finally {
+      try { scene?.dispose(); engine?.dispose(); } catch { /* ignore */ }
+    }
   });
 
-  it('attaches coat sleeves and cuffs to the arm bones instead of a torso shell', () => {
-    const { rig } = inspectRole('captain', undefined);
-    const start = scene.meshes.length;
-    const cfg = roleConfig('captain');
-    const r2 = makeFakeRig(scene, 'sleeve_check', cfg);
-    buildRiggedRegalia(scene, r2);
-    const created = scene.meshes.slice(start);
-    const armMeshes = created.filter((m) => m.metadata?.armBone);
-    expect(armMeshes.length).toBeGreaterThanOrEqual(6);
-    for (const m of armMeshes) expect(['l', 'r'].some((s) => m.metadata.armBone.endsWith(`_${s}`))).toBe(true);
-    expect(rig).toBeTruthy();
-  });
-
-  it('sits bandanas, caps and hats on the head instead of floating above it', () => {
-    if (!engine) { engine = new NullEngine(); scene = new Scene(engine); }
-    const cfg = roleConfig('pirate');
-    const rig = makeFakeRig(scene, 'hat_check', cfg);
-    const headPts = REST.Head;
-    const seen = new Set();
-    const widths = { bandana: 0.32, wrap: 0.32, cap: 0.34, tricorn: 0.72, bicorne: 0.86, straw: 0.68, fancy: 0.5, feather: 0.42, priest: 0.36, ragged: 0.42 };
-    for (const kind of Object.keys(ROLE_CFG)) {
-      const rc = roleConfig(kind);
-      const ht = rc.hat;
-      if (!ht || seen.has(ht)) continue;
-      seen.add(ht);
-      const r = makeFakeRig(scene, `hat_${ht}`, rc);
-      const start = scene.meshes.length;
-      const hatNode = buildRiggedHeadwear(scene, {
-        uid: r.uid, cfg: rc, hatType: ht, minimal: false, gMats: r.gMats,
-        attachToBone: r.attachToBone, addMesh: r.addMesh, headRest: r.headRest,
-      });
-      expect(hatNode, ht).toBeTruthy();
-      expect(r.attachedTo.get(hatNode), `${ht} attached to Head`).toBe('Head');
-      const hatMeshes = scene.meshes.slice(start).filter((m) => m.getTotalVertices() && m.getTotalVertices());
-      expect(hatMeshes.length, ht).toBeGreaterThan(0);
-      let minY = Infinity, maxY = -Infinity, minX = Infinity, maxX = -Infinity;
-      for (const m of hatMeshes) {
-        m.computeWorldMatrix(true);
-        const g = worldGeometry(m);
-        minY = Math.min(minY, g.min.y); maxY = Math.max(maxY, g.max.y);
-        minX = Math.min(minX, g.min.x); maxX = Math.max(maxX, g.max.x);
+  it('ships rigid Universal Base Characters hair/beard accessories aligned to each outfit head', () => {
+    for (const [gender, styles] of Object.entries(charStyles.hairStyles)) {
+      for (const [style, meta] of Object.entries(styles)) {
+        expect(meta.source).toMatch(/^(Hair_|Eyebrows_)/);
+        const file = path.join(CHAR_ROOT, 'accessories', `hair_${gender}_${style}.glb`);
+        expect(fs.existsSync(file), `${gender}/${style}`).toBe(true);
+        expect(fs.statSync(file).size).toBeGreaterThan(10000);
+        const j = gltfJson(file);
+        expect(j.skins?.length || 0, `${gender}/${style} rigid (no second skeleton)`).toBe(0);
+        expect(j.meshes?.length, `${gender}/${style} mesh`).toBe(1);
+        const prim = j.meshes[0].primitives[0];
+        expect(j.materials[prim.material].name, `${gender}/${style} material`).toMatch(/^MI_Hair_[12]$/);
+        expect(prim.attributes.JOINTS_0, `${gender}/${style} rigid`).toBeUndefined();
+        expect(prim.attributes.TEXCOORD_0, `${gender}/${style} uv`).toBeDefined();
+        const a = j.accessors[prim.attributes.POSITION];
+        expect(a.min[1], `${gender}/${style} sits on head`).toBeGreaterThan(1.4);
+        expect(a.max[1], `${gender}/${style} head scale`).toBeLessThan(1.9);
+        expect(a.max[0] - a.min[0], `${gender}/${style} width`).toBeLessThan(0.33);
       }
-      const width = maxX - minX;
-      expect(width, `${ht} width ${width.toFixed(2)}`).toBeLessThanOrEqual(widths[ht] || 0.75);
-      // The lowest edge must reach down to the head/hair zone (not hover above).
-      expect(minY, `${ht} sits too high (min y ${minY.toFixed(2)})`).toBeLessThanOrEqual(headPts[1] + 0.24);
-      expect(maxY, `${ht} missing crown`).toBeGreaterThan(headPts[1] + 0.10);
-      // Bandana/wrap torus must be snug to the head, not a halo wider than it.
-      const band = hatMeshes.find((m) => /bandana|headband/i.test(m.name));
-      if (band) {
-        const g = worldGeometry(band);
-        expect(g.max.x - g.min.x, `${ht} band width`).toBeLessThanOrEqual(0.31);
-        expect(g.max.y - g.min.y, `${ht} band sits flat on brow`).toBeLessThanOrEqual(0.12);
-      }
+    }
+    // Female roles use female hairstyles, male roles male hair; beard is male only.
+    for (const [kind, cfg] of Object.entries(ROLE_CFG)) {
+      expect(charStyles.hairStyles.female[roleConfig(kind, true).hair], `${kind} female hair`).toBeTruthy();
+      expect(charStyles.hairStyles.male[roleConfig(kind, false).hair], `${kind} male hair`).toBeTruthy();
     }
   });
 });
 
-describe('Quaternius outfit GLBs include heads and visible hands', () => {
-  it('every joined outfit carries skin/eye/hair primitives and reaches head height', () => {
-    const dir = path.join(ROOT, 'public/assets/quaternius/characters/outfits');
+describe('legacy joined outfit compatibility', () => {
+  it('still ships the four joined Quaternius outfit reference meshes used by the asset tests', () => {
     for (const outfit of ['Male_Peasant', 'Female_Peasant', 'Male_Ranger', 'Female_Ranger']) {
-      const j = glbJson(path.join(dir, `${outfit}.glb`));
-      const mats = (j.materials || []).map((m) => m.name).join('|');
-      expect(mats, outfit).toMatch(/Superhero/);
-      expect(mats, outfit).toMatch(/Eyes/);
-      expect(mats, outfit).toMatch(/Hair/);
-      let top = -Infinity, maxAbsX = 0;
-      for (const mesh of j.meshes || []) {
-        for (const prim of mesh.primitives || []) {
-          const acc = j.accessors[prim.attributes.POSITION];
-          top = Math.max(top, acc.max[1]);
-          maxAbsX = Math.max(maxAbsX, Math.abs(acc.max[0]), Math.abs(acc.min[0]));
-        }
-      }
-      expect(top, `${outfit} head height`).toBeGreaterThan(1.70);
-      expect(maxAbsX, `${outfit} hand span`).toBeGreaterThan(0.60);
+      const file = path.join(CHAR_ROOT, 'outfits', `${outfit}.glb`);
+      expect(fs.existsSync(file), outfit).toBe(true);
     }
-    expect(fs.existsSync(path.join(ROOT, 'public/assets/quaternius/licenses/UniversalBaseCharacters_License_Standard.txt'))).toBe(true);
-    expect(fs.readFileSync(path.join(ROOT, 'CREDITS.md'), 'utf8')).toContain('Universal Base Characters');
   });
 });

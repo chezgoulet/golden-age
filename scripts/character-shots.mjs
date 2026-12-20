@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // 1920x1080 character close-up evidence: front/back/side of the captain, guard,
-// sailor and court gown, a typed cast lineup, and a live Tortuga town shot.
+// sailor, daughter and representative governor/priest roles, two typed cast
+// lineups (status/wealth and trades), and a live Tortuga town shot.
 // Uses the public debug surface against the Vite dev server on high quality.
 import { chromium } from 'playwright-core';
 import path from 'node:path';
@@ -79,7 +80,9 @@ try {
     { key: 'captain', opts: { kind: 'captain', name: 'shot_captain' } },
     { key: 'guard', opts: { kind: 'guard', name: 'shot_guard' } },
     { key: 'sailor', opts: { kind: 'sailor', name: 'shot_sailor' } },
-    { key: 'gown', opts: { kind: 'daughter', name: 'shot_gown', female: true } },
+    { key: 'daughter', opts: { kind: 'daughter', name: 'shot_daughter', female: true } },
+    { key: 'governor', opts: { kind: 'governor', name: 'shot_governor' } },
+    { key: 'priest', opts: { kind: 'priest', name: 'shot_priest' } },
   ];
   for (const sub of subjects) {
     await page.evaluate(async ({ key, opts }) => {
@@ -108,33 +111,42 @@ try {
     }
   }
 
-  // ---- Cast lineup showing the broader role table ----
-  const castRoles = ['captain', 'guard', 'sailor', 'daughter', 'governor', 'priest', 'merchant', 'native'];
-  await page.evaluate(async (roles) => {
-    const S = window.__CHAR_SHOTS__;
-    for (const c of S.cast) { try { c.dispose(); } catch { /* ignore */ } }
-    S.cast = [];
-    const cols = 4, rows = 2;
-    roles.forEach((kind, i) => {
-      const r = Math.floor(i / cols), c = i % cols;
-      const x = (c - (cols - 1) / 2) * 1.15;
-      const z = (r - (rows - 1) / 2) * 1.55;
-      const opts = { kind, name: `cast_${kind}` };
-      if (kind === 'daughter' || kind === 'courtier') opts.female = true;
-      const ch = S.M.createCharacter(S.scene, opts);
-      ch.root.parent = null;
-      ch.setPosition(S.base.x + x, S.base.y, S.base.z + z);
-      ch.setRotation(0);
-      S.cast.push(ch);
-    });
-    S.cam.target = new S.B.Vector3(S.base.x, S.base.y + 0.98, S.base.z);
-    S.cam.alpha = Math.PI / 2 - 0.34;
-    S.cam.beta = 1.27;
-    S.cam.radius = 6.5;
-    S.cam.fov = 0.78;
-    for (let i = 0; i < 12; i++) { for (const c of S.cast) c.update(1 / 30, 0, 0); S.g.scene.render(); }
-  }, castRoles);
-  await renderShot(path.join(OUT, 'gauntlet-char-cast.png'), { wait: 160 });
+  // ---- Cast lineups showing the broader role table ----
+  async function shootCast(key, roles, { cols, camera }) {
+    await page.evaluate(async ({ key, roles, cols, camera }) => {
+      const S = window.__CHAR_SHOTS__;
+      for (const c of S.cast) { try { c.dispose(); } catch { /* ignore */ } }
+      S.cast = [];
+      const rows = Math.ceil(roles.length / cols);
+      roles.forEach((kind, i) => {
+        const r = Math.floor(i / cols), c = i % cols;
+        const x = (c - (cols - 1) / 2) * camera.dx;
+        const z = (r - (rows - 1) / 2) * camera.dz;
+        const opts = { kind, name: `cast_${key}_${kind}` };
+        if (kind === 'daughter' || kind === 'courtier') opts.female = true;
+        const ch = S.M.createCharacter(S.scene, opts);
+        ch.root.parent = null;
+        ch.setPosition(S.base.x + x, S.base.y, S.base.z + z);
+        ch.setRotation(0);
+        S.cast.push(ch);
+      });
+      S.cam.target = new S.B.Vector3(S.base.x, S.base.y + camera.ty, S.base.z);
+      S.cam.alpha = camera.alpha;
+      S.cam.beta = camera.beta;
+      S.cam.radius = camera.radius;
+      S.cam.fov = camera.fov;
+      for (let i = 0; i < 12; i++) { for (const c of S.cast) c.update(1 / 30, 0, 0); S.g.scene.render(); }
+    }, { key, roles, cols, camera });
+    await renderShot(path.join(OUT, `gauntlet-char-${key}.png`), { wait: 160 });
+  }
+  await shootCast('cast', ['captain', 'governor', 'guard', 'soldier', 'sailor', 'merchant', 'priest', 'native', 'scoundrel', 'beggar', 'daughter', 'courtier'], {
+    cols: 6,
+    camera: { dx: 0.9, dz: 2.1, ty: 0.95, alpha: Math.PI / 2 - 0.12, beta: 0.98, radius: 7.4, fov: 0.72 },
+  });
+  await shootCast('cast-trades', ['blacksmith', 'carpenter', 'shipwright', 'tavern', 'vendor', 'musician', 'child', 'refugee'], {
+    cols: 4,
+    camera: { dx: 1.0, dz: 2.0, ty: 0.92, alpha: Math.PI / 2 - 0.14, beta: 0.98, radius: 7.1, fov: 0.72 },
+  });
 
   // ---- Live town shot at Tortuga with the third-person captain and crowd ----
   await page.evaluate(async () => {
