@@ -214,6 +214,74 @@ def build_recipe(src, recipe_name, recipe, out_recipe_dir):
           f'bin {(dst.with_suffix(".bin")).stat().st_size} bytes')
 
 
+def build_fp_arm(src, out_acc_dir):
+    """Rigid first-person view-model forearm from native Ranger arms/bracer."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    join_objs = []
+    for part in ('Male_Ranger_Arms', 'Male_Ranger_Arms_Bracer'):
+        objs = import_gltf(src / OUTFIT_PARTS / f'{part}.gltf')
+        arm = next(o for o in objs if o.type == 'ARMATURE')
+        meshes = [o for o in objs if o.type == 'MESH' and o.parent == arm]
+        for m in meshes:
+            # Keep the right arm (native model -X side), forearm through glove.
+            bm = bmesh.new()
+            bm.from_mesh(m.data)
+            bm.verts.ensure_lookup_table()
+            to_del = [v for v in bm.verts if v.co.x > -0.54]
+            bmesh.ops.delete(bm, geom=to_del, context='VERTS')
+            bm.to_mesh(m.data)
+            bm.free()
+            m.data.update()
+            join_objs.append(m)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in join_objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = join_objs[0]
+    bpy.ops.object.join()
+    mesh = bpy.context.view_layer.objects.active
+    for mod in list(mesh.modifiers):
+        if mod.type == 'ARMATURE':
+            mesh.modifiers.remove(mod)
+    for vg in list(mesh.vertex_groups):
+        mesh.vertex_groups.remove(vg)
+    mesh.parent = None
+    clean_mesh_attributes(mesh)
+    unify_materials(mesh)
+    mesh.name = 'fp_arm'
+    mesh.data.name = 'fp_arm_mesh'
+    # Canonical camera-local frame: hand centred at (0, 0, +0.12) in glTF,
+    # forearm/elbow extending back toward -Z so existing FP arm transforms work.
+    hand_pts = [v.co.copy() for v in mesh.data.vertices if v.co.x < -0.72]
+    if not hand_pts:
+        hand_pts = [v.co.copy() for v in mesh.data.vertices]
+    hx = sum(p.x for p in hand_pts) / len(hand_pts)
+    hy = sum(p.y for p in hand_pts) / len(hand_pts)
+    hz = sum(p.z for p in hand_pts) / len(hand_pts)
+    for v in mesh.data.vertices:
+        x, y, z = v.co
+        rx = -y + hy
+        ry = x - hx - 0.12
+        rz = z - hz
+        # Blender -> glTF: x_g = x_b, y_g = z_b, z_g = -y_b
+        v.co = (rx, ry, rz)
+    mesh.data.update()
+    for o in list(bpy.data.objects):
+        if o is not mesh:
+            bpy.data.objects.remove(o, do_unlink=True)
+    bpy.context.view_layer.objects.active = mesh
+    mesh.select_set(True)
+    out_acc_dir.mkdir(parents=True, exist_ok=True)
+    dst = out_acc_dir / 'fp_arm.glb'
+    bpy.ops.export_scene.gltf(
+        filepath=str(dst), export_format='GLB', use_selection=True,
+        export_animations=False, export_skins=False, export_morph=False,
+        export_apply=False, export_yup=True, export_image_format='NONE',
+        export_materials='EXPORT', export_texcoords=True, export_normals=True,
+        export_tangents=False, export_vertex_color='NONE', export_attributes=False,
+    )
+    print(f'[fp] {dst.name}: {dst.stat().st_size} bytes, {len(mesh.data.vertices)} verts')
+
+
 def build_hair(src, styles, out_acc_dir):
     out_acc_dir.mkdir(parents=True, exist_ok=True)
     for gender in ('male', 'female'):
@@ -274,6 +342,7 @@ def main():
     for name, recipe in styles['recipes'].items():
         build_recipe(src, name, recipe, out_recipe_dir)
     build_hair(src, styles, out_acc_dir)
+    build_fp_arm(src, out_acc_dir)
     print('[build] done')
 
 

@@ -9,7 +9,7 @@ import {
 } from '@babylonjs/core';
 import { Mat } from './materials.js';
 import {
-  assetsLoaded, getOutfitContainer, instantiateOutfit, instantiateHair, retargetClip, getLibraryClip, libraryClipNames,
+  assetsLoaded, getOutfitContainer, instantiateOutfit, instantiateHair, instantiateFpArm, retargetClip, getLibraryClip, libraryClipNames,
 } from './assets.js';
 import charStyles from '../data/character_styles.json';
 import { buildWeaponMesh } from './weapons.js';
@@ -764,24 +764,30 @@ export function createCrowd(scene, { count = 8, center = new Vector3(0, 0, 0), r
 export function createFirstPersonRig(scene, camera, { name = 'fp', weaponId = 'cutlass', coatColor = '#23406a', trimColor = '#e6bd55' } = {}) {
   const root = new TransformNode(`fpRig_${name}`, scene);
   root.parent = camera;
-  const sleeveMat = mat(scene, `fpSleeve_${coatColor}`, coatColor, 0.1);
-  const cuffMat = mat(scene, `fpCuff_${trimColor}`, trimColor, 0.35);
-  const skinMat = mat(scene, 'fpSkin', '#c98f6a', 0.15);
-  const gloveMat = mat(scene, 'fpGlove', '#3a2518', 0.08);
   let weaponNode = null, leftArm = null, rightArm = null, itemId = null;
   let sway = 0, bob = 0, recoil = 0, swing = 0, reloadT = 0, reloadMax = 1.4, kickT = 0;
 
-  function buildArm(side, { long = false } = {}) {
+  const FP_HAND_Z = 0.12;
+  function placeArm(arm, target, rot, scale) {
+    if (!arm) return;
+    arm.scaling.setAll(scale);
+    arm.rotation.set(rot[0], rot[1], rot[2]);
+    const m = Matrix.RotationYawPitchRoll(rot[1], rot[0], rot[2]);
+    const off = Vector3.TransformNormal(new Vector3(0, 0, FP_HAND_Z * scale), m);
+    arm.position.set(target[0] - off.x, target[1] - off.y, target[2] - off.z);
+    arm.metadata = { ...(arm.metadata || {}), baseY: arm.position.y };
+  }
+  function buildArm(side) {
+    // Native Quaternius Ranger sleeve/bracer/glove forearm (rigid view-model).
     const arm = new TransformNode(`fpArm_${side}`, scene);
     arm.parent = root;
-    const a = MeshBuilder.CreateBox(`fpSleeve_${side}`, { width: 0.095, height: 0.095, depth: 0.38 }, scene);
-    a.material = sleeveMat; a.parent = arm; a.position.set(0, -0.04, -0.16);
-    const cuff = MeshBuilder.CreateBox(`fpCuff_${side}`, { width: 0.105, height: 0.105, depth: 0.08 }, scene);
-    cuff.material = cuffMat; cuff.parent = arm; cuff.position.set(0, -0.02, 0.05);
-    const hand = MeshBuilder.CreateSphere(`fpHand_${side}`, { diameter: 0.095, segments: 8 }, scene);
-    hand.material = gloveMat; hand.parent = arm; hand.position.set(0, 0.0, 0.1); hand.scaling.set(0.9, 0.8, 1.1);
-    const thumb = MeshBuilder.CreateBox(`fpThumb_${side}`, { width: 0.034, height: 0.035, depth: 0.07 }, scene);
-    thumb.material = gloveMat; thumb.parent = arm; thumb.position.set(side === 'r' ? -0.035 : 0.035, 0.025, 0.13); thumb.rotation.y = side === 'r' ? 0.5 : -0.5;
+    const native = instantiateFpArm(scene, { name: `${name}_${side}` });
+    if (native) {
+      native.root.parent = arm;
+      native.root.position.set(0, 0, 0);
+      native.root.rotation.set(0, 0, 0);
+      native.root.scaling.setAll(1);
+    }
     return arm;
   }
 
@@ -804,13 +810,9 @@ export function createFirstPersonRig(scene, camera, { name = 'fp', weaponId = 'c
       baseRot = [0.02, -0.04, 0.0];
       w.position.set(...basePos); w.rotation.set(...baseRot);
       rightArm = buildArm('r');
-      rightArm.scaling.setAll(0.86);
-      rightArm.position.set(basePos[0] - 0.015, basePos[1] - 0.035, basePos[2] - 0.04);
-      rightArm.rotation.set(-0.12, 0.1, -0.12);
+      placeArm(rightArm, [basePos[0] - 0.015, basePos[1] - 0.015, basePos[2] - 0.02], [-0.28, 0.16, -0.34], 0.58);
       leftArm = buildArm('l');
-      leftArm.scaling.setAll(0.86);
-      leftArm.position.set(basePos[0] - (isLong ? 0.04 : 0.05), basePos[1] - 0.07, basePos[2] + (isLong ? 0.2 : 0.08));
-      leftArm.rotation.set(-0.1, isLong ? 0.32 : 0.52, isLong ? 0.26 : 0.5);
+      placeArm(leftArm, [basePos[0] - (isLong ? 0.035 : 0.04), basePos[1] - 0.035, basePos[2] + (isLong ? 0.17 : 0.07)], [-0.15, isLong ? 0.35 : 0.5, isLong ? 0.25 : 0.42], 0.55);
     } else {
       // Sword held low in the right hand, blade rising diagonally across the view.
       const scale = itemId === 'boarding_axe' ? 0.62 : itemId === 'rapier' || itemId === 'smallsword' || itemId === 'balanced_sword' ? 0.53 : 0.58;
@@ -819,9 +821,7 @@ export function createFirstPersonRig(scene, camera, { name = 'fp', weaponId = 'c
       baseRot = itemId === 'boarding_axe' ? [-0.48, -0.22, 0.3] : [-0.62, -0.26, 0.34];
       w.position.set(...basePos); w.rotation.set(...baseRot);
       rightArm = buildArm('r');
-      rightArm.scaling.setAll(0.86);
-      rightArm.position.set(basePos[0] - 0.01, basePos[1] - 0.02, basePos[2] - 0.04);
-      rightArm.rotation.set(-0.22, 0.14, -0.38);
+      placeArm(rightArm, [basePos[0] - 0.02, basePos[1] + 0.01, basePos[2] - 0.01], [-0.35, 0.20, -0.55], 0.62);
     }
     root.metadata = { itemId, long: isLong, sword: !isGun, basePos, baseRot };
     return w;
@@ -866,7 +866,7 @@ export function createFirstPersonRig(scene, camera, { name = 'fp', weaponId = 'c
           w.rotation.x = br[0] + recoil * 0.3 - reloadPhase * 0.48 + Math.sin(sway * 1.2) * 0.008;
           w.rotation.y = br[1] + aimShift * 0.04;
           w.rotation.z = reloadPhase * 0.6 + kickT * 0.2;
-          if (rightArm) rightArm.position.y = bp[1] - 0.035 - reloadPhase * 0.1 + breathe * 0.6;
+          if (rightArm) rightArm.position.y = (rightArm.metadata?.baseY ?? (bp[1] - 0.035)) - reloadPhase * 0.1 + breathe * 0.6;
         }
       }
     },

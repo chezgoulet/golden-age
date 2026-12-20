@@ -222,6 +222,19 @@ describe('native Quaternius character outfits', () => {
       expect(charStyles.hairStyles.female[roleConfig(kind, true).hair], `${kind} female hair`).toBeTruthy();
       expect(charStyles.hairStyles.male[roleConfig(kind, false).hair], `${kind} male hair`).toBeTruthy();
     }
+    // First-person view-model forearm is the native Ranger sleeve/bracer/glove.
+    const fpFile = path.join(CHAR_ROOT, 'accessories', 'fp_arm.glb');
+    expect(fs.existsSync(fpFile)).toBe(true);
+    const fp = gltfJson(fpFile);
+    expect(fp.skins?.length || 0).toBe(0);
+    expect(fp.meshes?.length).toBe(1);
+    const fprim = fp.meshes[0].primitives[0];
+    expect(fp.materials[fprim.material].name).toBe('MI_Ranger');
+    expect(fprim.attributes.JOINTS_0).toBeUndefined();
+    const fa = fp.accessors[fprim.attributes.POSITION];
+    expect(fa.min[2]).toBeGreaterThan(-0.4);
+    expect(fa.max[2]).toBeLessThan(0.4);
+    expect(Math.abs(fa.min[0])).toBeLessThan(0.3);
   });
 });
 

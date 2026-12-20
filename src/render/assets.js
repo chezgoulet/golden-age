@@ -72,6 +72,7 @@ const lib = {
   loadingPromise: null,
   outfits: new Map(),
   hair: new Map(),
+  fpArm: null,
   textures: new WeakMap(),
   models: new Map(),
   clips: new Map(),          // clip name -> AnimationGroup (library master)
@@ -120,8 +121,9 @@ export async function loadQuaterniusAssets(scene, { onProgress = null } = {}) {
     for (const h of HAIR_ASSETS) {
       jobs.push(loadHair(scene, h).catch((err) => { lib.failures.push(`${h.key}: ${err.message}`); }));
     }
+    jobs.push(loadFpArm(scene).catch((err) => { lib.failures.push(`fp_arm: ${err.message}`); }));
     let done = 0;
-    const total = ANIMS.length + OUTFITS.length + HAIR_ASSETS.length;
+    const total = ANIMS.length + OUTFITS.length + HAIR_ASSETS.length + 1;
     await Promise.all(jobs.map((p) => p.then(() => { done++; report(0.15 + 0.55 * (done / total), 'Rigging characters…'); })));
     // Environment models load in parallel; a single missing prop should never stop the game.
     const keys = Object.keys(MODEL_CATALOG);
@@ -198,6 +200,10 @@ async function loadOutfit(scene, name) {
 async function loadHair(scene, { key }) {
   const container = await LoadAssetContainerAsync(`${ROOT}characters/accessories/${key}.glb`, scene, { pluginExtension: '.glb' });
   lib.hair.set(key, container);
+}
+
+async function loadFpArm(scene) {
+  lib.fpArm = await LoadAssetContainerAsync(`${ROOT}characters/accessories/fp_arm.glb`, scene, { pluginExtension: '.glb' });
 }
 
 async function loadModel(scene, key) {
@@ -374,6 +380,33 @@ export function instantiateHair(scene, gender, style, { name = 'hair' } = {}) {
   return { root, meshes, materials, inst };
 }
 
+// Instantiate the rigid native Quaternius first-person forearm/bracer/hand.
+export function instantiateFpArm(scene, { name = 'fpArm' } = {}) {
+  const container = lib.fpArm;
+  if (!container) return null;
+  const inst = container.instantiateModelsToScene((n) => `${name}_${n}`, true, { doNotInstantiate: false });
+  const root = new TransformNode(`fp_arm_${name}`, scene);
+  for (const rn of inst.rootNodes || []) {
+    rn.parent = root;
+    rn.position.setAll?.(0);
+    rn.rotation?.set?.(0, 0, 0);
+    rn.scaling?.setAll?.(1);
+  }
+  const meshes = [];
+  const materials = new Set();
+  for (const rn of inst.rootNodes || []) {
+    if (rn.getTotalVertices?.()) meshes.push(rn);
+    for (const m of rn.getChildMeshes?.() || []) if (m.getTotalVertices?.()) meshes.push(m);
+  }
+  for (const m of meshes) {
+    m.isPickable = false;
+    m.receiveShadows = true;
+    if (m.material) materials.add(m.material);
+  }
+  applyNativeMaterialStyle(materials, { role: 'captain', gender: 'male' });
+  return { root, meshes, materials, inst };
+}
+
 function rn0HasSkeleton(m) { return !!m.skeleton; }
 
 // Instantiate a catalog model, normalised to a target height and ground aligned.
@@ -516,6 +549,8 @@ export function disposeAssetLibrary() {
   lib.outfits.clear();
   for (const c of lib.hair.values()) { try { c.dispose(); } catch { /* ignore */ } }
   lib.hair.clear();
+  try { lib.fpArm?.dispose(); } catch { /* ignore */ }
+  lib.fpArm = null;
   lib.textures = new WeakMap();
   for (const c of lib.models.values()) { try { c.dispose(); } catch { /* ignore */ } }
   lib.models.clear();
