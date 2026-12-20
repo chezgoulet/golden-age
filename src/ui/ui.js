@@ -11,6 +11,7 @@ import { repairCost, damageReport, SHOT_TYPES } from '../sim/combat.js';
 import { questSummary } from '../sim/quests.js';
 import { HALL_OF_FAME, hallOfFame } from '../sim/player.js';
 import { knownMaps } from '../sim/treasure.js';
+import { weaponStockFor, weaponSummaryText, weaponLoadout, RARITY_LABEL, slotForItem, allWeapons } from '../sim/weapons.js';
 
 const $ = (sel) => document.querySelector(sel);
 const el = (tag, cls, html) => {
@@ -163,7 +164,13 @@ export class UI {
       $('#sail-needle').style.transform = `rotate(${pos.deg - 180}deg)`;
     }
     const q = world.quests?.active?.[0];
-    this.setObjective(q ? `<div class="obj-title">Current Commission</div><div>${esc(q.title)}</div><div class="obj-sub">${esc(q.objective)}</div>` : '');
+    if (mode === 'port' && extras.onFoot) {
+      const f = extras.onFoot;
+      const weapon = f.drawn === 'sword' ? `${f.swordName} drawn` : f.drawn === 'firearm' ? `${f.firearmName} (${f.ammo} shot${f.ammo === 1 ? '' : 's'}${f.reload > 0 ? ', reloading' : ''})` : 'Blade sheathed · Q sword · F firearm';
+      this.setObjective(`<div class="obj-title">${f.view === 'first' ? 'First person' : 'Third person'} · ${esc(f.portLabel)}</div><div>${esc(weapon)}</div><div class="obj-sub">${esc(f.townLine || '')}</div>`);
+    } else {
+      this.setObjective(q ? `<div class="obj-title">Current Commission</div><div>${esc(q.title)}</div><div class="obj-sub">${esc(q.objective)}</div>` : '');
+    }
     this.drawMinimap(world, extras);
     if (mode === 'battle') $('#shot-selector').classList.remove('hidden');
     else $('#shot-selector').classList.add('hidden');
@@ -369,8 +376,10 @@ export class UI {
         <section>
           <h3>On foot &amp; ashore</h3>
           <ul class="controls-list">
-            <li><span><kbd>WASD</kbd> / arrows · <kbd>Shift</kbd></span><span>Walk · run</span></li>
-            <li><span>Mouse drag</span><span>Look around in port</span></li>
+            <li><span><kbd>WASD</kbd> / arrows · <kbd>Shift</kbd></span><span>Walk · run (camera-relative on foot)</span></li>
+            <li><span><kbd>V</kbd></span><span>Toggle third-person orbit / first-person captain view</span></li>
+            <li><span>Mouse drag</span><span>Look around in port (orbit camera collides with buildings)</span></li>
+            <li><span><kbd>Q</kbd> · <kbd>Space</kbd> · <kbd>F</kbd> · <kbd>R</kbd></span><span>Draw sword / firearm · strike or shoot · shoot firearm · reload firearm</span></li>
             <li><span><kbd>E</kbd></span><span>Talk / trade / enter / dig / takedown / free prisoner</span></li>
             <li><span>Stealth</span><span><kbd>Ctrl</kbd> / <kbd>C</kbd> crouch · <kbd>E</kbd> takedown / free prisoner · reach your boat, then <kbd>E</kbd> to leave</span></li>
             <li><span>Land battle</span><span><kbd>1</kbd>–<kbd>4</kbd> select squad · click ground to move · <kbd>Ctrl</kbd> / <kbd>C</kbd> hold · <kbd>Shift</kbd> charge · <kbd>E</kbd> bombard</span></li>
@@ -381,7 +390,7 @@ export class UI {
           <h3>Mouse</h3>
           <ul class="controls-list">
             <li><span>Menus</span><span>Click any menu or panel button</span></li>
-            <li><span>Port</span><span>Hold and drag on the game view to turn the camera</span></li>
+            <li><span>Port</span><span>Hold and drag on the game view to orbit the camera; click to capture the mouse for first-person look</span></li>
             <li><span>Land battles</span><span>Click the ground to move the selected squad</span></li>
           </ul>
         </section>
@@ -463,8 +472,20 @@ export class UI {
     const dmg = damageReport(world.ship);
     const upgrades = ITEMS.filter((i) => i.type === 'upgrade' && !(world.ship.upgrades || []).includes(i.id));
     const ships = availabilityForShipyard(world, port).slice(0, 12);
+    const stock = weaponStockFor(port, world);
+    const loadout = weaponLoadout(world.player);
+    const weaponCard = (w) => {
+      const slot = w.slot === 'firearm' ? 'Firearm' : 'Sword';
+      const can = !w.owned && world.player.gold >= w.price;
+      return `<div class="weapon-card rarity-${w.rarity} ${w.equipped ? 'equipped' : ''}" data-weapon="${w.id}" data-family="${esc(w.family || '')}" data-slot="${w.slot}">
+        <div class="weapon-head"><strong>${esc(w.name)}</strong><span class="weapon-rarity">${RARITY_LABEL[w.rarity] || w.rarity} · ${slot}</span></div>
+        <p class="weapon-desc">${esc(w.desc || '')}</p>
+        <div class="weapon-stats">${esc(weaponSummaryText(w))}</div>
+        <div class="weapon-foot">${w.owned ? (w.equipped ? '<span class="slot-badge equipped-badge">Equipped</span>' : `<button class="btn small" data-action="equip-item" data-value="${w.id}">Equip</button>`) : `<button class="btn small ${can ? 'primary' : ''}" data-action="buy-weapon" data-value="${w.id}" ${can ? '' : 'disabled'}>Buy · ${fmt(w.price)}g</button>`}</div>
+      </div>`;
+    };
     return this.showScreen(`
-      ${this.panelHeader(`${port.name} Shipwright`, `${cls.name} · hull ${dmg.hullPct}% · sails ${dmg.sailsPct}%`)}
+      ${this.panelHeader(`${port.name} Shipwright & Armoury`, `${cls.name} · hull ${dmg.hullPct}% · sails ${dmg.sailsPct}% · ${esc(loadout.sword.name)} / ${esc(loadout.firearm.name)}`)}
       <div class="yard-grid">
         <div class="yard-col">
           <h3>Repairs</h3>
@@ -481,7 +502,9 @@ export class UI {
           </div>
         </div>
       </div>
-      ${this.actions([{ action: 'close-panel', label: 'Done' }])}`, { id: 'shipyard', className: 'yard-screen', closeable: true });
+      <h3 class="armoury-title">Armoury — Period Swords &amp; Firearms <span class="muted">(${stock.length} pieces offered · port wealth ${port.wealth} · ${esc(port.owner)})</span></h3>
+      <div class="armoury-grid" id="armoury-grid">${stock.length ? stock.map(weaponCard).join('') : '<p class="muted">The armoury is shuttered here. Try a proper port.</p>'}</div>
+      ${this.actions([{ action: 'close-panel', label: 'Done' }])}`, { id: 'shipyard', className: 'yard-screen armoury-screen', closeable: true });
   }
 
   governorPanel(game, world, port) {
@@ -704,11 +727,20 @@ export class UI {
 
   holdHTML(world) {
     const p = world.player;
-    const items = Object.entries(p.items);
+    const items = Object.entries(p.items || {});
+    const weapons = items.filter(([id]) => ITEM_BY_ID.get(id)?.type === 'weapon' && slotForItem(id));
+    const otherItems = items.filter(([id]) => !weapons.some(([w]) => w === id));
+    const loadout = weaponLoadout(p);
+    const weaponRows = (slot) => weapons.filter(([id]) => slotForItem(id) === slot).map(([id]) => {
+      const it = ITEM_BY_ID.get(id);
+      const on = p.equipped?.[slot] === id;
+      return `<div class="loadout-row ${on ? 'equipped' : ''}"><div><strong>${esc(it.name)}</strong><span>${esc(weaponSummaryText(it))}</span></div><button class="btn small ${on ? 'primary' : ''}" data-action="equip-item" data-value="${id}" ${on ? 'disabled' : ''}>${on ? 'Equipped' : 'Equip'}</button></div>`;
+    }).join('') || '<p class="muted">No piece of this kind.</p>';
     return `<div class="hold-grid">
       <div><h3>Gold</h3><p>${fmt(p.gold)}</p><h3>Cargo</h3>${Object.entries(world.ship?.cargo || {}).map(([id, q]) => `<p>${esc(GOODS.find((g) => g.id === id)?.name || id)} × ${q}</p>`).join('') || '<p class="muted">Empty hold.</p>'}</div>
-      <div><h3>Items</h3>${items.map(([id, q]) => `<p>${esc(ITEM_BY_ID.get(id)?.name || id)} ${q > 1 ? `× ${q}` : ''}</p>`).join('') || '<p class="muted">Nothing but a sword and a bad reputation.</p>'}
-      ${items.some(([id]) => ITEM_BY_ID.get(id)?.type === 'weapon') ? '<h3>Equip</h3>' + items.filter(([id]) => ITEM_BY_ID.get(id)?.type === 'weapon').map(([id]) => `<button class="btn small" data-action="equip-item" data-value="${id}">${esc(ITEM_BY_ID.get(id).name)}</button>`).join(' ') : ''}</div>
+      <div><h3>Arms</h3><div class="loadout-summary"><span class="slot-badge">Sword</span> ${esc(loadout.sword.name)}<br/><span class="slot-badge">Firearm</span> ${esc(loadout.firearm.name)}</div>
+      <h4>Swords</h4>${weaponRows('sword')}<h4>Firearms</h4>${weaponRows('firearm')}
+      <h3>Other Items</h3>${otherItems.map(([id, q]) => `<p>${esc(ITEM_BY_ID.get(id)?.name || id)} ${q > 1 ? `× ${q}` : ''}</p>`).join('') || '<p class="muted">Nothing else but a bad reputation.</p>'}</div>
       <div><h3>Ship</h3><p>${esc(world.ship?.name || '')}</p><p>${SHIP_BY_ID.get(world.ship?.classId)?.name}</p>
       <h3>Upgrades</h3>${(world.ship?.upgrades || []).map((u) => `<p>${esc(ITEM_BY_ID.get(u)?.name || u)}</p>`).join('') || '<p class="muted">None fitted.</p>'}
       <h3>Specialists</h3>${Object.keys(world.ship?.specialists || {}).map((s) => `<p>${esc(SPECIALIST_BY_ID.get(s)?.name || s)}</p>`).join('') || '<p class="muted">None aboard.</p>'}</div>

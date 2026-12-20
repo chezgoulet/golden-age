@@ -4,15 +4,19 @@
 // land battle, treasure digging, lost cities, retirement and dynasty).
 import {
   Vector3, Matrix, Plane, Color3, MeshBuilder, StandardMaterial, Ray,
-  ParticleSystem, DynamicTexture, Color4, TransformNode,
+  ParticleSystem, DynamicTexture, Color4, TransformNode, PointLight,
 } from '@babylonjs/core';
 import { Mat } from '../render/materials.js';
 import { createRenderer, QualityController } from '../render/scene.js';
 import { FFTOcean } from '../render/ocean.js';
 import { SkySystem } from '../render/sky.js';
 import { buildShipMesh, ShipBody, pointOfSail } from '../render/ship.js';
-import { buildPortVisuals, buildDistantIsland, generateTownLayout, islandHeightAt } from '../render/port.js';
-import { createCharacter, prewarmCharacters } from '../render/character.js';
+import { buildPortVisuals, buildDistantIsland, generateTownLayout, islandHeightAt, walkHeightAt } from '../render/port.js';
+import { createOceanWildlife } from '../render/fauna.js';
+import { createCharacter, createFirstPersonRig, prewarmCharacters } from '../render/character.js';
+import { loadQuaterniusAssets, assetStats, getAssetLib } from '../render/assets.js';
+import { weaponLoadout, effectiveLoadout, buyWeapon, equipWeapon, weaponStockFor, rollWeaponDiscovery, slotForItem, allWeapons } from '../sim/weapons.js';
+import { townProfile, townMoodLine } from '../sim/towns.js';
 import { createTownGI, createGodRays } from '../render/gi.js';
 import { buildBallroom, buildRuinScene, buildDigSite, buildSimpleShip } from './scenes.js';
 import { Input, DEFAULT_BINDINGS } from '../core/input.js';
@@ -69,6 +73,14 @@ export class Game {
     this.allowEscapeClose = true;
     this._panelReturn = null;
     this.frame = 0;
+    // On-foot adventure state: third/first-person view, first-person arms rig,
+    // drawn weapon and delayed reload/muzzle effects.
+    this.portView = 'third';
+    this.fpRig = null;
+    this.charHeading = Math.PI;
+    this.cameraCollision = null;
+    this.portCombat = { drawn: 'none', ammo: 1, reload: 0, reloadMax: 1, cooldown: 0, combo: 0, log: [], lastShot: null };
+    this._muzzleFx = [];
   }
 
   async init() {
@@ -78,6 +90,28 @@ export class Game {
     this.ocean = new FFTOcean(this.scene, { quality: this.renderer.quality });
     this.sky = new SkySystem(this.scene, { renderer: this.renderer });
     this.godRays = createGodRays(this.scene, this.camera, this.renderer.engine);
+    // Quaternius CC0 library: rigged outfits, Universal Animation clips and the
+    // selected flora/fauna/prop models. Boot waits for it so the first frame
+    // of the title/game never pops between primitive and rigged characters.
+    try {
+      this.assets = await loadQuaterniusAssets(this.scene, {
+        onProgress: (pct, label) => {
+          const fill = document.getElementById('loading-fill');
+          if (fill) fill.style.width = `${Math.round(pct * 100)}%`;
+          const txt = document.getElementById('loading-text');
+          if (txt && label) txt.textContent = label;
+        },
+      });
+    } catch (err) {
+      console.warn('[assets] Quaternius library failed, using procedural fallback:', err?.message || err);
+      this.assets = null;
+    }
+    try {
+      this.fpRig = createFirstPersonRig(this.scene, this.camera, { name: 'captain', weaponId: 'cutlass', coatColor: '#23406a', trimColor: '#e6bd55' });
+      this.fpRig.setEnabled(false);
+    } catch (err) { console.warn('[fp] first-person rig unavailable', err?.message || err); this.fpRig = null; }
+    // Open-sea escort fauna (dolphins, mantas, shark, gulls, whale).
+    try { this.wildlife = createOceanWildlife(this.scene, this.ocean, { quality: this.renderer.quality }); } catch (err) { console.warn('[fauna] sea escort unavailable', err?.message || err); this.wildlife = null; }
     this.input = new Input(this.canvas);
     this.input.sensitivity = this.settings.data.sensitivity;
     this.input.load({ bindings: this.settings.data.bindings, sensitivity: this.settings.data.sensitivity });
@@ -218,11 +252,15 @@ export class Game {
     for (const pv of this.portVisuals.values()) { pv.gi?.dispose(); pv.dispose(); }
     this.portVisuals.clear();
     // Dispose old scene content except ocean/sky.
-    for (const key of [...this.aiVisuals.keys()]) { this.aiVisuals.get(key).root.dispose(false, true); this.aiVisuals.delete(key); }
+    for (const key of [...this.aiVisuals.keys()]) { this.aiVisuals.get(key).dispose?.(); this.aiVisuals.delete(key); }
     for (const key of [...this.islandVisuals.keys()]) { this.islandVisuals.get(key).dispose(); this.islandVisuals.delete(key); }
     if (this.portVisual) { this.portVisual.dispose(); this.portVisual = null; }
     if (this.playerVisual) { this.playerVisual.dispose(); this.playerVisual = null; }
     if (this.playerChar) { this.playerChar.dispose(); this.playerChar = null; }
+    this.fpRig?.setEnabled(false);
+    this._clearMuzzleFx();
+    this.portView = 'third';
+    this.portCombat = { drawn: 'none', ammo: 1, reload: 0, reloadMax: 1, cooldown: 0, combo: 0, log: [], lastShot: null };
     this.clearSetPiece();
   }
 
@@ -245,20 +283,38 @@ export class Game {
   }
 
   getPortVisual(port, { full = false } = {}) {
+    const profile = townProfile(port, this.world);
+    const sig = `${profile.owner}|${profile.wealth}|${profile.defense}|${profile.atWar ? 'w' : 'p'}|${profile.blockade ? 'b' : 'o'}|${Math.round(profile.unrest * 5)}|${profile.isHaven ? 'h' : ''}`;
     let pv = this.portVisuals.get(port.id);
+    if (pv && pv.profileSignature !== sig) {
+      // The simulation changed the town (conquest, wealth, war, blockade):
+      // rebuild its people, lighting, stalls and dressing so the change shows.
+      if (this.portVisual === pv) { this.portVisual = null; this.disposePortGI(); }
+      if (this.portGI === pv.gi) this.portGI = null;
+      pv.gi?.dispose();
+      pv.dispose();
+      this.portVisuals.delete(port.id);
+      pv = null;
+    }
     if (pv) return pv;
-    pv = buildPortVisuals(this.scene, port, { quality: this.renderer.quality, deferPeople: !full });
+    pv = buildPortVisuals(this.scene, port, { quality: this.renderer.quality, deferPeople: !full, profile });
     pv.root.position.set(portPosition(port).x, 0, portPosition(port).z);
-    pv.root.setEnabled(full);
+    // Built visible only when the captain actually goes ashore; prebuilt ports
+    // stay hidden so overlapping islands never double-render.
+    pv.root.setEnabled(false);
     this.portVisuals.set(port.id, pv);
     // Keep at most two towns in memory.
     if (this.portVisuals.size > 2) {
-      const oldest = this.portVisuals.keys().next().value;
-      const old = this.portVisuals.get(oldest);
-      if (this.portGI === old.gi) this.portGI = null;
-      old.gi?.dispose();
-      old.dispose();
-      this.portVisuals.delete(oldest);
+      // Evict the oldest cached town, but never the one currently being explored.
+      for (const oldest of [...this.portVisuals.keys()]) {
+        if (this.portVisuals.size <= 2) break;
+        if (oldest === port.id || this.portVisuals.get(oldest) === this.portVisual) continue;
+        const old = this.portVisuals.get(oldest);
+        if (this.portGI === old.gi) this.portGI = null;
+        old.gi?.dispose();
+        old.dispose();
+        this.portVisuals.delete(oldest);
+      }
     }
     return pv;
   }
@@ -279,7 +335,7 @@ export class Game {
 
   ensurePlayerVisual() {
     if (this.playerVisual) this.playerVisual.dispose();
-    this.playerVisual = buildShipMesh(this.scene, this.world.ship.classId, { nation: this.world.player.nation, nameKey: 'player' });
+    this.playerVisual = buildShipMesh(this.scene, this.world.ship.classId, { nation: this.world.player.nation, nameKey: 'player', quality: this.renderer.quality });
     this.playerVisual.root.position.set(this.body.x, this.body.y, this.body.z);
   }
 
@@ -335,6 +391,10 @@ export class Game {
     if (!paused) this.updateAI(dt, paused);
     this.updateProjectiles(dt);
     this.updateEnvironmentVisuals(dt);
+    if (this.wildlife) {
+      const atSea = ['sail', 'battle'].includes(this.mode) && !!this.body;
+      this.wildlife.update(dt, atSea ? { x: this.body.x, z: this.body.z, heading: this.body.heading, speed: this.body.speed || 0, visible: true } : { visible: false });
+    }
     this.ui.updateHUD(this.world, {
       mode: this.mode,
       extras: {
@@ -344,6 +404,13 @@ export class Game {
         questMarkers: questMarkers(this.world),
         controls: this.controlsHint(),
         tutorial: this._tutorialHtml(),
+        onFoot: this.mode === 'port' && this.world.player ? {
+          view: this.portView, drawn: this.portCombat?.drawn || 'none', ammo: this.portCombat?.ammo ?? 0, reload: this.portCombat?.reload || 0,
+          swordName: effectiveLoadout(this.world.player, this.world.modifiers).sword.name,
+          firearmName: effectiveLoadout(this.world.player, this.world.modifiers).firearm.name,
+          portLabel: this.world.ports[this.world.flags.atPort]?.name || 'Ashore',
+          townLine: this.portVisual?.profile ? `${this.portVisual.profile.wealthTier} ${this.portVisual.profile.owner} ${this.portVisual.profile.isHaven ? 'haven' : this.portVisual.profile.isVillage ? 'village' : 'port'} · ${this.portVisual.profile.dress}${this.portVisual.profile.atWar ? ' · war footing' : ''}` : '',
+        } : null,
       },
     });
     if (this.mode === 'battle' && this.combatTarget) {
@@ -383,7 +450,7 @@ export class Game {
     this.digScene?.dispose(); this.digScene = null;
     this.cityScene?.dispose(); this.cityScene = null;
     if (this.visionCones) { for (const c of this.visionCones) { c.mesh.dispose(); c.mesh.material?.dispose(); } this.visionCones = null; }
-    if (this.landMarkers) { for (const m of this.landMarkers) m.root.dispose(false, true); this.landMarkers = []; }
+    if (this.landMarkers) { for (const m of this.landMarkers) { for (const c of m.characters || []) { try { c.dispose(); } catch { /* ignore */ } } m.root.dispose(false, false); } this.landMarkers = []; }
     this.cleanupDuel?.();
   }
 
@@ -451,7 +518,6 @@ export class Game {
     }
     if (this.dockCandidate) {
       const p = this.dockCandidate;
-      if (!this.portVisuals.has(p.id)) setTimeout(() => { try { const pv = this.getPortVisual(p, { full: true }); if (!pv.gi) setTimeout(() => { if (!pv.gi && !pv.isDisposed) pv.gi = createTownGI(this.scene, pv, { night: this.world.isNight() }); }, 700); } catch (e) { console.warn('[port] prebuild', e); } }, 0);
       const hostile = w.isHostile(p.owner, w.player.nation);
       this.ui.prompt(hostile ? `<b>${p.name}</b> — hostile. <kbd>E</kbd> to sneak in at night · <kbd>X</kbd> attack the town` : `<b>${p.name}</b> · ${p.owner} · wealth ${p.wealth} · <kbd>E</kbd> go ashore`);
       if (this.input.consume('interact')) hostile ? this.startStealth(p.id) : this.enterPort(p.id);
@@ -479,7 +545,7 @@ export class Game {
 
   controlsHint() {
     if (this.mode === 'sail') return '<kbd>R</kbd>/<kbd>F</kbd> raise/lower sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> interact · <kbd>M</kbd> chart · <kbd>L</kbd> log · <kbd>G</kbd> wheel · <kbd>Esc</kbd> pause';
-    if (this.mode === 'port') return '<kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>E</kbd> interact · <kbd>M</kbd> chart · <kbd>L</kbd> log · <kbd>Esc</kbd> pause';
+    if (this.mode === 'port') return '<kbd>WASD</kbd> walk · <kbd>Shift</kbd> run · <kbd>V</kbd> 1st/3rd person · <kbd>Q</kbd> sword · <kbd>F</kbd> shoot · <kbd>Space</kbd> strike/shoot · <kbd>R</kbd> reload · <kbd>E</kbd> interact · <kbd>M</kbd> chart · <kbd>Esc</kbd> pause';
     if (this.mode === 'battle') return '<kbd>1</kbd><kbd>2</kbd><kbd>3</kbd> shot · <kbd>Space</kbd> broadside · <kbd>R</kbd>/<kbd>F</kbd> sails · <kbd>A</kbd>/<kbd>D</kbd> helm · <kbd>E</kbd> board · <kbd>G</kbd> fleet · <kbd>M</kbd> chart · <kbd>Esc</kbd> pause';
     if (this.mode === 'duel') return '<kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>U</kbd><kbd>O</kbd> strike · <kbd>H</kbd> parry · <kbd>N</kbd> feint · <kbd>P</kbd> pistol · <kbd>B</kbd> kick · <kbd>V</kbd> dodge · <kbd>WASD</kbd> guard · <kbd>Esc</kbd> pause';
     if (this.mode === 'dance') return '<kbd>WASD</kbd> in time with the music';
@@ -854,11 +920,12 @@ export class Game {
     this.ui.hideDialogue();
     if (!enemy || !enemy.alive || this.world.entities.every((e) => e.id !== enemy.id)) { this.lastBoardingError = { hasEnemy: !!enemy, alive: enemy?.alive, inWorld: enemy ? this.world.entities.some((e) => e.id === enemy.id) : false, mode: this.mode }; this.ui.toast('There is no ship to board.', 'bad'); return; }
     const w = this.world;
+    const loadout = effectiveLoadout(w.player, w.modifiers);
     const duel = new DuelState({
-      player: { skill: 4 + (w.player.skills.length * 0.3) + (w.modifiers.damage || 0) * 8, stamina: w.modifiers.stamina, pistolShots: w.player.items.brace_pistols ? 2 : 0 },
+      player: { skill: 4 + (w.player.skills.length * 0.3) + (w.modifiers.damage || 0) * 8, stamina: w.modifiers.stamina },
       enemy: { skill: captainSkillFor(enemy), name: `Captain of the ${enemy.name}`, hp: 80 + enemy.crewMax * 0.3 },
       rng: w.rng.next.bind(w.rng), difficulty: w.difficultyData.enemyAccuracy,
-      pistolShots: w.player.items.brace_pistols ? 2 : 0,
+      loadout,
       crateAvailable: true,
     });
     // Crew melee first.
@@ -890,9 +957,15 @@ export class Game {
       const prize = addPrizeToFleet(this.world, { ...enemy, hull: Math.max(1, enemy.hull) });
       this.lastBoarding = { ok: prize.ok, reason: prize.reason, fleet: this.world.fleet.length };
       this.ui.toast(prize.ok ? `Prize taken: ${loot.gold} gold and ${prize.prize?.name || enemy.name} joins your fleet.` : `Prize taken, but she cannot be kept: ${prize.reason}`, 'gold', 8000);
+      const found = rollWeaponDiscovery(this.world, { source: 'boarding', chance: 0.72 });
+      if (found) {
+        this.world.player.weaponsFound = (this.world.player.weaponsFound || 0) + 1;
+        this.lastBoarding.weapon = found.id;
+        this.ui.toast(`Spoils of the deck: ${found.name} (${found.rarity}). Equip it from your logbook.`, 'gold', 8000);
+      }
       notifyQuest(this.world, 'shipDefeated', { entityId: enemy.id });
       this.world.entities = this.world.entities.filter((e) => e.id !== enemy.id);
-      if (this.aiVisuals.has(enemy.id)) { this.aiVisuals.get(enemy.id).root.dispose(false, true); this.aiVisuals.delete(enemy.id); }
+      if (this.aiVisuals.has(enemy.id)) { this.aiVisuals.get(enemy.id).dispose?.(); this.aiVisuals.delete(enemy.id); }
       this.combatTarget = null;
       this.mode = 'sail';
       this.ui.clearModeHud();
@@ -938,16 +1011,17 @@ export class Game {
       const y = this.ocean.sampleHeight(e.x, e.z) - (cls.draft || 1) * 0.1;
       vis.root.position.set(e.x, y, e.z);
       vis.root.rotation.set(Math.sin(now * 0.8 + e.id) * 0.03, e.heading || 0, Math.sin(now * 0.6 + e.id) * 0.04, 'YXZ');
+      vis.update?.(dt, { time: now + e.id, sailState: 2, windDir: this.world.weather.windDir });
       if (vis.sinking) {
         vis.sinkT = (vis.sinkT || 0) + dt;
         vis.root.position.y -= dt * 0.9;
         vis.root.rotation.z += dt * 0.12;
-        if (vis.sinkT > 8) { vis.root.dispose(false, true); this.aiVisuals.delete(e.id); }
+        if (vis.sinkT > 8) { vis.dispose?.(); this.aiVisuals.delete(e.id); }
       }
     }
     for (const [id, vis] of this.aiVisuals) {
       if (!entities.find((e) => e.id === id) && !vis.sinking) {
-        vis.root.dispose(false, true);
+        vis.dispose?.();
         this.aiVisuals.delete(id);
       }
     }
@@ -983,6 +1057,8 @@ export class Game {
     const _t0 = performance.now();
     if (this.portVisual) this.portVisual.root.setEnabled(false);
     const cached = this.portVisuals.has(port.id);
+    const townProf = townProfile(port, w);
+    for (const [pid, pv] of this.portVisuals) if (pid !== port.id) pv.root.setEnabled(false);
     this.portVisual = this.getPortVisual(port, { full: true });
     this.portVisual.root.setEnabled(true);
     const _t1 = performance.now();
@@ -1004,9 +1080,19 @@ export class Game {
     this.charPos = { x: this.landingPoint.x, z: this.landingPoint.z - 6 };
     this.cameraYaw = Math.PI;
     this.cameraPitch = 0.1;
-    this.playerChar.setPosition(this.portOrigin.x + this.charPos.x, 2.2, this.portOrigin.z + this.charPos.z);
-    this.playerChar.setRotation(this.cameraYaw);
+    // Third-person is the default on going ashore; loads can request first person.
+    this.portView = this._keepPortView || 'third';
+    this._keepPortView = null;
+    this.charHeading = Math.PI;
+    const lo0 = effectiveLoadout(w.player, w.modifiers);
+    this.portCombat = { drawn: 'none', ammo: lo0.firearm.shots, reload: 0, reloadMax: lo0.firearm.reload, cooldown: 0, combo: 0, log: [], lastShot: null };
+    this.refreshPlayerGear();
+    this.playerChar.holsterWeapon?.();
+    this.playerChar.setPosition(this.portOrigin.x + this.charPos.x, walkHeightAt(this.portVisual.layout, this.charPos.x, this.charPos.z), this.portOrigin.z + this.charPos.z);
+    this.playerChar.setRotation(this.charHeading);
+    this.applyPortView();
     this.ui.toast(`Ashore at ${port.name}. ${port.tagline}`, 'info', 5000);
+    this.ui.toast(townMoodLine(townProf, port), 'info', 6500);
     // Customs inspection: contraband is risky.
     const contrabandGoods = Object.keys(w.ship.cargo || {}).filter((g) => ECONOMY.contraband.includes(g) && (w.ship.cargo[g] || 0) > 0);
     if (contrabandGoods.length && !port.isHaven && port.owner !== 'Pirate') {
@@ -1037,6 +1123,12 @@ export class Game {
     this.portVisual = null;
     this.setAllDistantIslandsVisible(true);
     this.playerChar?.root.setEnabled(false);
+    this.playerChar?.holsterWeapon?.();
+    this.fpRig?.setEnabled(false);
+    this._clearMuzzleFx();
+    this.cameraCollision = null;
+    this.camera.fov = 0.92;
+    this.camera.lowerBetaLimit = 0.15; this.camera.upperBetaLimit = 1.52;
     this.mode = 'sail';
     const layout = this.layoutFor(port.id);
     const pp = portPosition(port);
@@ -1061,16 +1153,302 @@ export class Game {
     if (this.input.consume('map')) { this.openMap(); return; }
     if (this.input.consume('log')) { this.openLog(); return; }
     if (this.input.consume('photo')) this.togglePhotoMode();
+    // On-foot controls: view toggle, sword draw, firearm/reload, strike/shoot.
+    if (this.input.consume('toggleView')) this.togglePortView();
+    if (this.input.consume('drawWeapon')) {
+      if (this.portCombat.drawn === 'sword') this.holsterPortWeapon();
+      else this.drawPortWeapon('sword');
+    }
+    if (this.input.consume('reloadWeapon')) this.reloadPortFirearm();
+    if (this.input.consume('fireWeapon')) this.firePortFirearm();
+    if (this.input.consume('fire')) this.primaryPortAction();
     this.updateCharacterWalk(dt, { bounds: true });
+    this.updatePortCombat(dt);
     this.updateInteractions(port);
     this.audio.setMode('port', 0.4 + Math.max(0, 1 - Math.hypot(this.charPos.x, this.charPos.z) / 100) * 0.2);
   }
 
-  updateCharacterWalk(dt, { speed = 6, bounds = false } = {}) {
+  // ---- On-foot captain: third/first person, collision, gear and arms ----
+  ensureFirstPersonRig() {
+    if (!this.fpRig) {
+      const lo = this.world?.player ? effectiveLoadout(this.world.player, this.world.modifiers) : null;
+      this.fpRig = createFirstPersonRig(this.scene, this.camera, { name: 'captain', weaponId: lo?.sword?.id || 'cutlass', coatColor: '#23406a', trimColor: '#e6bd55' });
+      this.fpRig.setEnabled(false);
+    }
+    return this.fpRig;
+  }
+
+  refreshPlayerGear() {
+    if (!this.world?.player || !this.playerChar) return;
+    const lo = effectiveLoadout(this.world.player, this.world.modifiers);
+    this.playerChar.equipWeapon?.('sword', lo.sword.id);
+    this.playerChar.equipWeapon?.('firearm', lo.firearm.id);
+    if (this.portCombat?.drawn === 'sword') this.playerChar.drawWeapon?.('sword');
+    else if (this.portCombat?.drawn === 'firearm') this.playerChar.drawWeapon?.('firearm');
+    if (this.portView === 'first') this.syncFirstPersonRig();
+  }
+
+  syncFirstPersonRig() {
+    const rig = this.ensureFirstPersonRig();
+    if (!rig || !this.world?.player) return rig;
+    const lo = effectiveLoadout(this.world.player, this.world.modifiers);
+    const id = this.portCombat?.drawn === 'firearm' ? lo.firearm.id : lo.sword.id;
+    if (rig.itemId !== id) rig.setWeapon(id);
+    rig.setEnabled(this.portView === 'first' && this.mode === 'port');
+    return rig;
+  }
+
+  applyPortView() {
+    const first = this.portView === 'first';
+    if (this.playerChar) this.playerChar.root.setEnabled(!first && this.mode === 'port');
+    if (first) this.syncFirstPersonRig(); else this.fpRig?.setEnabled(false);
+    const cam = this.camera;
+    if (first) {
+      cam.lowerBetaLimit = 0.05; cam.upperBetaLimit = Math.PI - 0.05;
+      cam.fov = 1.05; cam.radius = 10;
+    } else {
+      cam.lowerBetaLimit = 0.15; cam.upperBetaLimit = 1.52;
+      cam.fov = 0.92;
+    }
+  }
+
+  togglePortView(force = null) {
+    if (force == null && !['port', 'stealth'].includes(this.mode)) return this.portView;
+    this.portView = force || (this.portView === 'first' ? 'third' : 'first');
+    this.portCombat?.log.push({ type: 'view', view: this.portView, t: +(performance.now() / 1000).toFixed(3) });
+    this.applyPortView();
+    this.ui?.toast(this.portView === 'first' ? 'First-person view — click the scene to look around.' : 'Third-person view.', 'info', 1600);
+    return this.portView;
+  }
+
+  drawPortWeapon(slot) {
+    if (!this.world?.player) return null;
+    const lo = effectiveLoadout(this.world.player, this.world.modifiers);
+    if (slot !== 'sword' && slot !== 'firearm') return null;
+    if (this.portCombat.drawn !== slot) this.portCombat.cooldown = 0;
+    this.portCombat.drawn = slot;
+    this.portCombat.combo = 0;
+    const id = slot === 'firearm' ? lo.firearm.id : lo.sword.id;
+    this.playerChar?.equipWeapon?.(slot, id);
+    this.playerChar?.drawWeapon?.(slot);
+    if (this.portView === 'first') {
+      const rig = this.syncFirstPersonRig();
+      if (rig) { rig.setWeapon(id); rig.setEnabled(true); }
+    }
+    this.portCombat.log.push({ type: 'draw', weapon: slot, item: id, t: +(performance.now() / 1000).toFixed(3) });
+    return id;
+  }
+
+  holsterPortWeapon() {
+    this.portCombat.drawn = 'none';
+    this.playerChar?.holsterWeapon?.();
+    if (this.portView === 'first') this.syncFirstPersonRig();
+    this.portCombat.log.push({ type: 'holster', t: +(performance.now() / 1000).toFixed(3) });
+  }
+
+  primaryPortAction() {
+    if (this.portCombat.drawn === 'firearm') return this.firePortFirearm();
+    if (this.portCombat.drawn !== 'sword') this.drawPortWeapon('sword');
+    return this.swordPortAttack();
+  }
+
+  swordPortAttack() {
+    const c = this.portCombat;
+    if (c.cooldown > 0) return false;
+    const lo = effectiveLoadout(this.world.player, this.world.modifiers);
+    if (c.drawn !== 'sword') this.drawPortWeapon('sword');
+    const speed = clamp(1 + lo.sword.attackSpeed, 0.6, 1.7);
+    c.cooldown = 0.42 / speed;
+    c.combo = (c.combo + 1) % 3;
+    this.playerChar?.setCombatStance?.('sword');
+    this.playerChar?.playAction?.('swordAttack');
+    this.fpRig?.triggerSwing();
+    this.audio.sfx('sword');
+    const target = this.findPortStrikeTarget(2.5 * (lo.sword.reach || 1.05));
+    if (target) {
+      target.character.playAction?.('hit');
+      target.pause = Math.max(target.pause || 0, 1.25);
+      this.ui.toast(`Your ${lo.sword.name} connects — ${target.role} staggers!`, 'good', 1500);
+    }
+    c.log.push({ type: 'sword', weapon: lo.sword.id, combo: c.combo, hit: target?.role || null, t: +(performance.now() / 1000).toFixed(3) });
+    return true;
+  }
+
+  firePortFirearm() {
+    const c = this.portCombat;
+    if (c.reload > 0) return false;
+    const lo = effectiveLoadout(this.world.player, this.world.modifiers);
+    if (c.drawn !== 'firearm') this.drawPortWeapon('firearm');
+    if (c.cooldown > 0) return false;
+    if (c.ammo <= 0) {
+      this.ui.toast('Empty! Press R to reload.', 'bad', 1500);
+      c.log.push({ type: 'dryFire', weapon: lo.firearm.id, t: +(performance.now() / 1000).toFixed(3) });
+      return false;
+    }
+    c.ammo--;
+    c.cooldown = 0.5;
+    this.playerChar?.setCombatStance?.('firearm');
+    this.playerChar?.playAction?.('pistolFire');
+    this.fpRig?.triggerFire();
+    this.audio.sfx('cannon');
+    const dir = this.portLookDirection();
+    const eye = this.portEyePosition();
+    const origin = eye.add(dir.scale(0.8)).subtract(new Vector3(0, 0.12, 0));
+    this.spawnMuzzleFlash(origin, lo.firearm, dir);
+    const target = this.findPortStrikeTarget(lo.firearm.range, 0.32);
+    if (target) {
+      target.character.playAction?.('hit');
+      target.pause = Math.max(target.pause || 0, 1.6);
+      if (target.guard) target.stationary = false;
+      this.ui.toast(`${lo.firearm.name} barks — ${target.role} is staggered by the shot!`, 'good', 1800);
+    }
+    c.lastShot = { weapon: lo.firearm.id, hit: target?.role || null, ammo: c.ammo, at: performance.now() / 1000 };
+    c.log.push({ type: 'firearm', weapon: lo.firearm.id, hit: target?.role || null, ammo: c.ammo, t: +(performance.now() / 1000).toFixed(3) });
+    return true;
+  }
+
+  reloadPortFirearm() {
+    const c = this.portCombat;
+    if (c.reload > 0) return false;
+    const lo = effectiveLoadout(this.world.player, this.world.modifiers);
+    if (c.drawn !== 'firearm') this.drawPortWeapon('firearm');
+    c.reload = lo.firearm.reload;
+    c.reloadMax = lo.firearm.reload;
+    this.playerChar?.setCombatStance?.('firearm');
+    this.playerChar?.playAction?.('pistolReload');
+    this.fpRig?.triggerReload(lo.firearm.reload);
+    this.audio.sfx('ui');
+    this.ui.toast(`Reloading ${lo.firearm.name}… (${lo.firearm.reload.toFixed(1)}s)`, 'info', 1400);
+    c.log.push({ type: 'reload', weapon: lo.firearm.id, duration: lo.firearm.reload, t: +(performance.now() / 1000).toFixed(3) });
+    return true;
+  }
+
+  updatePortCombat(dt) {
+    const c = this.portCombat;
+    if (!c) return;
+    c.cooldown = Math.max(0, c.cooldown - dt);
+    if (c.reload > 0) {
+      c.reload = Math.max(0, c.reload - dt);
+      if (c.reload <= 0.0001) {
+        c.reload = 0;
+        const lo = effectiveLoadout(this.world.player, this.world.modifiers);
+        c.ammo = lo.firearm.shots;
+        this.ui?.toast(`${lo.firearm.name} loaded.`, 'good', 1400);
+        c.log.push({ type: 'loaded', weapon: lo.firearm.id, ammo: c.ammo, t: +(performance.now() / 1000).toFixed(3) });
+      }
+    }
+    // Fade muzzle flash & powder smoke.
+    for (const fx of this._muzzleFx) {
+      fx.life -= dt;
+      if (fx.mesh) { fx.mesh.scaling.setAll(fx.mesh.scaling.x + dt * 2.8); fx.mesh.material && (fx.mesh.material.alpha = Math.max(0, fx.life / fx.maxLife) * 0.7); }
+      if (fx.light) fx.light.intensity = Math.max(0, fx.life / fx.maxLife) * fx.baseIntensity;
+      if (fx.life <= 0) { try { fx.mesh?.dispose(); fx.light?.dispose(); } catch { /* ignore */ } fx.dead = true; }
+    }
+    this._muzzleFx = this._muzzleFx.filter((f) => !f.dead);
+    if (this.portView === 'first') {
+      this.fpRig?.update(dt, { moving: this.portPlayerMoving || 0, sprint: !!this._portSprint, aiming: c.drawn === 'firearm' });
+    }
+  }
+
+  _clearMuzzleFx() {
+    for (const fx of this._muzzleFx || []) { try { fx.mesh?.dispose(); fx.light?.dispose(); } catch { /* ignore */ } }
+    this._muzzleFx = [];
+  }
+
+  spawnMuzzleFlash(pos, firearm, dir) {
+    try {
+      const flash = MeshBuilder.CreateSphere('muzzleFlash', { diameter: 0.32, segments: 6 }, this.scene);
+      const fm = new Mat('muzzleFlashMat', this.scene);
+      fm.emissiveColor = new Color3(1, 0.72, 0.28); fm.diffuseColor = new Color3(1, 0.85, 0.45);
+      fm.alpha = 0.75; fm.backFaceCulling = false;
+      flash.material = fm; flash.position.copyFrom(pos.add(dir.scale(0.25)));
+      flash.isPickable = false;
+      const light = new PointLight('muzzleLight', pos.add(dir.scale(0.4)), this.scene);
+      light.diffuse = new Color3(1, 0.72, 0.3); light.intensity = 14; light.range = 18;
+      // Powder smoke puff.
+      const smoke = MeshBuilder.CreateSphere('muzzleSmoke', { diameter: 0.42, segments: 6 }, this.scene);
+      const sm = new Mat('muzzleSmokeMat', this.scene);
+      sm.diffuseColor = new Color3(0.75, 0.75, 0.72); sm.emissiveColor = new Color3(0.2, 0.2, 0.2); sm.alpha = 0.55; sm.backFaceCulling = false;
+      smoke.material = sm; smoke.position.copyFrom(pos.add(dir.scale(0.55)).add(new Vector3(0, 0.1, 0))); smoke.isPickable = false;
+      this._muzzleFx.push({ mesh: flash, light, baseIntensity: 14, life: 0.11, maxLife: 0.11 });
+      this._muzzleFx.push({ mesh: smoke, light: null, life: 0.5, maxLife: 0.5 });
+    } catch { /* visual only */ }
+  }
+
+  portLookDirection() {
+    if (this.portView === 'first') {
+      const p = clamp(-this.cameraPitch * 1.6, -1.05, 1.05);
+      const cp = Math.cos(p);
+      return new Vector3(Math.sin(this.cameraYaw) * cp, Math.sin(p), Math.cos(this.cameraYaw) * cp).normalize();
+    }
+    // Third person: aim horizontally from the camera yaw, slight downward if pitched.
+    return new Vector3(Math.sin(this.cameraYaw), 0, Math.cos(this.cameraYaw)).normalize();
+  }
+
+  portEyePosition() {
+    const g = this.portOrigin ? walkHeightAt(this.portVisual?.layout, this.charPos.x, this.charPos.z) : 2.2;
+    return new Vector3((this.portOrigin?.x || 0) + (this.charPos?.x || 0), g + 1.68, (this.portOrigin?.z || 0) + (this.charPos?.z || 0));
+  }
+
+  findPortStrikeTarget(range, halfAngle = 1.0) {
+    if (!this.portVisual || !this.portOrigin) return null;
+    const dir = this.portLookDirection();
+    const horiz = new Vector3(dir.x, 0, dir.z); if (horiz.lengthSquared() < 1e-4) horiz.set(0, 0, 1); horiz.normalize();
+    const candidates = [];
+    for (const c of this.portVisual.crowd || []) candidates.push(c);
+    for (const g of this.portVisual.guards || []) candidates.push(g);
+    let best = null, bestD = Infinity;
+    for (const c of candidates) {
+      const dx = c.x - this.charPos.x, dz = c.z - this.charPos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > range || d < 0.25 || d >= bestD) continue;
+      const dot = (dx * horiz.x + dz * horiz.z) / d;
+      if (Math.acos(clamp(dot, -1, 1)) > halfAngle) continue;
+      best = c; bestD = d;
+    }
+    return best;
+  }
+
+  // Ray-AABB sweep for third-person camera collision (slab method, in world units).
+  cameraCollisionRadius(layout, target, alpha, beta, desired) {
+    const dx = Math.cos(alpha) * Math.sin(beta), dy = Math.cos(beta), dz = Math.sin(alpha) * Math.sin(beta);
+    let maxR = desired;
+    const hits = [];
+    for (const b of layout.buildings || []) {
+      if (b.open || b.h <= 2) continue;
+      const minX = b.x - b.w / 2 - 0.75, maxX = b.x + b.w / 2 + 0.75;
+      const minY = 2.2, maxY = 2.2 + b.h + 5.5;
+      const minZ = b.z - b.d / 2 - 0.75, maxZ = b.z + b.d / 2 + 0.75;
+      let tmin = 0, tmax = maxR;
+      const axes = [[target.x, dx, minX, maxX], [target.y, dy, minY, maxY], [target.z, dz, minZ, maxZ]];
+      let ok = true;
+      for (const [o, d, mn, mx] of axes) {
+        if (Math.abs(d) < 1e-6) { if (o < mn || o > mx) { ok = false; break; } }
+        else {
+          let t1 = (mn - o) / d, t2 = (mx - o) / d;
+          if (t1 > t2) { const tt = t1; t1 = t2; t2 = tt; }
+          tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+          if (tmin > tmax) { ok = false; break; }
+        }
+      }
+      if (ok && tmin > 0.35 && tmin < maxR) { maxR = Math.max(2.1, tmin - 0.45); hits.push(tmin); }
+    }
+    // Keep the lens above the terrain.
+    for (let i = 0; i < 6; i++) {
+      const px = target.x + dx * maxR, py = target.y + dy * maxR, pz = target.z + dz * maxR;
+      const gy = walkHeightAt(layout, px, pz);
+      if (py < gy + 0.55 && maxR > 2.1) maxR *= 0.85; else break;
+    }
+    maxR = Math.max(2.1, maxR);
+    return { radius: +maxR.toFixed(2), desired, clamped: maxR < desired - 0.05, hitCount: hits.length };
+  }
+
+  updateCharacterWalk(dt, { speed = 5.2, bounds = false } = {}) {
     const input = this.input;
     const look = input.lookDelta();
     this.cameraYaw -= look.dx * 0.9;
-    this.cameraPitch = clamp(this.cameraPitch + look.dy * 0.6, -0.5, 0.6);
+    const first = this.portView === 'first';
+    this.cameraPitch = clamp(this.cameraPitch + look.dy * 0.6, first ? -0.66 : -0.45, first ? 0.66 : 0.65);
     let mx = 0, mz = 0;
     if (input.isDown('forward')) mz += 1;
     if (input.isDown('back')) mz -= 1;
@@ -1078,44 +1456,83 @@ export class Game {
     if (input.isDown('right')) mx += 1;
     if (Math.abs(input.axis.y) > 0.1) mz -= input.axis.y;
     if (Math.abs(input.axis.x) > 0.1) mx += input.axis.x;
-    const sprint = input.isDown('sprint') ? 1.7 : 1;
+    const sprint = !!input.isDown('sprint');
+    this._portSprint = sprint;
+    const weaponSlow = this.portCombat?.drawn === 'firearm' ? 0.86 : this.portCombat?.drawn === 'sword' ? 0.94 : 1;
+    const spd = speed * (sprint ? 1.65 : 1) * weaponSlow;
     const len = Math.hypot(mx, mz);
     let moving = 0;
     if (len > 0.01 && !this.uiPaused) {
       mx /= len; mz /= len;
       const fwd = { x: Math.sin(this.cameraYaw), z: Math.cos(this.cameraYaw) };
       const right = { x: Math.cos(this.cameraYaw), z: -Math.sin(this.cameraYaw) };
-      const dx = (fwd.x * mz + right.x * mx) * speed * sprint * dt;
-      const dz = (fwd.z * mz + right.z * mx) * speed * sprint * dt;
+      const dx = (fwd.x * mz + right.x * mx) * spd * dt;
+      const dz = (fwd.z * mz + right.z * mx) * spd * dt;
       const next = this.resolveWalkCollision({ x: this.charPos.x + dx, z: this.charPos.z + dz });
-      this.charPos.x = next.x; this.charPos.z = next.z;
-      this.playerChar.setRotation(Math.atan2(dx, dz));
-      moving = 1;
+      const layout = this.portVisual?.layout;
+      let ok = true;
+      if (layout) {
+        const r = Math.hypot(next.x, next.z);
+        const onPier = Math.abs(next.x) < 5.4 && next.z > 38 && next.z < 84;
+        const onQuay = Math.abs(next.x) >= 5.4 && Math.abs(next.x) <= 19.4 && next.z >= 44 && next.z <= 61;
+        if (!onPier && !onQuay && islandHeightAt(layout, next.x, next.z) < 0.22) ok = false; // no walking into the sea
+        if (r > layout.islandRadius * 0.94) ok = false;
+      }
+      if (ok) { this.charPos.x = next.x; this.charPos.z = next.z; }
+      const targetHeading = Math.atan2(dx, dz);
+      let dH = targetHeading - this.charHeading;
+      while (dH > Math.PI) dH -= Math.PI * 2;
+      while (dH < -Math.PI) dH += Math.PI * 2;
+      this.charHeading += dH * Math.min(1, dt * 14);
+      moving = sprint ? 0.92 : 0.45;
+    } else {
+      moving = 0;
     }
     if (bounds) {
       const layout = this.portVisual?.layout;
       if (layout) {
         const r = Math.hypot(this.charPos.x, this.charPos.z);
-        if (r > layout.islandRadius * 0.85) {
-          const s = layout.islandRadius * 0.85 / r;
+        if (r > layout.islandRadius * 0.94) {
+          const s = layout.islandRadius * 0.94 / r;
           this.charPos.x *= s; this.charPos.z *= s;
         }
       }
     }
-    const groundY = this.portVisual ? (Math.hypot(this.charPos.x, this.charPos.z) > 42 && this.charPos.z > 40 ? 1.6 : 2.2) : 2.2;
-    this.playerChar.setPosition(this.portOrigin.x + this.charPos.x, groundY, this.portOrigin.z + this.charPos.z);
+    const layout = this.portVisual?.layout;
+    const groundY = layout ? walkHeightAt(layout, this.charPos.x, this.charPos.z) : 2.2;
+    const wx = (this.portOrigin?.x || 0) + this.charPos.x;
+    const wz = (this.portOrigin?.z || 0) + this.charPos.z;
+    this.playerChar.setRotation(this.charHeading);
+    this.playerChar.setPosition(wx, groundY, wz);
     this.playerChar.update(dt, moving, 0);
     this.portPlayerMoving = moving;
-    // Third-person camera.
     const cam = this.camera;
     if (this.freeCamera) return;
-    const target = new Vector3(this.portOrigin.x + this.charPos.x, groundY + 1.6, this.portOrigin.z + this.charPos.z);
-    if (!cam.target) cam.target = target.clone();
-    cam.target.copyFrom(target);
-    cam.alpha = -this.cameraYaw - Math.PI / 2;
-    cam.beta = 1.35 + this.cameraPitch;
-    cam.radius = 11;
-    this.ocean.follow({ x: this.portOrigin.x + this.charPos.x, z: this.portOrigin.z + this.charPos.z });
+    if (first) {
+      const eye = new Vector3(wx, groundY + 1.68, wz);
+      const fpPitch = clamp(-this.cameraPitch * 1.6, -1.05, 1.05);
+      const cp = Math.cos(fpPitch);
+      const fwd = new Vector3(Math.sin(this.cameraYaw) * cp, Math.sin(fpPitch), Math.cos(this.cameraYaw) * cp);
+      cam.target.copyFrom(eye.add(fwd.scale(10)));
+      cam.alpha = -this.cameraYaw - Math.PI / 2;
+      cam.beta = Math.PI / 2 + fpPitch;
+      cam.radius = 10;
+      this.cameraCollision = { radius: 0, desired: 0, clamped: false, firstPerson: true };
+    } else {
+      const target = new Vector3(wx, groundY + 1.45, wz);
+      const alpha = -this.cameraYaw - Math.PI / 2;
+      const beta = clamp(1.34 + this.cameraPitch, 0.32, 1.47);
+      const desired = this.portCombat?.drawn === 'firearm' ? 8.0 : 9.2;
+      // Building footprints are in town-local space; test against the local target.
+      const localTarget = new Vector3(this.charPos.x, groundY + 1.45, this.charPos.z);
+      const cc = this.cameraCollisionRadius(layout || { buildings: [] }, localTarget, alpha, beta, desired);
+      cam.target.copyFrom(target);
+      cam.alpha = alpha;
+      cam.beta = beta;
+      cam.radius = cc.radius;
+      this.cameraCollision = cc;
+    }
+    this.ocean.follow({ x: wx, z: wz });
   }
 
   resolveWalkCollision(pos) {
@@ -1130,6 +1547,12 @@ export class Game {
         if (Math.abs(dx) / hw > Math.abs(dz) / hd) x = o.x + Math.sign(dx || 1) * hw;
         else z = o.z + Math.sign(dz || 1) * hd;
       }
+    }
+    // Rich towns get a fountain at the plaza centre.
+    if (this.portVisual?.profile?.wealth >= 3 && layout.buildings?.some((b) => b.open)) {
+      const fx = 0, fz = 6, fr = 2.6;
+      const dx = x - fx, dz = z - fz, d = Math.hypot(dx, dz);
+      if (d < fr) { x = fx + (dx / (d || 1)) * fr; z = fz + (dz / (d || 1)) * fr; }
     }
     return { x, z };
   }
@@ -1254,6 +1677,11 @@ export class Game {
 
   // ---------- Duel ----------
   startDuelMode({ duel, context, title, onEnd, deckOf = null, enemyChar = null }) {
+    if (this.world?.player && this.world?.ship && !duel.loadout) {
+      duel.loadout = effectiveLoadout(this.world.player, this.world.modifiers);
+      if (!duel.player.sword) duel.player.sword = duel.loadout.sword;
+      if (!duel.player.firearm) duel.player.firearm = duel.loadout.firearm;
+    }
     this.ui.hideScreen();
     this.ui.hideDialogue();
     this.preDuelMode = this.mode;
@@ -1267,19 +1695,37 @@ export class Game {
     this.ui.prompt(null);
     this.audio.setMode('combat', 1);
     // Build the two duelists on the nearest deck.
-    const base = deckOf && this.aiVisuals.has(deckOf.id)
+    const onEnemyDeck = !!(deckOf && this.aiVisuals.has(deckOf.id));
+    const base = onEnemyDeck
       ? this.aiVisuals.get(deckOf.id).root.position.clone()
       : new Vector3(this.body.x, this.body.y, this.body.z);
-    const deckY = base.y + 2.2;
+    const shipCls = SHIP_BY_ID.get((onEnemyDeck ? deckOf?.shipClass : this.world?.ship?.classId) || 'sloop') || { length: 24 };
+    const heading = onEnemyDeck ? (this.aiVisuals.get(deckOf.id)?.root.rotation.y || deckOf.heading || 0) : (this.body?.heading || 0);
+    const deckY = base.y + (2.12 + (shipCls.length / 20 - 1) * 0.45) - 0.04;
+    const fwdX = Math.sin(heading), fwdZ = Math.cos(heading);
+    const duelOff = Math.max(1.25, Math.min(2.3, shipCls.length * 0.07));
+    const pPos = new Vector3(base.x + fwdX * duelOff, deckY, base.z + fwdZ * duelOff);
+    const ePos = new Vector3(base.x - fwdX * duelOff, deckY, base.z - fwdZ * duelOff);
     if (!this.duelPlayerChar) this.duelPlayerChar = createCharacter(this.scene, { kind: 'captain', name: 'duelPlayer' });
     if (!this.duelEnemyChar) this.duelEnemyChar = createCharacter(this.scene, { kind: deckOf?.kind === 'navy' ? 'guard' : 'pirate', name: 'duelEnemy' });
     this.duelPlayerChar.root.setEnabled(true);
     this.duelEnemyChar.root.setEnabled(true);
-    this.duelPlayerChar.setPosition(base.x + 1.2, deckY, base.z + 1.5);
-    this.duelPlayerChar.setRotation(Math.PI + 0.4);
-    this.duelEnemyChar.setPosition(base.x - 1.2, deckY, base.z - 1.5);
-    this.duelEnemyChar.setRotation(0.4);
-    this.duelCenter = new Vector3(base.x, deckY + 1.2, base.z);
+    const lo = this.duel.loadout || (this.world?.player ? effectiveLoadout(this.world.player, this.world.modifiers) : null);
+    this.duelPlayerChar.equipWeapon?.('sword', lo?.sword?.id || 'cutlass');
+    this.duelPlayerChar.equipWeapon?.('firearm', lo?.firearm?.id || 'flintlock_pistol');
+    this.duelPlayerChar.drawWeapon?.('sword');
+    const enemyWeapons = deckOf?.kind === 'navy' ? ['broadsword', 'carbine'] : deckOf?.kind === 'nemesis' ? ['rapier', 'duelling_pistol'] : ['cutlass', 'flintlock_pistol'];
+    this.duelEnemyChar.equipWeapon?.('sword', enemyWeapons[0]);
+    this.duelEnemyChar.equipWeapon?.('firearm', enemyWeapons[1]);
+    this.duelEnemyChar.drawWeapon?.('sword');
+    // Give the duel a clear stage: deckhands step back to the rails while blades are out.
+    if (this.playerVisual?.crew) for (const c of this.playerVisual.crew) c.root.setEnabled(false);
+    this.duelPlayerChar.setPosition(pPos.x, pPos.y, pPos.z);
+    this.duelPlayerChar.setRotation(Math.atan2(ePos.x - pPos.x, ePos.z - pPos.z));
+    this.duelEnemyChar.setPosition(ePos.x, ePos.y, ePos.z);
+    this.duelEnemyChar.setRotation(Math.atan2(pPos.x - ePos.x, pPos.z - ePos.z));
+    this.duelEnemyChar.setBaseState?.('swordIdle');
+    this.duelCenter = new Vector3(base.x, deckY + 1.05, base.z);
     this.duelStart = performance.now() / 1000;
     this.playerChar?.root.setEnabled(false);
   }
@@ -1340,22 +1786,38 @@ export class Game {
     if (!duel) return;
     let result;
     switch (kind) {
-      case 'attack': result = duel.attack(stance); this.audio.sfx(result === 'hit' ? 'sword' : 'clash'); break;
-      case 'parry': result = duel.parry(); this.audio.sfx('clash'); break;
-      case 'feint': result = duel.feint(); this.audio.sfx('sword'); break;
-      case 'dodge': result = duel.dodge(); this.audio.sfx('sword'); break;
-      case 'kick': result = duel.kick(); this.audio.sfx('hit'); break;
-      case 'pistol': duel.pistol(); this.audio.sfx('cannon'); break;
+      case 'attack': result = duel.attack(stance); this.duelPlayerChar?.setCombatStance?.('sword'); this.duelPlayerChar?.playAction?.('swordAttack'); this.audio.sfx(result === 'hit' ? 'sword' : 'clash'); break;
+      case 'parry': result = duel.parry(); this.duelPlayerChar?.playAction?.('parry'); this.audio.sfx('clash'); break;
+      case 'feint': result = duel.feint(); this.duelPlayerChar?.playAction?.('feint'); this.audio.sfx('sword'); break;
+      case 'dodge': result = duel.dodge(); this.duelPlayerChar?.playAction?.('dodge'); this.audio.sfx('sword'); break;
+      case 'kick': result = duel.kick(); this.duelPlayerChar?.playAction?.('kick'); this.audio.sfx('hit'); break;
+      case 'pistol': {
+        const had = duel.player.pistolShots;
+        const ok = duel.pistol();
+        if (ok) {
+          this.duelPlayerChar?.drawWeapon?.('firearm');
+          this.duelPlayerChar?.playAction?.('pistolFire');
+          this.duelPlayerChar?.equipWeapon?.('firearm', duel.player.firearm?.id || 'flintlock_pistol');
+          this.audio.sfx('cannon');
+          setTimeout(() => { if (this.duel?.active) this.duelPlayerChar?.drawWeapon?.('sword'); }, 620);
+        }
+        result = ok;
+        break;
+      }
       default: break;
     }
     if (result === false) this.audio.sfx('error');
   }
 
   onDuelEvent(ev) {
-    if (ev.type === 'hit') { this.audio.sfx('hit'); this.ui.toast(`You are struck for ${ev.damage}.`, 'bad', 1400); }
-    if (ev.type === 'enemyHit') { this.audio.sfx('sword'); }
-    if (ev.type === 'parried') { this.audio.sfx('clash'); this.ui.toast('Parried!', 'good', 1200); }
-    if (ev.type === 'telegraph') { this.ui.toast('He winds up — parry!', 'bad', 900); }
+    if (ev.type === 'hit') { this.audio.sfx('hit'); this.duelPlayerChar?.playAction?.('hit'); this.ui.toast(`You are struck for ${ev.damage}.`, 'bad', 1400); }
+    if (ev.type === 'enemyHit') { this.audio.sfx('sword'); this.duelEnemyChar?.setCombatStance?.('sword'); this.duelEnemyChar?.playAction?.('hit'); }
+    if (ev.type === 'parried') { this.audio.sfx('clash'); this.duelEnemyChar?.playAction?.('parry'); this.ui.toast('Parried!', 'good', 1200); }
+    if (ev.type === 'telegraph') { this.duelEnemyChar?.drawWeapon?.('sword'); this.duelEnemyChar?.playAction?.('swordHeavy'); this.ui.toast('He winds up — parry!', 'bad', 900); }
+    if (ev.type === 'enemyBlocked') { this.duelEnemyChar?.playAction?.('block'); }
+    if (ev.type === 'pistol' && ev.fired) { this.duelEnemyChar?.playAction?.('hit'); this.duelPlayerChar?.playAction?.('hit'); }
+    if (ev.type === 'victory') { this.duelEnemyChar?.setCombatStance?.(null); this.duelEnemyChar?.playAction?.('death'); }
+    if (ev.type === 'defeat') { this.duelPlayerChar?.setCombatStance?.(null); this.duelPlayerChar?.playAction?.('death'); }
     if (ev.type === 'victory') this.ui.banner('Victory');
     if (ev.type === 'defeat') this.ui.banner('You are beaten');
     if (ev.type === 'guardBroken') this.ui.toast('Your guard is broken!', 'bad', 1200);
@@ -1366,6 +1828,7 @@ export class Game {
   cleanupDuel() {
     this.duelPlayerChar?.root.setEnabled(false);
     this.duelEnemyChar?.root.setEnabled(false);
+    if (this.playerVisual?.crew) for (const c of this.playerVisual.crew) { try { c.root.setEnabled(true); } catch { /* ignore */ } }
     this._duelEnded = false;
   }
 
@@ -1540,6 +2003,8 @@ export class Game {
     const _t0 = performance.now();
     if (this.portVisual) this.portVisual.root.setEnabled(false);
     const cached = this.portVisuals.has(port.id);
+    const townProf = townProfile(port, w);
+    for (const [pid, pv] of this.portVisuals) if (pid !== port.id) pv.root.setEnabled(false);
     this.portVisual = this.getPortVisual(port, { full: true });
     this.portVisual.root.setEnabled(true);
     const _t1 = performance.now();
@@ -1680,8 +2145,10 @@ export class Game {
     this.ui.setControls(this.controlsHint());
     this.audio.setMode('combat', 0.9);
     if (!this.portVisual) {
-      this.portVisual = this.getPortVisual(port);
+      for (const [pid, pv] of this.portVisuals) if (pid !== portId) pv.root.setEnabled(false);
+      this.portVisual = this.getPortVisual(port, { full: true });
       this.portVisual.root.setEnabled(true);
+      this.portVisual.populatePeople?.();
       this.portVisual.root.position.set(portPosition(port).x, 0, portPosition(port).z);
       this.disposePortGI();
       this.portGI = createTownGI(this.scene, this.portVisual, { night: w.isNight() });
@@ -1690,31 +2157,43 @@ export class Game {
     this.portOrigin = portPosition(port);
     this.landMarkers = [];
     this.buildLandMarkers();
+    // A controllable rigged captain on foot during the landing.
+    const layout = this.portVisual.layout;
+    this.landCaptainPos = { x: layout.points.dock?.x || 0, z: (layout.points.dock?.z || 58) - 12 };
+    if (!this.playerChar) this.playerChar = createCharacter(this.scene, { kind: 'captain', name: 'player' });
+    this.playerChar.root.setEnabled(true);
+    const lo = effectiveLoadout(w.player, w.modifiers);
+    this.playerChar.equipWeapon?.('sword', lo.sword.id);
+    this.playerChar.equipWeapon?.('firearm', lo.firearm.id);
+    this.playerChar.drawWeapon?.('sword');
+    this.playerChar.setPosition(this.portOrigin.x + this.landCaptainPos.x, walkHeightAt(layout, this.landCaptainPos.x, this.landCaptainPos.z), this.portOrigin.z + this.landCaptainPos.z);
+    this.playerChar.setRotation(Math.PI);
     this.ui.banner(`The landing at ${port.name}`, 2600);
-    this.ui.toast('Select a squad and order it forward. Bombard the fort if your ship is in range.', 'info', 7000);
+    this.ui.toast('WASD moves your captain on foot. 1-4 select a squad, click the ground to order it, hold Ctrl/C to hold, Shift to charge, E to bombard.', 'info', 8000);
   }
 
   buildLandMarkers() {
-    for (const m of this.landMarkers || []) m.root.dispose(false, true);
+    for (const m of this.landMarkers || []) { for (const c of m.characters || []) { try { c.dispose(); } catch { /* ignore */ } } m.root.dispose(false, false); }
     this.landMarkers = [];
     const build = (squad) => {
       const root = new TransformNode(`squad_${squad.id}`, this.scene);
-      const color = squad.side === 'player' ? '#4a7fc2' : '#a8323a';
-      const men = Math.min(10, Math.max(3, Math.round(squad.soldiers / 3)));
+      const color = squad.side === 'player' ? '#33589a' : '#a3362f';
+      const men = Math.max(3, Math.min(5, Math.ceil(squad.soldiers / 8)));
+      const characters = [];
       for (let i = 0; i < men; i++) {
-        const c = MeshBuilder.CreateCapsule(`sm_${squad.id}_${i}`, { height: 1.7, radius: 0.32, tessellation: 5 }, this.scene);
-        const mat = new Mat(`smMat_${squad.id}_${i}`, this.scene);
-        mat.diffuseColor = Color3.FromHexString(color);
-        c.material = mat;
+        const c = createCharacter(this.scene, {
+          kind: squad.side === 'player' ? 'soldier' : (squad.kind === 'fort' ? 'guard' : 'soldier'),
+          name: `squad_${squad.id}_${i}`, color, scale: 1, quality: this.renderer.quality, minimalGear: true,
+        });
         const a = (i / men) * Math.PI * 2;
-        c.position.set(Math.cos(a) * 2.4, 0.9, Math.sin(a) * 2.4);
-        c.parent = root;
+        c.setPosition(Math.cos(a) * 2.2, 0.02, Math.sin(a) * 2.2);
+        c.setRotation(Math.PI + a * 0.3);
+        c.root.parent = root;
+        c.setBaseState?.('armsFolded');
+        characters.push(c);
       }
-      const flag = MeshBuilder.CreatePlane(`sf_${squad.id}`, { width: 2, height: 1.1, sideOrientation: 2 }, this.scene);
-      const fm = new Mat(`sfMat_${squad.id}`, this.scene);
-      fm.diffuseColor = Color3.FromHexString(color); fm.backFaceCulling = false;
-      flag.material = fm; flag.position.y = 3.2; flag.parent = root;
-      this.landMarkers.push({ root, squad });
+      root.metadata = { noMerge: true };
+      this.landMarkers.push({ root, squad, characters });
     };
     this.landBattle.playerSquads.forEach(build);
     this.landBattle.enemySquads.forEach(build);
@@ -1725,29 +2204,62 @@ export class Game {
     if (!battle) { this.mode = 'sail'; return; }
     if (paused) return;
     if (this.input.consume('pause')) { this.openPause(); return; }
-    if (this.input.consume('danceUp') || this.input.down.has('Digit1')) battle.select(0);
+    if (this.input.down.has('Digit1')) battle.select(0);
     if (this.input.down.has('Digit2')) battle.select(1);
     if (this.input.down.has('Digit3')) battle.select(2);
     if (this.input.down.has('Digit4')) battle.select(3);
     if (this.input.consume('crouch')) battle.order('hold');
     if (this.input.consume('sprint')) battle.order('charge');
     if (this.input.consume('interact')) { const r = battle.bombard(); this.ui.toast(r.ok ? `The fort takes ${r.damage} damage.` : r.reason, r.ok ? 'good' : 'bad'); this.audio.sfx('cannon'); }
-    // Click to move.
+    // Click to move the selected squad.
     if (this.input.mousePressed(0)) {
       const p = this.pointerGround();
       if (p) { battle.order('move', { x: p.x, z: p.z }); this.audio.sfx('ui'); }
     }
     battle.update(dt);
+    // Captain on foot: camera-relative WASD/arrows, collision against the town.
+    if (this.landCaptainPos && this.playerChar) {
+      let ix = 0, iz = 0;
+      if (this.input.isDown('forward')) iz += 1;
+      if (this.input.isDown('back')) iz -= 1;
+      if (this.input.isDown('left')) ix -= 1;
+      if (this.input.isDown('right')) ix += 1;
+      if (Math.abs(this.input.axis.y) > 0.1) iz -= this.input.axis.y;
+      if (Math.abs(this.input.axis.x) > 0.1) ix += this.input.axis.x;
+      const len = Math.hypot(ix, iz);
+      let moving = 0;
+      if (len > 0.01) {
+        ix /= len; iz /= len;
+        const speed = 7.2 * (this.input.isDown('sprint') ? 1.55 : 1);
+        // W walks up-screen toward the town (-Z), D toward +X.
+        const next = this.resolveWalkCollision({ x: this.landCaptainPos.x + ix * speed * dt, z: this.landCaptainPos.z - iz * speed * dt });
+        const layout = this.portVisual?.layout;
+        const h = layout ? islandHeightAt(layout, next.x, next.z) : 2.2;
+        const onPier = Math.abs(next.x) < 5.4 && next.z > 38 && next.z < 84;
+        if ((h > 0.2 || onPier) && Math.hypot(next.x, next.z) < (layout?.islandRadius || 200) * 0.9) {
+          this.landCaptainPos.x = next.x; this.landCaptainPos.z = next.z;
+        }
+        this.playerChar.setRotation(Math.atan2(ix, -iz));
+        moving = this.input.isDown('sprint') ? 0.5 : 0.45;
+      }
+      const ground = this.portVisual ? walkHeightAt(this.portVisual.layout, this.landCaptainPos.x, this.landCaptainPos.z) : 2.2;
+      this.playerChar.setPosition(this.portOrigin.x + this.landCaptainPos.x, ground, this.portOrigin.z + this.landCaptainPos.z);
+      this.playerChar.update(dt, moving, 0);
+    }
     for (const m of this.landMarkers) {
       m.root.position.set(this.portOrigin.x + m.squad.x, 2.2, this.portOrigin.z + m.squad.z);
       m.root.setEnabled(m.squad.status === 'active');
+      const alive = Math.max(0, Math.min(m.characters.length, Math.ceil(m.characters.length * Math.max(0.15, m.squad.morale / 100) * Math.min(1, m.squad.soldiers / 8))));
+      m.characters.forEach((c, i) => { c.root.setEnabled(i < alive); c.update(dt, 0, 0); });
+      // Soldiers face the enemy side and raise their guard when charging.
+      m.root.rotation.y = m.squad.side === 'player' ? 0 : Math.PI;
     }
     this.ui.updateLandUI(battle);
     const cam = this.camera;
-    cam.target = new Vector3(this.portOrigin.x, 6, this.portOrigin.z - 16);
+    cam.target = new Vector3(this.portOrigin.x, 6, this.portOrigin.z - 14);
     cam.alpha = -Math.PI / 2 + 0.1;
-    cam.beta = 0.72;
-    cam.radius = 95;
+    cam.beta = 0.74;
+    cam.radius = 82;
     this.ocean.follow({ x: this.portOrigin.x, z: this.portOrigin.z });
     if (battle.status !== 'active' && !this._landEnded) {
       this._landEnded = true;
@@ -1770,8 +2282,10 @@ export class Game {
     this.mode = 'sail';
     this.ui.clearModeHud();
     this.audio.setMode('sail', 0.4);
-    for (const m of this.landMarkers || []) m.root.dispose(false, true);
+    for (const m of this.landMarkers || []) { for (const c of m.characters || []) { try { c.dispose(); } catch { /* ignore */ } } m.root.dispose(false, false); }
     this.landMarkers = [];
+    this.playerChar?.holsterWeapon?.();
+    this.playerChar?.root.setEnabled(false);
     if (battle.status === 'victory') {
       this.ui.banner('The town is taken!');
       capturePort(this.world, this.landPortId, this.world.player.nation, { player: true, note: 'Taken by landing party' });
@@ -1830,6 +2344,11 @@ export class Game {
       this.ui.banner(`${this.dig.treasure.name} — ${fmt(claim.gold)} gold!`);
       this.ui.toast(this.dig.treasure.clue, 'gold', 9000);
       notifyQuest(this.world, 'treasureFound', { treasure: this.dig.treasure });
+      const relic = rollWeaponDiscovery(this.world, { source: 'treasure', chance: 0.6 });
+      if (relic) {
+        this.world.player.weaponsFound = (this.world.player.weaponsFound || 0) + 1;
+        this.ui.toast(`Buried with the hoard: ${relic.name} (${relic.rarity}).`, 'gold', 7000);
+      }
       this.audio.sfx('treasure');
       this.digScene.mound.scaling.y = 0.2;
       setTimeout(() => this.finishTreasure(true), 1200);
@@ -2033,7 +2552,14 @@ export class Game {
     this.cityRun = null;
     this.playerChar?.root.setEnabled(false);
     this.audio.setMode('sail', 0.4);
-    if (cleared) this.ui.toast('You emerge from the jungle richer than any governor.', 'gold', 7000);
+    if (cleared) {
+      const relic = rollWeaponDiscovery(this.world, { source: 'lost_city', guaranteed: true });
+      if (relic) {
+        this.world.player.weaponsFound = (this.world.player.weaponsFound || 0) + 1;
+        this.ui.toast(`Among the altar offerings: ${relic.name} (${relic.rarity}).`, 'gold', 8000);
+      }
+      this.ui.toast('You emerge from the jungle richer than any governor.', 'gold', 7000);
+    }
     this.autosave();
   }
 
@@ -2224,6 +2750,8 @@ export class Game {
     state.view = {
       x: this.body?.x ?? this.world.playerPos?.x, z: this.body?.z ?? this.world.playerPos?.z,
       heading: this.body?.heading ?? 0, atPort: this.world.flags.atPort, mode: this.mode === 'port' ? 'port' : 'sail',
+      firstPerson: this.portView === 'first', charPos: this.charPos ? { x: this.charPos.x, z: this.charPos.z } : null,
+      cameraYaw: this.cameraYaw ?? null, weaponDrawn: this.portCombat?.drawn || 'none',
     };
     return state;
   }
@@ -2273,7 +2801,12 @@ export class Game {
     if (data.view?.atPort && data.view?.mode === 'port') {
       const portId = data.view.atPort;
       this.placeShipAt(portId, 0.4);
+      this._keepPortView = data.view?.firstPerson ? 'first' : 'third';
+      this._restoreCharPos = data.view?.charPos || null;
       this.enterPort(portId);
+      if (this._restoreCharPos) { this.charPos.x = this._restoreCharPos.x; this.charPos.z = this._restoreCharPos.z; this._restoreCharPos = null; }
+      if (data.view?.cameraYaw != null) this.cameraYaw = data.view.cameraYaw;
+      if (data.view?.weaponDrawn && data.view.weaponDrawn !== 'none') this.drawPortWeapon(data.view.weaponDrawn);
     } else {
       world.flags.atPort = null;
     }
@@ -2456,6 +2989,13 @@ export class Game {
         this.openShipyard(w.flags.atPort);
         break;
       }
+      case 'buy-weapon': {
+        const res = buyWeapon(w, w.flags.atPort, value);
+        this.ui.toast(res.ok ? `${res.item.name} purchased${res.equipped ? ' and equipped' : ''} for ${res.price} gold.` : res.reason, res.ok ? 'gold' : 'bad', 5000);
+        if (res.ok) { this.audio.sfx('treasure'); this.refreshPlayerGear(); }
+        this.openShipyard(w.flags.atPort);
+        break;
+      }
       case 'switch-flagship': {
         const res = switchFlagship(w, Number(value));
         if (res.ok) { this.ensurePlayerVisual(); this.ui.toast('You take command of the prize.', 'good'); }
@@ -2560,9 +3100,14 @@ export class Game {
         break;
       }
       case 'equip-item': {
-        w.player.equipped.weapon = value;
-        this.ui.toast(`${ITEM_BY_ID.get(value)?.name} equipped.`, 'good');
-        this.openLog();
+        const res = equipWeapon(w, value);
+        if (res.ok) {
+          if (res.key) w.player.equipped[res.key] = value;
+          this.refreshPlayerGear();
+          this.ui.toast(`${res.item.name} equipped.`, 'good');
+        } else this.ui.toast(res.reason || 'Cannot equip that.', 'bad');
+        if (this.ui.currentPanel === 'shipyard') this.openShipyard(w.flags.atPort);
+        else this.openLog();
         break;
       }
       case 'log-tab': this.uiState.logTab = value; this.openLog(); break;
@@ -2806,6 +3351,7 @@ export class Game {
       async resetFrameStats() { game.resetFrameStats(); return true; },
       async enterTimings() { return { ...(game.enterTimings || {}), boardingMs: game.boardingMs }; },
       async giInfo() { return { probe: !!game.portGI?.probe, materials: game.portGI?.materials || 0, godRays: !!game.godRays, engine: game.renderer.engine.name }; },
+      async assetInfo() { return { ...assetStats(), outfitClips: getAssetLib().outfits.size ? [...getAssetLib().clipMeta.keys()].length : 0 }; },
       async oceanInfo() {
         const o = game.ocean;
         return {
@@ -2827,13 +3373,47 @@ export class Game {
       },
       async previewShip(id) {
         try {
-          const vis = buildShipMesh(game.scene, id, { nation: 'Spain', nameKey: `qa_${id}` });
-          const info = { ok: true, children: vis.root.getChildMeshes().length, cls: vis.cls.name };
+          const vis = buildShipMesh(game.scene, id, { nation: 'Spain', nameKey: `qa_${id}`, quality: game.renderer.quality });
+          const info = { ok: true, children: vis.root.getChildMeshes().length, cls: vis.cls.name, rig: vis.rig, sails: vis.sails.length, crew: vis.crew.length, pennants: vis.pennants.length, masts: vis.masts.length };
           vis.dispose();
           return info;
         } catch (e) { return { ok: false, reason: e.message }; }
       },
       async uiText() { return { overlay: document.getElementById('overlay')?.innerText || '', modeHud: document.getElementById('mode-hud')?.innerText || '' }; },
+      // ---- On-foot / character / town / fauna / weapon verification API ----
+      async setView(v) { if (game.mode !== 'port') return game.portView; game.portView = v === 'first' ? 'first' : 'third'; game.applyPortView(); return game.portView; },
+      async toggleView() { return game.togglePortView(); },
+      async drawWeapon(slot = 'sword') { return game.drawPortWeapon(slot); },
+      async holster() { game.holsterPortWeapon(); return true; },
+      async attack() { return game.primaryPortAction(); },
+      async fireWeapon() { return game.firePortFirearm(); },
+      async reloadWeapon() { return game.reloadPortFirearm(); },
+      async stepPort(dt = 1 / 30, n = 1) { for (let i = 0; i < n; i++) game.update(dt); return window.__GAME__.portInfo(); },
+      async portInfo() {
+        const pc = game.portCombat || {};
+        const lo = game.world?.player ? effectiveLoadout(game.world.player, game.world.modifiers) : null;
+        return {
+          mode: game.mode, view: game.portView, charPos: game.charPos ? { ...game.charPos } : null, heading: game.charHeading,
+          camera: { alpha: game.camera.alpha, beta: game.camera.beta, radius: game.camera.radius, fov: game.camera.fov, target: game.camera.target?.asArray?.() },
+          cameraCollision: game.cameraCollision, playerRig: game.playerChar?.debugInfo?.() || null,
+          playerAnim: game.playerChar?.animationSnapshot?.() || null,
+          fpRig: game.fpRig?.debugInfo?.() || null,
+          bodyVisible: game.playerChar?.root?.isEnabled?.() ?? null,
+          weapon: { drawn: pc.drawn, ammo: pc.ammo, reload: pc.reload, cooldown: pc.cooldown, combo: pc.combo, log: (pc.log || []).slice(-12), lastShot: pc.lastShot || null, loadout: lo },
+          town: game.portVisual?.townInfo?.() || null,
+          cameraClamped: !!game.cameraCollision?.clamped,
+        };
+      },
+      async townInfo() { return game.portVisual?.townInfo?.() || null; },
+      async faunaInfo() { return { town: game.portVisual?.fauna?.info || null, ocean: game.wildlife?.info?.() || null }; },
+      async weaponLoadout() { return game.world?.player ? effectiveLoadout(game.world.player, game.world.modifiers) : null; },
+      async armoury(portId = null) {
+        const p = game.world?.ports?.[portId || game.world?.flags?.atPort || game.world?.homePort];
+        return p ? weaponStockFor(p, game.world).map((w) => ({ id: w.id, name: w.name, slot: w.slot, rarity: w.rarity, price: w.price, family: w.family, owned: w.owned, equipped: w.equipped })) : [];
+      },
+      async buyWeapon(itemId, portId = null) { return buyWeapon(game.world, portId || game.world.flags.atPort || game.world.homePort, itemId); },
+      async equipWeapon(itemId) { const r = equipWeapon(game.world, itemId); if (r.ok) { game.refreshPlayerGear(); if (game.portView === 'first') game.syncFirstPersonRig(); } return r; },
+      async weaponsOwned() { return { items: { ...(game.world?.player?.items || {}) }, equipped: { ...(game.world?.player?.equipped || {}) }, discovered: [...(game.world?.player?.discoveredWeapons || [])] }; },
       async camera(opts = {}) {
         game.freeCamera = opts.free !== false;
         if (opts.alpha != null) game.camera.alpha = opts.alpha;

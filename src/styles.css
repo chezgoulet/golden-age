@@ -453,3 +453,30 @@ html[data-reduce-motion=true] *{transition-duration:.01ms!important}
   #minimap{width:110px;height:110px}
   .codex-body{columns:1}
 }
+
+/* Armoury & loadout */
+.armoury-screen{width:min(1180px,96vw);max-height:92vh;overflow:auto}
+.armoury-title{margin:20px 0 10px;font-family:var(--serif);color:var(--gold);font-size:19px;border-bottom:1px solid rgba(232,194,106,.25);padding-bottom:6px}
+.armoury-title .muted{font-family:inherit;font-size:11px;color:#9fb0b8;font-weight:400}
+.armoury-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:14px}
+.weapon-card{background:linear-gradient(160deg,rgba(16,32,43,.92),rgba(9,19,27,.96));border:1px solid rgba(232,194,106,.18);border-left:3px solid #8a8a8a;border-radius:6px;padding:10px 11px;display:flex;flex-direction:column;gap:6px;min-height:132px}
+.weapon-card.rarity-common{border-left-color:#a6b0b5}
+.weapon-card.rarity-uncommon{border-left-color:#5fb072}
+.weapon-card.rarity-rare{border-left-color:#d9a441;background:linear-gradient(160deg,rgba(34,30,20,.92),rgba(11,20,27,.97))}
+.weapon-card.equipped{box-shadow:inset 0 0 0 1px rgba(232,194,106,.45)}
+.weapon-head{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.weapon-head strong{font-family:var(--serif);color:#f1e3c2;font-size:14px;line-height:1.15}
+.weapon-rarity{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#c9b37a;white-space:nowrap}
+.rarity-uncommon .weapon-rarity{color:#86d094}
+.rarity-rare .weapon-rarity{color:#f0c66a}
+.weapon-desc{font-size:10.5px;line-height:1.45;color:#b9c5ca;margin:0;flex:1}
+.weapon-stats{font-size:10px;line-height:1.4;color:#e0c987;background:rgba(0,0,0,.22);border-radius:4px;padding:4px 6px}
+.weapon-foot{display:flex;justify-content:flex-end}
+.slot-badge{display:inline-block;font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:#10202b;background:#e8c26a;border-radius:3px;padding:1px 6px;margin-right:4px;vertical-align:middle}
+.equipped-badge{background:#7fbf8d}
+.loadout-summary{font-size:11px;line-height:1.8;color:#d8d2c2;margin-bottom:6px}
+.loadout-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-bottom:1px dashed rgba(255,255,255,.08)}
+.loadout-row strong{display:block;font-size:11.5px;color:#efe3c6}
+.loadout-row span{display:block;font-size:9.5px;color:#94a3aa}
+.loadout-row.equipped strong{color:#f0c66a}
+@media (max-width:980px){.armoury-grid{grid-template-columns:1fr 1fr}}
