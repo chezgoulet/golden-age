@@ -12,6 +12,7 @@ import {
   assetsLoaded, getOutfitContainer, instantiateOutfit, instantiateHair, instantiateFpArm, retargetClip, getLibraryClip, libraryClipNames,
 } from './assets.js';
 import charStyles from '../data/character_styles.json';
+import garmentRecipes from '../data/garment_recipes.json';
 import { buildWeaponMesh } from './weapons.js';
 import { ITEM_BY_ID } from '../sim/content.js';
 
@@ -27,6 +28,8 @@ export const ROLE_CFG = Object.fromEntries(
     outfitF: spec.recipeF || spec.recipe,
     nativeRecipe: spec.recipe,
     nativeRecipeF: spec.recipeF || spec.recipe,
+    foundryRecipe: spec.foundryRecipe || null,
+    foundryRecipeF: spec.foundryRecipeF || spec.foundryRecipe || null,
     female: !!spec.female,
     hair: spec.hair || null,
     hairF: spec.hairF || spec.hair || null,
@@ -94,9 +97,11 @@ export function roleConfig(kind, female) {
   const base = ROLE_CFG[kind] || ROLE_CFG.sailor;
   const pal = { ...(PALETTES[kind] || PALETTES.captain) };
   const isFemale = female ?? !!base.female;
-  const outfit = isFemale ? (base.outfitF || base.outfit) : base.outfit;
+  const foundry = isFemale ? (base.foundryRecipeF || base.foundryRecipe) : base.foundryRecipe;
+  const outfit = foundry || (isFemale ? (base.outfitF || base.outfit) : base.outfit);
   const hair = isFemale ? (base.hairF || base.hair) : base.hair;
-  return { ...base, outfit, hair, pal, female: isFemale };
+  const nativeRecipe = isFemale ? (base.nativeRecipeF || base.nativeRecipe || base.outfitF || base.outfit) : (base.nativeRecipe || base.outfit);
+  return { ...base, outfit, hair, pal, female: isFemale, foundry: !!foundry, nativeRecipe };
 }
 
 // ---------------------------------------------------------------------------
@@ -477,10 +482,14 @@ function createRiggedCharacter(scene, opts, cfg) {
   root.scaling.setAll(scale * (cfg.scale || 1) * (opts.scaleMul || 1));
   let curBaseMoving = 0;
 
+  const isFoundry = !!cfg.foundry || Object.prototype.hasOwnProperty.call(garmentRecipes.outfits || {}, outfit);
   const api = {
     root, modelRoot, skeleton, bones: boneMap, boneNode, outfit, kind, female: cfg.female,
     isRigged: true, animatedBy: 'ual-clips', gearRoot, hatNode, regaliaNode, hairNode, beardNode, scabbard,
-    nativeOutfit: true, nativeRecipe: outfit, nativeParts: charStyles.recipes?.[outfit]?.parts || [],
+    nativeOutfit: !isFoundry, foundryOutfit: isFoundry,
+    nativeRecipe: isFoundry ? (cfg.nativeRecipe || cfg.nativeRecipeF) : outfit,
+    foundryRecipe: isFoundry ? outfit : null,
+    nativeParts: isFoundry ? (garmentRecipes.outfits?.[outfit]?.garments || []) : (charStyles.recipes?.[outfit]?.parts || []),
     weaponNodes, activeWeapons, groups,
     get state() { return state; },
     get activeWeapon() { return activeWeapons.type; },
@@ -550,7 +559,8 @@ function createRiggedCharacter(scene, opts, cfg) {
       const bone = boneNode('upperarm_r');
       const q = bone?.rotationQuaternion;
       return {
-        rigged: true, mode: 'ual-clips', outfit, recipe: outfit, nativeOutfit: true, hair: hairStyle, beard: !!beardNode, state, clip: currentClip, baseState, autoLocomotion,
+        rigged: true, mode: 'ual-clips', outfit, recipe: outfit, nativeOutfit: !isFoundry, foundryOutfit: isFoundry,
+        foundryGarments: isFoundry ? (garmentRecipes.outfits?.[outfit]?.garments || []) : [], hair: hairStyle, beard: !!beardNode, state, clip: currentClip, baseState, autoLocomotion,
         animating: !!currentGroup?.isPlaying,
         frame: a?.masterFrame ?? null, masterFrame: a?.masterFrame ?? null,
         boneCount: skeleton?.bones?.length || 0,

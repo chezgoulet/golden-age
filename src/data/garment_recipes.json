@@ -1,0 +1,506 @@
+{
+  "version": 1,
+  "generator": "tools/build-foundry-garments.py",
+  "textureGenerator": "tools/build-foundry-textures.py",
+  "description": "Parametric garment foundry for Golden Age. Every garment is derived from duplicated regions of the Quaternius Universal Base Characters body, offset along the body normals, finished with extruded hems/cuffs/collar/waistband/boot cuffs, solidified and skinned by transferring weights from the base body. No primitive clothing shells are used.",
+  "bodies": {
+    "male": {
+      "source": "Superhero_Male_FullBody.gltf",
+      "mesh": "SuperHero_Male",
+      "skinMaterial": "MI_Superhero_Male",
+      "browMaterial": "MI_Hair_1"
+    },
+    "female": {
+      "source": "Superhero_Female_FullBody.gltf",
+      "mesh": "Superhero_Female",
+      "skinMaterial": "MI_Superhero_Female",
+      "browMaterial": "MI_Hair_2"
+    }
+  },
+  "landmarks": {
+    "ground_clamp": {
+      "body": "min_z",
+      "offset": 0.004
+    },
+    "pelvis_z": {
+      "bone": "pelvis",
+      "component": "z",
+      "offset": 0.0
+    },
+    "neck_base_z": {
+      "bone": "neck_01",
+      "component": "z",
+      "offset": 0.0
+    },
+    "wrist_x": {
+      "bone": "hand_l",
+      "component": "x",
+      "offset": 0.0
+    },
+    "knee_z": {
+      "bone": "calf_l",
+      "component": "z",
+      "offset": 0.0
+    },
+    "foot_z": {
+      "bone": "foot_l",
+      "component": "z",
+      "offset": 0.0
+    },
+    "arm_z": {
+      "bone": "upperarm_l",
+      "component": "z",
+      "offset": 0.0
+    },
+    "waist_cut": {
+      "ref": "pelvis_z",
+      "offset": 0.116
+    },
+    "shirt_hem": {
+      "ref": "waist_cut",
+      "offset": -0.065
+    },
+    "neck_cut": {
+      "ref": "neck_base_z",
+      "offset": 0.032
+    },
+    "neck_skin_cut": {
+      "ref": "neck_base_z",
+      "offset": -0.02
+    },
+    "wrist_cut": {
+      "ref": "wrist_x",
+      "offset": -0.021
+    },
+    "hand_skin_cut": {
+      "ref": "wrist_cut",
+      "offset": -0.015
+    },
+    "hand_z_min": {
+      "ref": "arm_z",
+      "offset": -0.16
+    },
+    "hand_z_max": {
+      "ref": "arm_z",
+      "offset": 0.12
+    },
+    "breeches_hem": {
+      "ref": "knee_z",
+      "offset": -0.142
+    },
+    "boot_top": {
+      "ref": "knee_z",
+      "offset": -0.087
+    },
+    "foot_smooth_z": {
+      "ref": "foot_z",
+      "offset": 0.054
+    },
+    "waistcoat_hem": {
+      "ref": "waist_cut",
+      "offset": -0.075
+    },
+    "waistcoat_neck": {
+      "ref": "neck_base_z",
+      "offset": -0.012
+    },
+    "waistcoat_v_start": {
+      "ref": "neck_base_z",
+      "offset": -0.2
+    },
+    "waistcoat_v_width": {
+      "ref": "waistcoat_neck",
+      "offset": 0.0
+    },
+    "belt_bottom": {
+      "ref": "waist_cut",
+      "offset": -0.004
+    },
+    "belt_top": {
+      "ref": "waist_cut",
+      "offset": 0.032
+    }
+  },
+  "materials": {
+    "MI_Foundry_Shirt": {
+      "key": "Shirt",
+      "color": "#e9e4d7",
+      "roughness": 0.88,
+      "weave": "linen",
+      "normalStrength": 0.55,
+      "wear": 0.1,
+      "threads": 128,
+      "textureSize": 256
+    },
+    "MI_Foundry_Breeches": {
+      "key": "Breeches",
+      "color": "#5b3b23",
+      "roughness": 0.92,
+      "weave": "twill",
+      "normalStrength": 0.65,
+      "wear": 0.22,
+      "threads": 96,
+      "textureSize": 256
+    },
+    "MI_Foundry_Belt": {
+      "key": "Belt",
+      "color": "#2c1c12",
+      "roughness": 0.52,
+      "weave": "leather",
+      "normalStrength": 0.75,
+      "wear": 0.2,
+      "threads": 64,
+      "textureSize": 256
+    },
+    "MI_Foundry_Boots": {
+      "key": "Boots",
+      "color": "#3b2618",
+      "roughness": 0.56,
+      "weave": "leather",
+      "normalStrength": 0.85,
+      "wear": 0.3,
+      "threads": 64,
+      "textureSize": 256
+    },
+    "MI_Foundry_Waistcoat": {
+      "key": "Waistcoat",
+      "color": "#7b6238",
+      "roughness": 0.9,
+      "weave": "twill",
+      "normalStrength": 0.6,
+      "wear": 0.18,
+      "threads": 96,
+      "textureSize": 256
+    }
+  },
+  "garments": {
+    "shirt": {
+      "description": "Period pullover shirt duplicated from the mannequin torso and arms: tucked waist hem, standing folded collar around the neck opening, cuffed wrists.",
+      "material": "MI_Foundry_Shirt",
+      "slices": [
+        {
+          "name": "hem",
+          "axis": "z",
+          "landmark": "shirt_hem",
+          "mode": "above"
+        },
+        {
+          "name": "neck",
+          "axis": "z",
+          "landmark": "neck_cut",
+          "mode": "below"
+        },
+        {
+          "name": "wrist",
+          "axis": "x",
+          "landmark": "wrist_cut",
+          "mode": "abs_below"
+        }
+      ],
+      "offset": 0.016,
+      "smooth": 2,
+      "solidify": 0.004,
+      "uvScale": 1.0,
+      "orient": {
+        "mode": "radial_z",
+        "y_center": 0.02,
+        "z_range": [
+          1.0,
+          1.5
+        ]
+      },
+      "features": [
+        {
+          "type": "collar",
+          "plane": "neck",
+          "subdivide": 1,
+          "rows": [
+            {
+              "out": 0.008,
+              "up": 0.024
+            },
+            {
+              "out": 0.012,
+              "up": -0.007
+            }
+          ]
+        },
+        {
+          "type": "cuff",
+          "plane": "wrist",
+          "rows": [
+            {
+              "along": 0.032,
+              "out": 0.007
+            }
+          ]
+        },
+        {
+          "type": "hem",
+          "plane": "hem",
+          "rows": [
+            {
+              "out": -0.003,
+              "down": 0.012
+            }
+          ]
+        }
+      ],
+      "uvOffset": [
+        0.13,
+        0.21
+      ]
+    },
+    "breeches": {
+      "description": "Brown period breeches duplicated from the mannequin hips and legs, knee-length legs finished with a tucked hem inside the boot shafts; waist covered by the foundry leather belt band.",
+      "material": "MI_Foundry_Breeches",
+      "slices": [
+        {
+          "name": "leg_hem",
+          "axis": "z",
+          "landmark": "breeches_hem",
+          "mode": "above"
+        },
+        {
+          "name": "waist",
+          "axis": "z",
+          "landmark": "waist_cut",
+          "mode": "below"
+        }
+      ],
+      "offset": 0.023,
+      "smooth": 1,
+      "solidify": 0.0045,
+      "uvScale": 1.0,
+      "orient": {
+        "mode": "radial_z",
+        "y_center": 0.02,
+        "z_range": [
+          0.7,
+          1.0
+        ]
+      },
+      "features": [
+        {
+          "type": "hem",
+          "plane": "leg_hem",
+          "rows": [
+            {
+              "out": 0.002,
+              "down": 0.02
+            }
+          ]
+        }
+      ],
+      "uvOffset": [
+        0.37,
+        0.53
+      ]
+    },
+    "boots": {
+      "description": "Tall leather boots duplicated from the mannequin calves and feet, with toes relaxed into a round boot last, flattened soles, and folded flared boot cuffs.",
+      "material": "MI_Foundry_Boots",
+      "slices": [
+        {
+          "name": "boot_top",
+          "axis": "z",
+          "landmark": "boot_top",
+          "mode": "below"
+        }
+      ],
+      "offset": 0.03,
+      "smooth": 1,
+      "extraSmooth": {
+        "landmark": "foot_smooth_z",
+        "iterations": 14,
+        "factor": 0.6
+      },
+      "clampZ": "ground_clamp",
+      "solidify": 0.005,
+      "uvScale": 0.7,
+      "orient": {
+        "mode": "radial_legs",
+        "leg_x": 0.11,
+        "y_center": 0.03,
+        "z_range": [
+          0.15,
+          0.4
+        ]
+      },
+      "features": [
+        {
+          "type": "boot_cuff",
+          "plane": "boot_top",
+          "rows": [
+            {
+              "out": 0.01,
+              "up": 0.03
+            },
+            {
+              "out": 0.003,
+              "up": 0.008
+            }
+          ]
+        }
+      ],
+      "uvOffset": [
+        0.61,
+        0.17
+      ]
+    },
+    "waistcoat": {
+      "description": "Sleeveless period waistcoat duplicated from the mannequin torso: clean armholes/bound shoulders, V-neck opening, flared hip hem covering the waist.",
+      "material": "MI_Foundry_Waistcoat",
+      "slices": [
+        {
+          "name": "hem",
+          "axis": "z",
+          "landmark": "waistcoat_hem",
+          "mode": "above"
+        },
+        {
+          "name": "neck",
+          "axis": "z",
+          "landmark": "waistcoat_neck",
+          "mode": "below"
+        }
+      ],
+      "filters": [
+        {
+          "type": "weight_remove",
+          "bones": [
+            "upperarm_*",
+            "lowerarm_*",
+            "hand_*",
+            "thumb_*",
+            "index_*",
+            "middle_*",
+            "ring_*",
+            "pinky_*"
+          ],
+          "threshold": 0.35
+        },
+        {
+          "type": "front_v",
+          "y_max": -0.02,
+          "z_start": "waistcoat_v_start",
+          "z_end": "waistcoat_neck",
+          "half_width": 0.085
+        }
+      ],
+      "offset": 0.04,
+      "smooth": 0,
+      "solidify": 0.005,
+      "uvScale": 1.0,
+      "orient": {
+        "mode": "radial_z",
+        "y_center": 0.02,
+        "z_range": [
+          1.05,
+          1.5
+        ]
+      },
+      "features": [
+        {
+          "type": "hem",
+          "plane": "hem",
+          "rows": [
+            {
+              "out": 0.008,
+              "down": 0.07
+            }
+          ]
+        }
+      ],
+      "uvOffset": [
+        0.83,
+        0.41
+      ]
+    },
+    "belt": {
+      "description": "Leather waist belt duplicated from a clean horizontal band of the mannequin waist, following the body surface (including the back groove) over the breeches waistband.",
+      "material": "MI_Foundry_Belt",
+      "slices": [
+        {
+          "name": "belt_bottom",
+          "axis": "z",
+          "landmark": "belt_bottom",
+          "mode": "above"
+        },
+        {
+          "name": "belt_top",
+          "axis": "z",
+          "landmark": "belt_top",
+          "mode": "below"
+        }
+      ],
+      "offset": 0.033,
+      "smooth": 0,
+      "solidify": 0.004,
+      "uvScale": 0.8,
+      "uvOffset": [
+        0.47,
+        0.73
+      ],
+      "orient": {
+        "mode": "radial_z",
+        "y_center": 0.02,
+        "z_range": [
+          1.0,
+          1.2
+        ]
+      },
+      "features": []
+    }
+  },
+  "outfits": {
+    "m_foundry_hero": {
+      "gender": "male",
+      "description": "Hero foundry proof: white linen shirt, brown breeches with leather belt band and tall brown boots, fitted to the Universal Base Characters male body.",
+      "garments": [
+        "shirt",
+        "breeches",
+        "belt",
+        "boots"
+      ],
+      "skin": [
+        "head_neck",
+        "hands"
+      ],
+      "eyes": true,
+      "eyebrows": true
+    },
+    "f_foundry_hero": {
+      "gender": "female",
+      "description": "Female hero foundry proof using the same parametric garments fitted to the Universal Base Characters female body.",
+      "garments": [
+        "shirt",
+        "breeches",
+        "belt",
+        "boots"
+      ],
+      "skin": [
+        "head_neck",
+        "hands"
+      ],
+      "eyes": true,
+      "eyebrows": true
+    },
+    "m_foundry_waistcoat": {
+      "gender": "male",
+      "description": "Second foundry proof: the hero shirt/breeches/boots outfit plus the sleeveless foundry waistcoat from the same builder.",
+      "garments": [
+        "shirt",
+        "breeches",
+        "boots",
+        "waistcoat"
+      ],
+      "skin": [
+        "head_neck",
+        "hands"
+      ],
+      "eyes": true,
+      "eyebrows": true
+    }
+  }
+}

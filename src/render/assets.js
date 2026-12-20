@@ -7,9 +7,13 @@ import {
   LoadAssetContainerAsync, TransformNode, Vector3, Quaternion, Matrix, AnimationGroup, Texture, Color3,
 } from '@babylonjs/core';
 import charStyles from '../data/character_styles.json';
+import garmentRecipes from '../data/garment_recipes.json';
 
 const ROOT = '/assets/quaternius/';
 const OUTFITS = Object.keys(charStyles.recipes);
+const FOUNDRY_OUTFITS = Object.keys(garmentRecipes.outfits || {});
+export const ALL_OUTFITS = [...OUTFITS, ...FOUNDRY_OUTFITS];
+export { FOUNDRY_OUTFITS };
 const HAIR_ASSETS = [];
 for (const [gender, styles] of Object.entries(charStyles.hairStyles || {})) {
   for (const style of Object.keys(styles)) HAIR_ASSETS.push({ gender, style, key: `hair_${gender}_${style}` });
@@ -115,7 +119,7 @@ export async function loadQuaterniusAssets(scene, { onProgress = null } = {}) {
     for (const a of ANIMS) {
       jobs.push(loadAnimLibrary(scene, a).catch((err) => { lib.failures.push(`${a}: ${err.message}`); }));
     }
-    for (const o of OUTFITS) {
+    for (const o of ALL_OUTFITS) {
       jobs.push(loadOutfit(scene, o).catch((err) => { lib.failures.push(`${o}: ${err.message}`); }));
     }
     for (const h of HAIR_ASSETS) {
@@ -123,7 +127,7 @@ export async function loadQuaterniusAssets(scene, { onProgress = null } = {}) {
     }
     jobs.push(loadFpArm(scene).catch((err) => { lib.failures.push(`fp_arm: ${err.message}`); }));
     let done = 0;
-    const total = ANIMS.length + OUTFITS.length + HAIR_ASSETS.length + 1;
+    const total = ANIMS.length + ALL_OUTFITS.length + HAIR_ASSETS.length + 1;
     await Promise.all(jobs.map((p) => p.then(() => { done++; report(0.15 + 0.55 * (done / total), 'Rigging characters…'); })));
     // Environment models load in parallel; a single missing prop should never stop the game.
     const keys = Object.keys(MODEL_CATALOG);
@@ -190,10 +194,12 @@ function gStop(container) {
 }
 
 async function loadOutfit(scene, name) {
-  // Native-part recipe: one skinned mesh with one primitive per native atlas
-  // (and skin/eye/brow primitives). Textures are shared from characters/tex/
-  // and applied per role at instantiation, so no image data is duplicated.
-  const container = await LoadAssetContainerAsync(`${ROOT}characters/recipes/${name}.gltf`, scene, { pluginExtension: '.gltf' });
+  // Native-part recipes are single skinned glTF meshes with one primitive per
+  // native atlas; foundry outfits are skinned GLBs authored on the Universal
+  // Base Characters mannequin. Both share the 65-bone rig and the tex/ pool.
+  const foundry = FOUNDRY_OUTFITS.includes(name);
+  const url = foundry ? `${ROOT}characters/foundry/${name}.glb` : `${ROOT}characters/recipes/${name}.gltf`;
+  const container = await LoadAssetContainerAsync(url, scene, { pluginExtension: foundry ? '.glb' : '.gltf' });
   lib.outfits.set(name, container);
 }
 
@@ -256,6 +262,8 @@ export function getCharacterTexture(scene, file) {
     noMipmap: false, invertY: false, samplingMode: Texture.TRILINEAR_SAMPLINGMODE,
   });
   tex.name = file;
+  tex.wrapU = Texture.WRAP_ADDRESSMODE;
+  tex.wrapV = Texture.WRAP_ADDRESSMODE;
   cache.set(file, tex);
   return tex;
 }
@@ -290,6 +298,15 @@ function setPbrMaps(mat, maps) {
 
 export function nativeMaterialMaps(matName, role = null, gender = null) {
   const n = matName || '';
+  const foundry = /MI_Foundry_([A-Za-z0-9_]+)$/.exec(n);
+  if (foundry) {
+    const key = foundry[1];
+    return {
+      albedo: `T_Foundry_${key}_BaseColor.jpg`,
+      normal: `T_Foundry_${key}_Normal.jpg`,
+      orm: `T_Foundry_${key}_ORM.jpg`,
+    };
+  }
   if (/Peasant/i.test(n)) {
     return {
       albedo: role ? `T_Peasant_BaseColor_${role}.jpg` : 'T_Peasant_BaseColor.jpg',

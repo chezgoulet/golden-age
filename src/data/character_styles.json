@@ -218,7 +218,9 @@
       "gear": [
         "scabbard",
         "pouch"
-      ]
+      ],
+      "foundryRecipe": "m_foundry_hero",
+      "foundryRecipeF": "f_foundry_hero"
     },
     "governor": {
       "palette": {

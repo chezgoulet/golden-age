@@ -8,6 +8,7 @@ import {
 } from '../src/render/character.js';
 import { nativeMaterialMaps } from '../src/render/assets.js';
 import charStyles from '../src/data/character_styles.json';
+import garmentRecipes from '../src/data/garment_recipes.json';
 import { NATION_UNIFORMS, DRESS_TIERS } from '../src/sim/towns.js';
 
 const ROOT = process.cwd();
@@ -113,10 +114,13 @@ describe('native Quaternius character outfits', () => {
       for (const female of [false, true]) {
         const rc = roleConfig(kind, female);
         const recipe = rc.outfit;
-        expect(charStyles.recipes[recipe], `${kind}/${female ? 'f' : 'm'} recipe`).toBeTruthy();
+        const spec = garmentRecipes.outfits?.[recipe] || charStyles.recipes[recipe];
+        expect(spec, `${kind}/${female ? 'f' : 'm'} recipe`).toBeTruthy();
         const expectedGender = female ? 'female' : 'male';
-        expect(charStyles.recipes[recipe].gender, `${kind}/${expectedGender} recipe gender`).toBe(expectedGender);
+        expect(spec.gender, `${kind}/${expectedGender} recipe gender`).toBe(expectedGender);
         expect(charStyles.hairStyles[expectedGender][rc.hair], `${kind}/${expectedGender} hair ${rc.hair}`).toBeTruthy();
+        if (kind === 'captain') expect(rc.foundry, `${kind}/${expectedGender} foundry hero`).toBe(true);
+        else expect(charStyles.recipes[recipe], `${kind}/${expectedGender} native recipe`).toBeTruthy();
       }
       const pal = PALETTES[kind];
       expect(pal.coat).toMatch(/^#[0-9a-f]{6}$/i);
@@ -136,7 +140,7 @@ describe('native Quaternius character outfits', () => {
       .not.toBe(sha(path.join(CHAR_ROOT, 'tex', 'T_Ranger_BaseColor.jpg')));
   });
 
-  it('keeps the hero in the simple native Peasant white-shirt and brown-breeches base', () => {
+  it('keeps the hero in the foundry white-shirt and brown-breeches base on the Universal Base Characters body', () => {
     const pal = PALETTES.captain;
     const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
     const [cr, cg, cb] = rgb(pal.coat);
@@ -149,18 +153,40 @@ describe('native Quaternius character outfits', () => {
     expect(lr).toBeLessThan(140);
     expect(pal.pattern).toBe('plain');
     expect(pal.hat).toBe(null);
+    // Foundry fabric colours also match the plain white shirt / brown breeches brief.
+    const shirt = rgb(garmentRecipes.materials.MI_Foundry_Shirt.color);
+    const breeches = rgb(garmentRecipes.materials.MI_Foundry_Breeches.color);
+    expect(Math.min(...shirt)).toBeGreaterThan(200);
+    expect(Math.max(...shirt) - Math.min(...shirt)).toBeLessThan(40);
+    expect(breeches[0]).toBeGreaterThan(breeches[1]);
+    expect(breeches[1]).toBeGreaterThan(breeches[2]);
+    expect(breeches[0]).toBeLessThan(140);
     for (const [female, gender] of [[false, 'male'], [true, 'female']]) {
       const rc = roleConfig('captain', female);
-      expect(rc.outfit).toBe(female ? 'f_peasant' : 'm_peasant');
-      const recipe = charStyles.recipes[rc.outfit];
+      expect(rc.outfit).toBe(female ? 'f_foundry_hero' : 'm_foundry_hero');
+      expect(rc.foundry).toBe(true);
+      const recipe = garmentRecipes.outfits[rc.outfit];
       expect(recipe.gender).toBe(gender);
-      // Simple native Peasant silhouette only — no bracers, pauldrons, kneepads or Ranger body.
-      for (const part of recipe.parts) {
+      expect(recipe.garments).toEqual(['shirt', 'breeches', 'belt', 'boots']);
+      // The native Peasant recipe remains the untouched fallback reference.
+      expect(rc.nativeRecipe).toBe(female ? 'f_peasant' : 'm_peasant');
+      const nativeRecipe = charStyles.recipes[rc.nativeRecipe];
+      for (const part of nativeRecipe.parts) {
         expect(part.startsWith(female ? 'Female_Peasant_' : 'Male_Peasant_'), part).toBe(true);
       }
-      expect(recipe.parts.some((p) => /Bracer|Pauldron|Knee|Belts|Hood|Ranger/.test(p))).toBe(false);
+      expect(nativeRecipe.parts.some((p) => /Bracer|Pauldron|Knee|Belts|Hood|Ranger/.test(p))).toBe(false);
     }
     expect(ROLE_CFG.captain.beard).toBe(false);
+    // Foundry garments are parameterised body-derived recipes, including the waistcoat proof.
+    for (const g of ['shirt', 'breeches', 'belt', 'boots', 'waistcoat']) {
+      const spec = garmentRecipes.garments[g];
+      expect(spec, `garment ${g}`).toBeTruthy();
+      expect(spec.slices.length, `${g} body-region slices`).toBeGreaterThan(0);
+      expect(spec.offset, `${g} normal offset`).toBeGreaterThan(0);
+      expect(spec.solidify, `${g} solidify`).toBeGreaterThan(0);
+    }
+    expect(garmentRecipes.garments.waistcoat.filters.some((f) => f.type === 'front_v')).toBe(true);
+    expect(garmentRecipes.outfits.m_foundry_waistcoat.garments).toContain('waistcoat');
   });
 
   it('preserves skin/hair maps and ships palette variants for nation and dress-tier colour overrides', () => {
