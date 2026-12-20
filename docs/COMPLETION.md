@@ -1,5 +1,15 @@
 # Completion report against GOAL.md
 
+
+> **Gauntlet upgrade (feat/gauntlet-1):** `GAUNTLET-REPORT.md` records the
+> graphical/immersion pass: rigged Quaternius characters and UAL animation state
+> machine, first/third-person captain on foot, expanded sword/firearm armoury
+> with save persistence, wealth/defence/war-driven living towns, enhanced
+> island topography/flora/fauna, upgraded hero and AI ships, and the real
+> verification evidence (unit/e2e/smoke/build, 1080p screenshots, performance).
+> Where this older report describes procedural-only characters or fixed town
+> decoration, treat the gauntlet report as the current status.
+
 This document maps the GOAL.md acceptance criteria to what is in the build and
 how it was verified. It is deliberately explicit about the remaining gaps: the
 project is a complete, playable vertical slice plus most of the full-game
