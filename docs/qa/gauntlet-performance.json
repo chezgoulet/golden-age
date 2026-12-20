@@ -1,0 +1,176 @@
+{
+  "viewport": "1280x720",
+  "backend": "webgl2",
+  "gpu": "ANGLE (Google, Vulkan 1.3.0 (SwiftShader Device (Subzero) (0x0000C0DE)), SwiftShader driver)",
+  "samples": [
+    {
+      "quality": "low",
+      "frames": 3,
+      "seconds": 3.81,
+      "paintedFps": 0.79,
+      "paintedMs": 1269,
+      "hardwareScale": 0.6,
+      "renderWidth": 768,
+      "renderHeight": 432,
+      "visibleMeshes": 587,
+      "people": {
+        "fixed": 7,
+        "crowd": 6,
+        "guards": 2,
+        "rosterFixed": 7,
+        "rosterCrowd": 6,
+        "rosterGuards": 2
+      },
+      "crowdCap": 6,
+      "mergedMeshes": 39,
+      "glow": false,
+      "shadows": false,
+      "crowds": 6,
+      "guards": 2,
+      "fauna": {
+        "land": 11,
+        "sea": 4,
+        "kinds": [
+          "chicken",
+          "dog",
+          "cat",
+          "iguana",
+          "crab",
+          "gull",
+          "pigeon",
+          "dolphin",
+          "manta",
+          "shark"
+        ],
+        "counts": {
+          "chickens": 1,
+          "pigs": 0,
+          "goats": 0,
+          "dogs": 3,
+          "cats": 2,
+          "horses": 0,
+          "iguanas": 1,
+          "gulls": 5,
+          "crabs": 3
+        }
+      }
+    },
+    {
+      "quality": "medium",
+      "frames": 3,
+      "seconds": 2.8,
+      "paintedFps": 1.07,
+      "paintedMs": 933,
+      "hardwareScale": 0.8,
+      "renderWidth": 1024,
+      "renderHeight": 576,
+      "visibleMeshes": 901,
+      "people": {
+        "fixed": 7,
+        "crowd": 11,
+        "guards": 4,
+        "rosterFixed": 7,
+        "rosterCrowd": 11,
+        "rosterGuards": 4
+      },
+      "crowdCap": 11,
+      "mergedMeshes": 42,
+      "glow": false,
+      "shadows": true,
+      "crowds": 11,
+      "guards": 4,
+      "fauna": {
+        "land": 13,
+        "sea": 5,
+        "kinds": [
+          "chicken",
+          "dog",
+          "cat",
+          "iguana",
+          "crab",
+          "gull",
+          "pigeon",
+          "dolphin",
+          "manta",
+          "shark"
+        ],
+        "counts": {
+          "chickens": 1,
+          "pigs": 0,
+          "goats": 0,
+          "dogs": 3,
+          "cats": 2,
+          "horses": 0,
+          "iguanas": 1,
+          "gulls": 5,
+          "crabs": 3
+        }
+      }
+    },
+    {
+      "quality": "high",
+      "frames": 2,
+      "seconds": 2.8,
+      "paintedFps": 0.71,
+      "paintedMs": 1400,
+      "hardwareScale": 1,
+      "renderWidth": 1280,
+      "renderHeight": 720,
+      "visibleMeshes": 1190,
+      "people": {
+        "fixed": 7,
+        "crowd": 19,
+        "guards": 11,
+        "rosterFixed": 7,
+        "rosterCrowd": 19,
+        "rosterGuards": 11
+      },
+      "crowdCap": 28,
+      "mergedMeshes": 42,
+      "glow": true,
+      "shadows": true,
+      "crowds": 19,
+      "guards": 11,
+      "fauna": {
+        "land": 17,
+        "sea": 6,
+        "kinds": [
+          "chicken",
+          "dog",
+          "cat",
+          "iguana",
+          "crab",
+          "gull",
+          "pigeon",
+          "dolphin",
+          "manta",
+          "shark",
+          "whale"
+        ],
+        "counts": {
+          "chickens": 1,
+          "pigs": 0,
+          "goats": 0,
+          "dogs": 3,
+          "cats": 2,
+          "horses": 0,
+          "iguanas": 1,
+          "gulls": 5,
+          "crabs": 3
+        }
+      }
+    }
+  ],
+  "simulation": {
+    "steps": 120,
+    "avgUpdateMs": 1.83
+  },
+  "errors": [],
+  "seaMedium": {
+    "mode": "sail",
+    "quality": "medium",
+    "frames": 5,
+    "seconds": 3.6,
+    "paintedFps": 1.39
+  }
+}

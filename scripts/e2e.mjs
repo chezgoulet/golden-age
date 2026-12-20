@@ -415,6 +415,133 @@ try {
   });
   check('mid-storm save/load restores weather', Math.abs(storm.storm - 0.82) < 1e-6 && Math.abs(storm.wind - 27) < 1e-6, JSON.stringify(storm));
 
+  console.log('• gauntlet: on-foot captain, weapons, living towns, fauna, ships');
+  const gauntletStart = await page.evaluate(async () => {
+    const G = window.__GAME__; const g = G.game;
+    g.renderer.setQuality('high'); g.qualityController.update = () => 'high';
+    await G.newGame({ name: 'Gauntlet QA', specialty: 'Swordfighting', nation: 'England', era: '1680', seed: 77 });
+    document.querySelector('#dialogue [data-action="dialogue-choice"]')?.click();
+    g.ui.hideDialogue(); g._tutorialStep = 99; g.ui.hideTutorial?.();
+    g.world.time.hour = 16.2; g.world.weather.windDir = 0.9; g.world.weather.windSpeed = 14; g.world.weather.cloud = 0.3; g.world.weather.storm = 0;
+    await G.step(1 / 30, 8);
+    const ship = g.playerVisual;
+    return {
+      assets: await G.assetInfo(),
+      ship: { rig: ship.rig, sails: ship.sails.length, crew: ship.crew.length, crewRigged: ship.crew.filter((c) => c.debugInfo?.().rigged).length, children: ship.root.getChildMeshes().length, pennants: ship.pennants.length },
+      wildlife: G.game.wildlife?.info?.() || null,
+    };
+  });
+  check('gauntlet assets loaded (outfits, clips, models)', gauntletStart.assets.loaded && gauntletStart.assets.outfits >= 4 && gauntletStart.assets.clips >= 80 && gauntletStart.assets.models >= 30, JSON.stringify(gauntletStart.assets));
+  check('hero ship with rigged crew + open-sea wildlife', gauntletStart.ship.sails >= 6 && gauntletStart.ship.crewRigged >= 3 && gauntletStart.ship.children >= 20 && gauntletStart.ship.pennants >= 2 && gauntletStart.wildlife?.entries?.includes('dolphin') && gauntletStart.wildlife?.entries?.includes('shark'), JSON.stringify(gauntletStart.ship));
+
+  await page.evaluate(async () => {
+    const G = window.__GAME__; await G.sailTo('tortuga'); await G.step(1 / 30, 4); await G.dock(); await G.stepPort(1 / 30, 2);
+    await new Promise((r) => setTimeout(r, 2200));
+  });
+  const gauntletTown = await page.evaluate(async () => {
+    const G = window.__GAME__; const g = G.game;
+    const p0 = await G.portInfo(); const ti = await G.townInfo(); const pv = g.portVisual;
+    const a0 = g.playerChar.animationSnapshot(); g.scene.render(); g.scene.render(); const a1 = g.playerChar.animationSnapshot();
+    // walk on foot + collision
+    g.input.down.add('KeyW'); const walked = await G.stepPort(1 / 30, 8); g.input.down.delete('KeyW');
+    const b = pv.layout.buildings.find((x) => x.type === 'governor');
+    const wallLimit = b.z + b.d / 2 + 0.9;
+    g.charPos.x = b.x; g.charPos.z = b.z + b.d / 2 + 2.6; g.cameraYaw = Math.PI;
+    g.input.down.add('KeyW'); const stopped = await G.stepPort(1 / 30, 20); g.input.down.delete('KeyW');
+    g.charPos.x = b.x; g.charPos.z = b.z + b.d / 2 + 1.6; g.cameraYaw = 0; g.cameraPitch = 0;
+    const camCol = await G.stepPort(1 / 30, 1);
+    // first/third person
+    const v1 = await G.setView('first'); await G.stepPort(1 / 30, 2); const fpInfo = await G.portInfo();
+    const v2 = await G.setView('third'); await G.stepPort(1 / 30, 2); const tpInfo = await G.portInfo();
+    // sword + firearm
+    g.charPos.x = 1.5; g.charPos.z = 26; g.cameraYaw = Math.PI; g.cameraPitch = 0; await G.stepPort(1 / 30, 2);
+    await G.drawWeapon('sword'); await G.stepPort(1 / 30, 3); const sw0 = await G.portInfo();
+    await G.attack(); const sw1 = await G.stepPort(1 / 30, 2);
+    await G.stepPort(1 / 30, 16); // let sword cooldown clear
+    await G.fireWeapon(); const gun1 = await G.stepPort(1 / 30, 2);
+    await G.stepPort(1 / 30, 20);
+    const dry = await G.fireWeapon();
+    await G.reloadWeapon(); const rl = await G.stepPort(1 / 30, 2);
+    const rlDone = await G.stepPort(1 / 30, 85);
+    await G.holster();
+    return {
+      ti, p0, a0, a1, walked, stopped, wallLimit, camCol, v1, fpInfo, v2, tpInfo, sw0, sw1, gun1, dry, rl, rlDone,
+      controls: g.controlsHint(),
+      crowdRigged: pv.crowd.filter((c) => c.character.isRigged).length, crowd: pv.crowd.length, guardRigged: pv.guards.filter((c) => c.character.isRigged).length, guards: pv.guards.length,
+    };
+  });
+  check('town has rigged, systemic population & dressing', gauntletTown.p0.playerRig?.rigged && gauntletTown.p0.playerRig.boneCount === 65 && gauntletTown.crowd >= 5 && gauntletTown.crowdRigged === gauntletTown.crowd && gauntletTown.guards >= 1 && gauntletTown.guardRigged === gauntletTown.guards && gauntletTown.ti.ambient.length === gauntletTown.ti.ambientTarget && gauntletTown.ti.mergedMeshes >= 8, JSON.stringify({ crowd: gauntletTown.crowd, guards: gauntletTown.guards, rig: gauntletTown.p0.playerRig?.rigged, ambient: gauntletTown.ti?.ambientTarget }));
+  check('fauna present on land/air/sea', gauntletTown.ti.fauna.land >= 5 && gauntletTown.ti.fauna.sea >= 2 && gauntletTown.ti.fauna.kinds.length >= 5, JSON.stringify(gauntletTown.ti.fauna?.kinds));
+  check('port controls hint lists first/third person, sword and firearm keys', /<kbd>V<\/kbd>/.test(gauntletTown.controls) && /<kbd>Q<\/kbd>/.test(gauntletTown.controls) && /<kbd>F<\/kbd>/.test(gauntletTown.controls) && /<kbd>R<\/kbd>/.test(gauntletTown.controls) && /<kbd>Space<\/kbd>/.test(gauntletTown.controls), gauntletTown.controls);
+  check('skeleton clip bound and advancing', gauntletTown.a0.group && gauntletTown.p0.playerRig.animating && (Math.abs((gauntletTown.a1.frame || 0) - (gauntletTown.a0.frame || 0)) > 0.05 || JSON.stringify(gauntletTown.a1.boneQuat) !== JSON.stringify(gauntletTown.a0.boneQuat)), JSON.stringify({ f0: gauntletTown.a0.frame, f1: gauntletTown.a1.frame }));
+  check('captain walks on foot with walk/sprint animation', Math.hypot(gauntletTown.walked.charPos.x, gauntletTown.walked.charPos.z - 56) > 0.5 && ['walk', 'sprint'].includes(gauntletTown.walked.playerAnim?.state), JSON.stringify({ pos: gauntletTown.walked.charPos, state: gauntletTown.walked.playerAnim?.state }));
+  check('building collision stops the captain and camera', gauntletTown.stopped.charPos.z >= gauntletTown.wallLimit - 0.05 && gauntletTown.camCol.cameraCollision?.clamped === true && gauntletTown.camCol.camera.radius < gauntletTown.camCol.cameraCollision.desired, JSON.stringify({ z: gauntletTown.stopped.charPos.z, limit: gauntletTown.wallLimit, cam: gauntletTown.camCol.cameraCollision }));
+  check('V-equivalent toggles first/third person with arms rig', gauntletTown.v1 === 'first' && gauntletTown.fpInfo.bodyVisible === false && gauntletTown.fpInfo.fpRig?.visible === true && gauntletTown.v2 === 'third' && gauntletTown.tpInfo.bodyVisible === true, JSON.stringify({ v1: gauntletTown.v1, v2: gauntletTown.v2, fp: gauntletTown.fpInfo.fpRig?.visible }));
+  check('sword draw/attack and firearm fire/dry/reload work on foot', gauntletTown.sw0.playerRig.weapon === 'sword' && gauntletTown.sw1.weapon.log.some((l) => l.type === 'sword') && gauntletTown.gun1.playerRig.weapon === 'firearm' && gauntletTown.gun1.weapon.log.some((l) => l.type === 'firearm') && gauntletTown.gun1.weapon.ammo === 0 && gauntletTown.dry === false && gauntletTown.rlDone.weapon.ammo === 1 && gauntletTown.rlDone.weapon.reload === 0, JSON.stringify({ sw: gauntletTown.sw1.weapon.log.slice(-1), gun: gauntletTown.gun1.weapon.log.slice(-1), ammo: gauntletTown.rlDone.weapon.ammo }));
+
+  const gqArm = await page.evaluate(async () => {
+    const G = window.__GAME__; const g = G.game;
+    g.world.player.gold = 9000; g.ui.hideScreen();
+    await G.openShipyard(); await new Promise((r) => setTimeout(r, 300));
+    const cards = document.querySelectorAll('.weapon-card').length;
+    const stock = await G.armoury();
+    const swordPick = stock.find((w) => w.slot === 'sword' && w.rarity !== 'common' && !w.owned);
+    const gunPick = stock.find((w) => w.slot === 'firearm' && w.rarity !== 'common' && !w.owned);
+    document.querySelector(`[data-action="buy-weapon"][data-value="${swordPick.id}"]`)?.click();
+    await new Promise((r) => setTimeout(r, 100));
+    document.querySelector(`[data-action="buy-weapon"][data-value="${gunPick.id}"]`)?.click();
+    await new Promise((r) => setTimeout(r, 100));
+    for (const id of [swordPick.id, gunPick.id]) {
+      [...document.querySelectorAll('[data-action="equip-item"]')].find((el) => el.dataset.value === id)?.click();
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    const lo = await G.weaponLoadout(); const owned = await G.weaponsOwned(); g.onUIAction('close-panel');
+    await G.save('gauntlet-eq'); g.world.player.items = {}; g.world.player.equipped = { weapon: null, firearm: null };
+    await G.load('gauntlet-eq'); await new Promise((r) => setTimeout(r, 300));
+    return { cards, familyNames: [...new Set(stock.map((w) => w.family))], picked: [swordPick.id, gunPick.id], lo, loAfter: await G.weaponLoadout(), ownedAfter: await G.weaponsOwned(), gold: g.world.player.gold };
+  });
+  check('armoury stocks all sword and firearm families and equips purchases', gqArm.cards >= 8 && ['cutlass', 'rapier', 'smallsword', 'broadsword', 'boarding_axe'].every((f) => gqArm.familyNames.includes(f)) && gqArm.familyNames.includes('pistol') && gqArm.familyNames.includes('long_gun') && gqArm.loAfter.sword.id === gqArm.lo.sword.id && gqArm.loAfter.firearm.id === gqArm.lo.firearm.id && gqArm.ownedAfter.equipped.weapon === gqArm.lo.sword.id, JSON.stringify({ cards: gqArm.cards, picked: gqArm.picked, after: [gqArm.loAfter?.sword?.id, gqArm.loAfter?.firearm?.id] }));
+  check('purchased weapons spent gold and persisted', gqArm.ownedAfter.items[gqArm.picked[0]] === 1 && gqArm.ownedAfter.items[gqArm.picked[1]] === 1 && gqArm.gold < 9000 && gqArm.ownedAfter.equipped.weapon === gqArm.picked[0] && gqArm.ownedAfter.equipped.firearm === gqArm.picked[1], JSON.stringify({ gold: gqArm.gold, picked: gqArm.picked }));
+
+  const gqDuel = await page.evaluate(async () => {
+    const G = window.__GAME__; const g = G.game;
+    if (g.mode !== 'port') { await G.sailTo('tortuga'); await G.step(1 / 30, 3); await G.dock(); await G.step(1 / 30, 2); }
+    g.ui.hideScreen(); g.ui.hideDialogue();
+    await G.startDuel({ enemySkill: 2, enemyHp: 200 }); await G.step(1 / 30, 3);
+    const p0 = g.duelPlayerChar.debugInfo(); const e0 = g.duelEnemyChar.debugInfo();
+    g.duel.enemy.guard = 'left'; await G.duelAction('attack', 'mid'); await G.step(1 / 30, 1);
+    const p1 = g.duelPlayerChar.debugInfo();
+    await G.winDuel(); await G.step(1 / 30, 2); await new Promise((r) => setTimeout(r, 1600));
+    return { p0, e0, p1, pw: g.duelPlayerChar.activeWeapon, ew: g.duelEnemyChar.activeWeapon, mode: g.mode, crewHiddenAfter: g.playerVisual?.crew?.some((c) => !c.root.isEnabled()) };
+  });
+  check('duel stages rigged armed duelists with sword animation and resolves', gqDuel.p0.rigged && gqDuel.e0.rigged && gqDuel.pw === 'sword' && gqDuel.ew === 'sword' && gqDuel.p0.boneCount === 65 && gqDuel.p1.state !== 'idle' && gqDuel.mode !== 'duel' && !gqDuel.crewHiddenAfter, JSON.stringify({ p: gqDuel.p1?.state, mode: gqDuel.mode, crew: gqDuel.crewHiddenAfter }));
+
+  const gqCompare = await page.evaluate(async () => {
+    const G = window.__GAME__; const g = G.game;
+    const grab = async (pid) => {
+      await G.sailTo(pid); await G.step(1 / 30, 3); await G.dock(); await G.stepPort(1 / 30, 2);
+      for (let i = 0; i < 30; i++) { if (g.portVisual?.peopleReady) break; await new Promise((r) => setTimeout(r, 150)); }
+      if (g.portVisual) g.portVisual.crowd.forEach((c) => c.character.root.setEnabled(true));
+      const ti = await G.townInfo(); const pv = g.portVisual;
+      return { wealth: ti.wealth, ambientTarget: ti.ambientTarget, crowd: pv.crowd.length, guards: pv.guards.length, stalls: ti.stalls, lanterns: ti.lanternCount, dress: ti.dressId };
+    };
+    if (g.mode === 'port') g.leavePort();
+    g.world.politics.wars = [];
+    Object.assign(g.world.ports.port_royale, { wealth: 4, defense: 4, unrest: 0, blockade: false, prosperity: 0.95 });
+    Object.assign(g.world.ports.florida_keys, { wealth: 1, defense: 1, unrest: 0.2, blockade: false, prosperity: 0.35 });
+    const rich = await grab('port_royale'); g.leavePort();
+    const poor = await grab('florida_keys'); g.leavePort();
+    return { rich, poor };
+  });
+  check('wealth shapes visible population, stalls, lights and dress', gqCompare.rich.crowd > gqCompare.poor.crowd && gqCompare.rich.guards > gqCompare.poor.guards && gqCompare.rich.stalls > gqCompare.poor.stalls && gqCompare.rich.lanterns > gqCompare.poor.lanterns && gqCompare.rich.dress !== gqCompare.poor.dress, JSON.stringify(gqCompare));
+
+  const gqShips = await page.evaluate(async () => {
+    const G = window.__GAME__; const out = [];
+    for (const id of ['war_canoe', 'sloop', 'caravel', 'galleon', 'frigate', 'ship_of_the_line', 'first_rate']) out.push({ id, ...(await G.previewShip(id)) });
+    return out;
+  });
+  check('ship classes render distinct detailed models', gqShips.every((s) => s.ok && s.children >= 5 && s.sails >= 1) && gqShips.filter((s) => ['galleon', 'frigate', 'ship_of_the_line', 'first_rate'].includes(s.id)).every((s) => s.children >= 10 && s.sails >= 4), JSON.stringify(gqShips.map((s) => ({ id: s.id, n: s.children, sails: s.sails }))));
+
   console.log('• retirement + heir');
   const ret = await page.evaluate(async () => {
     const g = window.__GAME__.game, w = g.world;

@@ -1,0 +1,412 @@
+{
+  "at": "2026-12-20T02:40:47.198Z",
+  "url": "http://localhost:5173/",
+  "failures": [],
+  "errors": [],
+  "evidence": {
+    "start": {
+      "assets": {
+        "loaded": true,
+        "outfits": 4,
+        "clips": 85,
+        "models": 40,
+        "instances": 27,
+        "failures": [],
+        "outfitClips": 85
+      },
+      "ship": {
+        "cls": "Brigantine",
+        "rig": "Brigantine",
+        "sails": 8,
+        "crew": 4,
+        "crewRigged": 4,
+        "children": 74,
+        "hasFlag": true,
+        "pennants": 2,
+        "hull": true
+      },
+      "wildlife": {
+        "entries": [
+          "dolphin",
+          "dolphin",
+          "dolphin",
+          "shark",
+          "manta",
+          "whale"
+        ],
+        "gulls": 4,
+        "enabled": true
+      }
+    },
+    "town": {
+      "owner": "France",
+      "wealth": 3,
+      "defense": 2,
+      "dress": "Good cloth",
+      "ambientTarget": 28,
+      "crowdCount": 11,
+      "guardCount": 4,
+      "roles": [
+        "refugee",
+        "merchant",
+        "vendor",
+        "beggar",
+        "sailor",
+        "pickpocket",
+        "child",
+        "carpenter"
+      ],
+      "fauna": {
+        "land": 13,
+        "sea": 5,
+        "kinds": [
+          "chicken",
+          "dog",
+          "cat",
+          "iguana",
+          "crab",
+          "gull",
+          "pigeon",
+          "dolphin",
+          "manta",
+          "shark"
+        ],
+        "counts": {
+          "chickens": 1,
+          "pigs": 0,
+          "goats": 0,
+          "dogs": 3,
+          "cats": 2,
+          "horses": 0,
+          "iguanas": 1,
+          "gulls": 5,
+          "crabs": 3
+        }
+      },
+      "traits": [
+        "prosperous",
+        "bustling",
+        "well-lit",
+        "fine dress",
+        "war footing",
+        "patrols",
+        "refugees",
+        "tension",
+        "smugglers",
+        "contraband",
+        "no customs",
+        "thriving"
+      ],
+      "mergedMeshes": 42,
+      "crowdRigged": 11,
+      "guardRigged": 4,
+      "npcRigged": 7
+    },
+    "movement": {
+      "start": {
+        "x": 0,
+        "z": 56
+      },
+      "afterWalk": {
+        "x": 2.1227211185220795e-16,
+        "z": 54.26666666666668
+      },
+      "movingState": "walk",
+      "idleState": "idle",
+      "moved": 1.73333333333332,
+      "collisionPos": {
+        "x": 5.306802796305196e-16,
+        "z": -31.6
+      },
+      "wallStop": -32.1,
+      "insideBuilding": false,
+      "cam": {
+        "radius": 2.1,
+        "desired": 9.2,
+        "clamped": true,
+        "hitCount": 1
+      },
+      "camRadius": 2.1
+    },
+    "firstPerson": {
+      "view": "first",
+      "bodyEnabled": false,
+      "fpRig": {
+        "visible": true,
+        "itemId": "cutlass",
+        "weapon": true,
+        "hasLeftArm": false,
+        "hasRightArm": true,
+        "parent": "playerCamera"
+      },
+      "camera": {
+        "radius": 10,
+        "fov": 1.05,
+        "target": [
+          2723.0000000000005,
+          2.28681793385754,
+          1370.9277271662438
+        ]
+      },
+      "eye": [
+        2723.0000000000005,
+        3.88,
+        1380.8000000000002
+      ]
+    },
+    "sword": {
+      "draw": {
+        "drawn": "sword",
+        "rigWeapon": "sword",
+        "rigWeaponId": "cutlass",
+        "nodeEnabled": true,
+        "fpItem": "cutlass"
+      },
+      "attack": {
+        "log": [
+          {
+            "type": "draw",
+            "weapon": "sword",
+            "item": "cutlass",
+            "t": 24.273
+          },
+          {
+            "type": "sword",
+            "weapon": "cutlass",
+            "combo": 1,
+            "hit": null,
+            "t": 24.958
+          }
+        ],
+        "state": "swordAttack",
+        "swordMeshVisible": true
+      }
+    },
+    "firearm": {
+      "drawn": "firearm",
+      "weaponId": "flintlock_pistol",
+      "log": [
+        {
+          "type": "draw",
+          "weapon": "sword",
+          "item": "cutlass",
+          "t": 24.273
+        },
+        {
+          "type": "sword",
+          "weapon": "cutlass",
+          "combo": 1,
+          "hit": null,
+          "t": 24.958
+        },
+        {
+          "type": "draw",
+          "weapon": "firearm",
+          "item": "flintlock_pistol",
+          "t": 25.061
+        },
+        {
+          "type": "firearm",
+          "weapon": "flintlock_pistol",
+          "hit": "soldier",
+          "ammo": 0,
+          "t": 25.085
+        }
+      ],
+      "dryLog": [
+        {
+          "type": "firearm",
+          "weapon": "flintlock_pistol",
+          "hit": "soldier",
+          "ammo": 0,
+          "t": 25.085
+        },
+        {
+          "type": "dryFire",
+          "weapon": "flintlock_pistol",
+          "t": 27.01
+        }
+      ],
+      "reloading": {
+        "reload": 1.133333333333333,
+        "ammo": 0
+      },
+      "loaded": {
+        "reload": 0,
+        "ammo": 1,
+        "log": [
+          {
+            "type": "reload",
+            "weapon": "flintlock_pistol",
+            "duration": 1.2,
+            "t": 27.146
+          },
+          {
+            "type": "loaded",
+            "weapon": "flintlock_pistol",
+            "ammo": 1,
+            "t": 28.767
+          }
+        ]
+      }
+    },
+    "armoury": {
+      "cardCount": 13,
+      "stockCount": 13,
+      "families": [
+        "cutlass",
+        "pistol",
+        "boarding_axe",
+        "long_gun",
+        "rapier",
+        "broadsword",
+        "smallsword",
+        "swept"
+      ],
+      "bought": [
+        "broadsword",
+        "matchlock_pistol"
+      ],
+      "loadout": {
+        "sword": "Highland Broadsword",
+        "firearm": "Matchlock Pistol"
+      },
+      "overlay": "✕\nTortuga Shipwright & Armoury\n\nBrigantine · hull 100% · sails 100% · Highland Broadsword "
+    },
+    "persistence": {
+      "sword": "broadsword",
+      "firearm": "matchlock_pistol",
+      "discovered": 4,
+      "mode": "port"
+    },
+    "duel": {
+      "player": {
+        "rigged": true,
+        "bones": 65,
+        "weapon": "sword",
+        "afterAttack": "swordAttack",
+        "afterParry": "parry"
+      },
+      "enemy": {
+        "rigged": true,
+        "weapon": "sword",
+        "state": "swordIdle"
+      },
+      "modeAfter": "sail"
+    },
+    "compare": {
+      "rich": {
+        "wealth": 4,
+        "ambientTarget": 28,
+        "crowd": 6,
+        "guards": 2,
+        "stalls": 6,
+        "lanterns": 14,
+        "dress": "Fine silk",
+        "fauna": 12,
+        "roles": [
+          "refugee",
+          "merchant",
+          "vendor",
+          "vendor",
+          "drunk",
+          "musician"
+        ]
+      },
+      "poor": {
+        "wealth": 1,
+        "ambientTarget": 16,
+        "crowd": 3,
+        "guards": 2,
+        "stalls": 1,
+        "lanterns": 6,
+        "dress": "Ragged",
+        "fauna": 9,
+        "roles": [
+          "refugee",
+          "merchant",
+          "vendor"
+        ]
+      }
+    },
+    "ships": [
+      {
+        "id": "war_canoe",
+        "ok": true,
+        "children": 5,
+        "cls": "War Canoe",
+        "rig": "Lateen",
+        "sails": 1,
+        "crew": 0,
+        "pennants": 1,
+        "masts": 1
+      },
+      {
+        "id": "sloop",
+        "ok": true,
+        "children": 7,
+        "cls": "Sloop",
+        "rig": "Sloop",
+        "sails": 3,
+        "crew": 0,
+        "pennants": 1,
+        "masts": 1
+      },
+      {
+        "id": "caravel",
+        "ok": true,
+        "children": 8,
+        "cls": "Caravel",
+        "rig": "Lateen",
+        "sails": 3,
+        "crew": 0,
+        "pennants": 2,
+        "masts": 3
+      },
+      {
+        "id": "galleon",
+        "ok": true,
+        "children": 22,
+        "cls": "Galleon",
+        "rig": "Square",
+        "sails": 12,
+        "crew": 0,
+        "pennants": 7,
+        "masts": 3
+      },
+      {
+        "id": "frigate",
+        "ok": true,
+        "children": 22,
+        "cls": "Frigate",
+        "rig": "Square",
+        "sails": 12,
+        "crew": 0,
+        "pennants": 7,
+        "masts": 3
+      },
+      {
+        "id": "ship_of_the_line",
+        "ok": true,
+        "children": 22,
+        "cls": "Ship of the Line",
+        "rig": "Square",
+        "sails": 12,
+        "crew": 0,
+        "pennants": 7,
+        "masts": 3
+      },
+      {
+        "id": "first_rate",
+        "ok": true,
+        "children": 22,
+        "cls": "First Rate",
+        "rig": "Square",
+        "sails": 12,
+        "crew": 0,
+        "pennants": 7,
+        "masts": 3
+      }
+    ]
+  }
+}
