@@ -15,7 +15,8 @@
     "e2e": "node scripts/e2e.mjs",
     "gauntlet": "node scripts/gauntlet-check.mjs",
     "gauntlet:shots": "node scripts/gauntlet-shots.mjs",
-    "perf:gauntlet": "node scripts/perf-gauntlet.mjs"
+    "perf:gauntlet": "node scripts/perf-gauntlet.mjs",
+    "bench:gpu": "node scripts/gpu-gauntlet-benchmark.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "^9.36.0",

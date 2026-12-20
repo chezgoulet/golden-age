@@ -27,6 +27,9 @@ export const MODEL_CATALOG = {
   rock_moss: { path: 'nature/Rock-Moss-Oar39tFugM.glb', fit: 1.8, kind: 'rock' },
   stump: { path: 'nature/Tree-Stump-with-Moss-nFvEbUX6LE.glb', fit: 1.2, kind: 'flora' },
   broadleaf: { path: 'nature/Tree-Blob-j0byyoIGOv.glb', fit: 8.0, kind: 'flora' },
+  tree_a: { path: 'nature/trees/CommonTree_1.gltf', fit: 8.6, kind: 'flora' },
+  tree_b: { path: 'nature/trees/CommonTree_2.gltf', fit: 9.4, kind: 'flora' },
+  tree_c: { path: 'nature/trees/CommonTree_3.gltf', fit: 7.8, kind: 'flora' },
   bamboo: { path: 'nature/Bamboo-xBPj13w3JQ.glb', fit: 4.5, kind: 'flora' },
   // Fauna
   crab: { path: 'animals/Crab-Enemy-Gs3yfsV5lB.glb', fit: 0.55, kind: 'animal', clip: /Walk|Idle/i },
@@ -151,13 +154,17 @@ function gStop(container) {
 }
 
 async function loadOutfit(scene, name) {
-  const container = await LoadAssetContainerAsync(`${ROOT}characters/outfits/${name}/${name}.gltf`, scene);
+  // Each outfit is a single joined skinned mesh (authored from the four/five
+  // Quaternius parts with Blender) so every character costs one skinned draw
+  // call instead of 4-5.
+  const container = await LoadAssetContainerAsync(`${ROOT}characters/outfits/${name}.glb`, scene, { pluginExtension: '.glb' });
   lib.outfits.set(name, container);
 }
 
 async function loadModel(scene, key) {
   const meta = MODEL_CATALOG[key];
-  const container = await LoadAssetContainerAsync(`${ROOT}${meta.path}`, scene, { pluginExtension: '.glb' });
+  const ext = meta.path.toLowerCase().endsWith('.gltf') ? '.gltf' : '.glb';
+  const container = await LoadAssetContainerAsync(`${ROOT}${meta.path}`, scene, { pluginExtension: ext });
   for (const g of container.animationGroups || []) {
     try { g.stop(); } catch { /* ignore */ }
   }

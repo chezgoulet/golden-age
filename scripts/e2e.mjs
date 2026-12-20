@@ -171,7 +171,7 @@ try {
     g.cityCharPos = { x: 0, z: 13 };
     await window.__GAME__.step(1 / 30, 3);
     const duelMode = g.mode;
-    if (g.duel) { g.duel.enemy.hp = 0; g.duel.finish('win'); }
+    if (g.duel) { g.debugFinishDuel(); }
     await new Promise((r) => setTimeout(r, 1600));
     g.cityCharPos = { x: 0, z: 0 };
     await window.__GAME__.press('interact'); await window.__GAME__.step(1 / 30, 5);
@@ -224,7 +224,7 @@ try {
     g.startBoarding(e);
     await new Promise((r) => setTimeout(r, 300));
     const mode = g.mode;
-    g.duel.enemy.hp = 0; g.duel.finish('win');
+    g.debugFinishDuel();
     await new Promise((r) => setTimeout(r, 1800));
     return { mode, fleet: w.fleet.length, captured: w.player.stats.shipsCaptured, finalMode: g.mode, gold: w.player.gold, board: g.lastBoarding, ctx: !!g.boardContext };
   });
@@ -298,7 +298,7 @@ try {
     return { saved, mode: loaded.mode, hp: g.duel?.player.hp, ehp: g.duel?.enemy.hp, stam: Math.round(g.duel?.player.stamina || 0) };
   });
   check('save/load mid-duel restores duel state', midsave.mode === 'duel' && midsave.hp === midsave.saved.hp && midsave.ehp === midsave.saved.ehp, JSON.stringify(midsave));
-  await page.evaluate(() => { const g = window.__GAME__.game; if (g.duel) { g.duel.enemy.hp = 0; g.duel.finish('win'); } });
+  await page.evaluate(() => { const g = window.__GAME__.game; if (g.duel) { g.debugFinishDuel(); } });
   await page.waitForTimeout(1400);
   const midboard = await page.evaluate(async () => {
     const g = window.__GAME__.game, w = g.world;
@@ -315,7 +315,7 @@ try {
     return { before, mode: loaded.mode, context: g.duelContext?.context, hp: g.duel?.player.hp, board: !!g.boardContext, err: g.lastBoardingError, enemy: !!e, emode: g.mode };
   });
   check('save/load mid-boarding restores boarding duel', midboard.mode === 'duel' && midboard.context === 'boarding' && midboard.board === true, JSON.stringify(midboard));
-  await page.evaluate(() => { const g = window.__GAME__.game; if (g.duel) { g.duel.enemy.hp = 0; g.duel.finish('win'); } });
+  await page.evaluate(() => { const g = window.__GAME__.game; if (g.duel) { g.debugFinishDuel(); } });
   await page.waitForTimeout(1400);
 
   console.log('• dance scoring');

@@ -297,7 +297,7 @@ export class Game {
       pv = null;
     }
     if (pv) return pv;
-    pv = buildPortVisuals(this.scene, port, { quality: this.renderer.quality, deferPeople: !full, profile });
+    pv = buildPortVisuals(this.scene, port, { quality: this.renderer.quality, deferPeople: !full, profile, camera: this.camera });
     pv.root.position.set(portPosition(port).x, 0, portPosition(port).z);
     // Built visible only when the captain actually goes ashore; prebuilt ports
     // stay hidden so overlapping islands never double-render.
@@ -1056,6 +1056,9 @@ export class Game {
     this.audio.setMode('port', 0.45);
     const _t0 = performance.now();
     if (this.portVisual) this.portVisual.root.setEnabled(false);
+    // The docked flagship is not drawn while exploring ashore (it returns on
+    // leaving port); keeps the town view clear and saves draw calls.
+    if (this.playerVisual) this.playerVisual.root.setEnabled(false);
     const cached = this.portVisuals.has(port.id);
     const townProf = townProfile(port, w);
     for (const [pid, pv] of this.portVisuals) if (pid !== port.id) pv.root.setEnabled(false);
@@ -1719,6 +1722,7 @@ export class Game {
     this.duelEnemyChar.equipWeapon?.('firearm', enemyWeapons[1]);
     this.duelEnemyChar.drawWeapon?.('sword');
     // Give the duel a clear stage: deckhands step back to the rails while blades are out.
+    if (!onEnemyDeck && this.playerVisual) this.playerVisual.root.setEnabled(true);
     if (this.playerVisual?.crew) for (const c of this.playerVisual.crew) c.root.setEnabled(false);
     this.duelPlayerChar.setPosition(pPos.x, pPos.y, pPos.z);
     this.duelPlayerChar.setRotation(Math.atan2(ePos.x - pPos.x, ePos.z - pPos.z));
@@ -1830,6 +1834,23 @@ export class Game {
     this.duelEnemyChar?.root.setEnabled(false);
     if (this.playerVisual?.crew) for (const c of this.playerVisual.crew) { try { c.root.setEnabled(true); } catch { /* ignore */ } }
     this._duelEnded = false;
+  }
+
+  // Deterministic immediate duel resolution for QA/debug APIs (normal play
+  // keeps the 1.2 s beat after the final blow so the death pose is visible).
+  debugFinishDuel() {
+    const duel = this.duel;
+    if (!duel) return false;
+    duel.enemy.hp = 0;
+    duel.finish('win');
+    this._duelEnded = false;
+    this.cleanupDuel();
+    this.duel = null;
+    this.duelContext?.onEnd?.({ outcome: duel.outcome });
+    this.ui.clearModeHud();
+    if (this.mode === 'duel') this.mode = 'sail';
+    this.audio.setMode('sail', 0.4);
+    return true;
   }
 
   prewarmDuel() {
@@ -2002,6 +2023,9 @@ export class Game {
     w.time.hour = 22;
     const _t0 = performance.now();
     if (this.portVisual) this.portVisual.root.setEnabled(false);
+    // The docked flagship is not drawn while exploring ashore (it returns on
+    // leaving port); keeps the town view clear and saves draw calls.
+    if (this.playerVisual) this.playerVisual.root.setEnabled(false);
     const cached = this.portVisuals.has(port.id);
     const townProf = townProfile(port, w);
     for (const [pid, pv] of this.portVisuals) if (pid !== port.id) pv.root.setEnabled(false);
@@ -3326,7 +3350,7 @@ export class Game {
         return true;
       },
       async duelAction(kind, stance) { game.duelAction(kind, stance); return game.duel ? { hp: game.duel.player.hp, ehp: game.duel.enemy.hp } : null; },
-      async winDuel() { if (game.duel) { game.duel.enemy.hp = 0; game.duel.finish('win'); } return true; },
+      async winDuel() { game.debugFinishDuel(); return true; },
       async startDance(portId) { game.startDance(portId || game.world.flags.atPort || 'tortuga'); return true; },
       async danceHit(dir) { game.danceHit(dir); return game.dance?.grace; },
       async finishDance() { if (game.dance) game.finishDance(); return true; },

@@ -15,6 +15,7 @@ const ROOT = process.cwd();
 const QROOT = path.join(ROOT, 'public/assets/quaternius');
 
 function glbJson(file) {
+  if (file.toLowerCase().endsWith('.gltf')) return JSON.parse(fs.readFileSync(file, 'utf8'));
   const buf = fs.readFileSync(file);
   expect(buf.toString('ascii', 0, 4)).toBe('glTF');
   const chunkLen = buf.readUInt32LE(12);
@@ -28,13 +29,19 @@ describe('Quaternius CC0 asset library integration', () => {
 
   it('ships the selected CC0 outfits, animation libraries and licenses, with credits', () => {
     for (const outfit of ['Male_Peasant', 'Female_Peasant', 'Male_Ranger', 'Female_Ranger']) {
-      const dir = path.join(QROOT, 'characters/outfits', outfit);
-      expect(fs.existsSync(path.join(dir, `${outfit}.gltf`)), outfit).toBe(true);
-      expect(fs.existsSync(path.join(dir, `${outfit}.bin`)), outfit).toBe(true);
-      expect(fs.existsSync(path.join(dir, `${outfit}_BaseColor.jpg`)), outfit).toBe(true);
+      // Joined single-mesh skinned outfits (authored from the Quaternius parts in Blender).
+      const file = path.join(QROOT, 'characters/outfits', `${outfit}.glb`);
+      expect(fs.existsSync(file), outfit).toBe(true);
+      const j = glbJson(file);
+      expect(j.skins?.length, outfit).toBe(1);
+      expect(j.skins[0].joints.length, outfit).toBe(65);
+      expect(j.meshes?.length, outfit).toBe(1);
+      expect(j.images?.length, outfit).toBeGreaterThanOrEqual(3);
     }
     expect(fs.existsSync(path.join(QROOT, 'licenses/UniversalAnimationLibrary_License.txt'))).toBe(true);
     expect(fs.existsSync(path.join(QROOT, 'licenses/UniversalAnimationLibrary2_License.txt'))).toBe(true);
+    expect(fs.existsSync(path.join(QROOT, 'licenses/StylizedNatureMegaKit_License_Standard.txt'))).toBe(true);
+    expect(fs.readFileSync(path.join(QROOT, 'licenses/StylizedNatureMegaKit_License_Standard.txt'), 'utf8')).toMatch(/CC0 1\.0/);
     const lic = fs.readFileSync(path.join(QROOT, 'licenses/UniversalAnimationLibrary_License.txt'), 'utf8');
     expect(lic).toMatch(/CC0 1\.0/);
     const credits = fs.readFileSync(path.join(ROOT, 'CREDITS.md'), 'utf8');
@@ -73,7 +80,7 @@ describe('Quaternius CC0 asset library integration', () => {
   });
 
   it('rigged outfit skeletons share the 65-bone Quaternius rig that the animation library targets', () => {
-    const gltf = JSON.parse(fs.readFileSync(path.join(QROOT, 'characters/outfits/Male_Peasant/Male_Peasant.gltf'), 'utf8'));
+    const gltf = glbJson(path.join(QROOT, 'characters/outfits/Male_Peasant.glb'));
     const joints = gltf.skins[0].joints.map((i) => gltf.nodes[i].name);
     expect(joints.length).toBe(65);
     for (const b of ['root', 'pelvis', 'spine_01', 'spine_02', 'spine_03', 'neck_01', 'Head', 'upperarm_r', 'lowerarm_r', 'hand_r', 'thigh_l', 'calf_l']) {

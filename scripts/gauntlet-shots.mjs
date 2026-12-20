@@ -17,6 +17,7 @@ const browser = await chromium.launch({
   args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-dev-shm-usage', '--enable-webgl', '--ignore-gpu-blocklist'],
 });
 const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 });
+page.setDefaultTimeout(180000);
 await page.addInitScript(() => {
   try { localStorage.setItem('golden-age:settings:v1', JSON.stringify({ quality: 'high' })); } catch { /* ignore */ }
 });
@@ -32,7 +33,7 @@ async function renderAndShot(name, { wait = 220, renders = 2 } = {}) {
   }, renders);
   await page.waitForTimeout(wait);
   const file = path.join(OUT, `gauntlet-${name}.png`);
-  await page.screenshot({ path: file });
+  await page.screenshot({ path: file, timeout: 180000 });
   console.log('shot', file);
   return file;
 }
@@ -167,7 +168,7 @@ try {
     await new Promise((r) => setTimeout(r, 400));
   });
   await page.waitForTimeout(500);
-  await page.screenshot({ path: path.join(OUT, 'gauntlet-04-armoury.png') });
+  await page.screenshot({ path: path.join(OUT, 'gauntlet-04-armoury.png'), timeout: 180000 });
   console.log('shot', path.join(OUT, 'gauntlet-04-armoury.png'));
   await page.evaluate(() => window.__GAME__.click('close-panel'));
 

@@ -16,11 +16,14 @@ included.
 
 ### Characters — Modular Character Outfits: Fantasy (Standard, CC0 1.0)
 
-`public/assets/quaternius/characters/outfits/{Male_Peasant,Female_Peasant,Male_Ranger,Female_Ranger}/`
+`public/assets/quaternius/characters/outfits/{Male_Peasant,Female_Peasant,Male_Ranger,Female_Ranger}.glb`
 
-- `*.gltf` / `*.bin` — 65-bone rigged bodies (4 outfits x 4 skinned parts).
-- `*_BaseColor.jpg`, `*_Normal.jpg`, `*_ORM.jpg` — the original 2K/4K PNG maps
-  resized to 1024 px JPEG to keep the repository light; same CC0 textures.
+- Four 65-bone rigged bodies. The original 5/10 skinned parts of each Quaternius
+  outfit were joined into a single skinned mesh with **Blender 5.2.6 LTS**
+  (`blender --background --python`, glTF import -> Object Join -> GLB export),
+  preserving the 65-joint skin and the original CC0 textures (resized 1024 px
+  JPEG, embedded in the GLB). This lets each character render as one skinned
+  draw call instead of 4-10.
 - Licence: `public/assets/quaternius/licenses/ModularCharacterOutfits_License_Standard.txt`.
 
 ### Animation — Universal Animation Library 1 & 2 (CC0 1.0)
@@ -46,6 +49,12 @@ Each file is an individual `CC0-1.0` model from the staged Poly Pizza mirror
   `Flower-Bushes-1X06RgvSr6`, `Grass-AkGoA1SaHA`, `Grass-Small-9TA7f3dgU8`,
   `Rock-Large-54jZKTAt5p`, `Rock-Large-d2VWOdthtR`, `Rock-Moss-Oar39tFugM`,
   `Tree-Stump-with-Moss-nFvEbUX6LE`, `Tree-Blob-j0byyoIGOv`, `Bamboo-xBPj13w3JQ`.
+- **Broadleaf trees** (`public/assets/quaternius/nature/trees/`):
+  `CommonTree_1`, `CommonTree_2`, `CommonTree_3` from Quaternius' **Stylized
+  Nature MegaKit (Standard, CC0 1.0)** in its provided glTF form, with the
+  3.8-4.2 MB bark PNGs resized to 1024/512 px JPEG and the alpha-masked leaf map
+  kept PNG. Licence:
+  `public/assets/quaternius/licenses/StylizedNatureMegaKit_License_Standard.txt`.
 - **Fauna** (`public/assets/quaternius/animals/`): `Crab-Enemy-Gs3yfsV5lB`,
   `Dolphin-3LzFgI3GLO`, `Shark-AyHTK3zUSG`, `Manta-ray-yzD8b7ZHZm`,
   `Whale-JGFwp6xWgk`, `Dog-2kUk0QqpCg`, `Cat-2f54vbV0In`, `Horse-D3hAeqeDBE`,
@@ -62,7 +71,9 @@ Each file is an individual `CC0-1.0` model from the staged Poly Pizza mirror
 - `src/render/assets.js` loads the GLB/glTF files once into Babylon asset
   containers, normalises scale/grounding, converts static instances to regular
   shared-geometry meshes, retargets UAL clips per character skeleton, and
-  exposes stats for QA (`__GAME__.assetInfo()`).
+  exposes stats for QA (`__GAME__.assetInfo()`). Outfits are the Blender-joined
+  single-mesh GLBs described above; `loadModel` handles both `.glb` and `.gltf`
+  catalog entries (the common trees use `.gltf` + shared textures).
 - `src/render/character.js` layers original procedural period garments, hats,
   gowns, belts, scabbards and weapons over the Quaternius bodies and drives the
   animation state machine.

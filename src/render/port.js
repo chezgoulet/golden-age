@@ -68,10 +68,10 @@ function mergeStaticTown(root, portId) {
   if (targets.length < 2) return [];
   const groups = new Map();
   for (const m of targets) {
-    // Group by material name: Quaternius instancing clones a look-alike
-    // material per instance, but they are visually identical so one merged
-    // mesh can share the first material of the group.
-    const key = m.material?.name || m.material?.uniqueId || 'mat';
+    // Group by material object: after converting static instances to clones,
+    // every part from the same Quaternius source container shares its material
+    // (and vertex layout), so palms/ferns/props merge into a few draw calls.
+    const key = m.material?.uniqueId ?? m.material?.name ?? 'mat';
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push(m);
   }
@@ -238,6 +238,19 @@ export function generateTownLayout(port) {
     if (r < plateau && buildings.some((b) => !b.open && Math.abs(x - b.x) < b.w / 2 + 3.2 && Math.abs(z - b.z) < b.d / 2 + 3.2)) continue;
     if (Math.abs(x) < 6 && z > -2) continue;
     trees.push({ x, z, s: deco.float(0.8, 1.45), type: deco.pick(['palm', 'palm', 'broad', 'broad', 'palm', 'bush']), yaw: deco.float(0, 6.28) });
+  }
+  // Leafy broadleaf trees around the town green, kept clear of doors, lanes and
+  // the market so they frame the plaza without blocking interactions.
+  let townTreeTarget = Math.min(14, 7 + size * 2);
+  let townTrees = 0;
+  for (let i = 0; i < 140 && townTrees < townTreeTarget; i++) {
+    const a = deco.float(0, Math.PI * 2), r = deco.float(26, plateau * 0.9);
+    const x = Math.cos(a) * r, z = Math.sin(a) * r * 0.9;
+    if (!placedOK(x, z, 4.4)) continue;
+    if (Math.hypot(x, z - 6) < 24) continue; // keep the central plaza open
+    if (islandHeightAt({ plateau, islandRadius }, x, z) < 2.1) continue;
+    trees.push({ x, z, s: deco.float(0.78, 1.12), type: 'broad', town: true, yaw: deco.float(0, 6.28) });
+    townTrees++;
   }
   const ferns = [];
   for (let i = 0; i < 46 + size * 5; i++) {
@@ -415,7 +428,13 @@ function islandMesh(scene, layout, style) {
   return mesh;
 }
 
+const SIMPLE_MAT_CACHE = new Map();
 function mat(scene, name, hex, gloss = 0.08, opts = {}) {
+  // Unlit/texture-free decorative materials (produce, blooms, rope, flags) are
+  // cached by colour so identical parts can merge into single draw calls.
+  const textured = !!(opts.texture || opts.roughness != null || opts.metallic != null || opts.emissive);
+  const cacheKey = textured ? null : `${scene.uid || 0}|${hex}|${gloss}`;
+  if (cacheKey && SIMPLE_MAT_CACHE.has(cacheKey)) return SIMPLE_MAT_CACHE.get(cacheKey);
   const m = new Mat(name, scene);
   m.diffuseColor = opts.tintWhite ? new Color3(1, 1, 1) : Color3.FromHexString(hex);
   if (opts.texture) m.diffuseTexture = opts.texture;
@@ -426,6 +445,7 @@ function mat(scene, name, hex, gloss = 0.08, opts = {}) {
     m.specularPower = 32;
   }
   if (opts.environmentIntensity != null) m.environmentIntensity = opts.environmentIntensity;
+  if (cacheKey) SIMPLE_MAT_CACHE.set(cacheKey, m);
   return m;
 }
 
@@ -849,7 +869,7 @@ export function buildDistantIsland(scene, port) {
   };
 }
 
-export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = false, profile = null } = {}) {
+export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = false, profile = null, camera = null } = {}) {
   const layout = generateTownLayout(port);
   const prof = profile || townProfile(port);
   layout.profile = prof;
@@ -1104,10 +1124,12 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
       const tr = layout.trees[i];
       const y = islandHeightAt(layout, tr.x, tr.z);
       if (y < 0.55) continue;
-      // Palms and bamboo clusters give the tropical belt variety without the
-      // stylised blue-leaf tree model (kept in the library but not planted).
-      const kind = tr.type === 'broad' && i % 3 === 0 ? 'bamboo' : tr.type === 'broad' && i % 3 === 1 ? 'bamboo' : ['palm_a', 'palm_d', 'palm_c', 'palm_b'][i % 4];
-      const fit = kind === 'bamboo' ? 5.2 * tr.s : 9.2 * tr.s;
+      // Lush Quaternius common trees in the inland belt, palms along the
+      // coast/town and a few bamboo clumps for variety.
+      const kind = tr.type === 'broad'
+        ? (!tr.town && i % 5 === 0 ? 'bamboo' : ['tree_a', 'tree_b', 'tree_c'][i % 3])
+        : ['palm_a', 'palm_d', 'palm_c', 'palm_b'][i % 4];
+      const fit = kind === 'bamboo' ? 5.2 * tr.s : kind.startsWith('tree_') ? (kind === 'tree_b' ? 9.6 : 8.4) * tr.s : 9.0 * tr.s;
       const inst = instantiateModel(scene, kind, { name: `${port.id}_tree${i}`, fit, yaw: tr.yaw });
       if (inst) {
         inst.root.parent = dressRoot; inst.root.position.set(tr.x, y - 0.1, tr.z);
@@ -1358,6 +1380,16 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
 
   timings.walls = performance.now() - _t; _t = performance.now();
   // ---- Living population: key NPCs, nation/wealth-driven ambient crowd, patrols & fauna ----
+  const lodRecords = [];
+  let lodClock = 0;
+  const lodDist = quality === 'high' ? 12 : quality === 'medium' ? 10 : 0;
+  const collectGear = (rec) => {
+    const ch = rec.character;
+    if (!ch?.root) return rec;
+    rec.gearNodes = ch.root.getChildMeshes().filter((m) => !m.skeleton && m.getTotalVertices() > 0).map((m) => ({ m, on: m.isEnabled() }));
+    if (lodDist > 0 && rec.gearNodes.length) lodRecords.push(rec);
+    return rec;
+  };
   const popRng = new RNG(port.id, `npcs-${prof.wealth}-${prof.defense}-${prof.owner}-${prof.atWar ? 'w' : 'p'}-${prof.ambientCount}`);
   const lights = [];
   let portVisualNight = false;
@@ -1391,10 +1423,12 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
 
   // Quality scaling: keep every role systemic, but cap how many of the ambient
   // roster are individually rigged/animated on medium/low presets.
-  const crowdCap = quality === 'high' ? 28 : quality === 'medium' ? 11 : 6;
-  const guardCap = quality === 'high' ? 12 : quality === 'medium' ? 4 : 2;
-  // Preserve the wealth/war signal under quality scaling: a poor port renders
-  // proportionally fewer of its already-smaller roster even on low presets.
+  // Draw-call budget: full UAL rigs everywhere are costly at 1080p high, so the
+  // visible rigged roster is capped per preset while the profile still carries
+  // the full simulation target (ambientTarget). Proportional caps preserve the
+  // wealth/war signal (rich > poor) on every preset.
+  const crowdCap = quality === 'high' ? 13 : quality === 'medium' ? 9 : 6;
+  const guardCap = quality === 'high' ? 5 : quality === 'medium' ? 4 : 2;
   const richScale = clamp(prof.ambientCount / 28, 0.3, 1);
   const visibleCrowdCap = Math.max(3, Math.round(crowdCap * richScale));
   const visibleGuardCap = Math.max(1, Math.round(guardCap * clamp(prof.guards / 9, 0.25, 1)));
@@ -1408,19 +1442,19 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
         for (const [kind, label, point, dx, dz, female, state] of batch) {
           if (!point) continue;
           const x = point.x + dx, z = point.z + dz;
-          const c = createCharacter(scene, { kind, name: `${port.id}_${kind}`, female, scale: 1, quality });
+          const c = createCharacter(scene, { kind, name: `${port.id}_${kind}`, female, scale: 1, quality, minimalGear: true, static: quality === 'low' });
           c.setPosition(x, yAt(x, z), z);
           c.setRotation(Math.atan2(-x, 16 - z));
           c.root.parent = root;
           c.setBaseState?.(state || 'idle');
-          npcDefs.push({ kind, label, x, z, character: c, state: state || 'idle', role: kind });
+          npcDefs.push(collectGear({ kind, label, x, z, character: c, state: state || 'idle', role: kind }));
           npcs[kind] = c;
         }
       });
     }
   };
   for (const def of fixedList) pushFixedTask(def);
-  if (fixedBatch.length) { const batch = fixedBatch; fixedBatch = []; peopleTasks.push(() => { for (const [kind, label, point, dx, dz, female, state] of batch) { if (!point) continue; const x = point.x + dx, z = point.z + dz; const c = createCharacter(scene, { kind, name: `${port.id}_${kind}`, female, scale: 1, quality }); c.setPosition(x, yAt(x, z), z); c.setRotation(Math.atan2(-x, 16 - z)); c.root.parent = root; c.setBaseState?.(state || 'idle'); npcDefs.push({ kind, label, x, z, character: c, state: state || 'idle', role: kind }); npcs[kind] = c; } }); }
+  if (fixedBatch.length) { const batch = fixedBatch; fixedBatch = []; peopleTasks.push(() => { for (const [kind, label, point, dx, dz, female, state] of batch) { if (!point) continue; const x = point.x + dx, z = point.z + dz; const c = createCharacter(scene, { kind, name: `${port.id}_${kind}`, female, scale: 1, quality, minimalGear: true, static: quality === 'low' }); c.setPosition(x, yAt(x, z), z); c.setRotation(Math.atan2(-x, 16 - z)); c.root.parent = root; c.setBaseState?.(state || 'idle'); npcDefs.push(collectGear({ kind, label, x, z, character: c, state: state || 'idle', role: kind })); npcs[kind] = c; } }); }
 
   // Zones where ambient townsfolk gather.
   const mkB = layout.buildings.find((b) => b.type === 'market');
@@ -1459,7 +1493,7 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
   };
   // Guard patrol roster from the profile (war adds soldiers and checkpoints).
   const guardRoster = [];
-  const gCount = Math.max(1, Math.min(prof.guards, quality === 'high' ? 12 : visibleGuardCap));
+  const gCount = Math.max(1, Math.min(prof.guards, visibleGuardCap));
   for (let i = 0; i < gCount; i++) {
     const kind = layout.isVillage ? 'native' : (prof.atWar && i % 2 === 1 ? 'soldier' : 'guard');
     const gpost = layout.guards[i % layout.guards.length];
@@ -1473,22 +1507,22 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
     const batch = guardRoster.slice(b, b + 2).map((gr, j) => ({ ...gr, idx: b + j }));
     peopleTasks.push(() => {
       for (const gr of batch) {
-        const c = createCharacter(scene, { kind: gr.kind, name: `${port.id}_${gr.kind}${gr.idx}`, color: layout.isVillage ? null : prof.ownerColors.coat, scale: gr.kind === 'soldier' ? 1.02 : 1, quality, minimalGear: quality !== 'high' });
+        const c = createCharacter(scene, { kind: gr.kind, name: `${port.id}_${gr.kind}${gr.idx}`, color: layout.isVillage ? null : prof.ownerColors.coat, scale: gr.kind === 'soldier' ? 1.02 : 1, quality, minimalGear: true, static: quality === 'low' });
         c.setPosition(gr.x, yAt(gr.x, gr.z), gr.z);
         c.setRotation(popRng.float(0, 6.28));
         c.root.parent = root;
         if (gr.stationary) c.setBaseState?.(gr.kind === 'soldier' ? 'railLean' : 'armsFolded');
-        guards.push({
+        guards.push(collectGear({
           character: c, kind: gr.kind, role: gr.kind, x: gr.x, z: gr.z, homeX: gr.x, homeZ: gr.z,
           patrolIndex: gr.patrolIndex, pointIndex: 0, stationary: gr.stationary, pause: popRng.float(0, 2), speed: gr.kind === 'soldier' ? 1.45 : 1.25,
           guard: true, state: gr.stationary ? 'stand' : 'patrol',
-        });
+        }));
       }
     });
   }
   // Ambient crowd roster from the simulation-driven profile.
   const crowdRoster = [];
-  const crowdRoles = prof.ambient.filter((r) => r !== 'guard' && r !== 'soldier').slice(0, quality === 'high' ? crowdCap : visibleCrowdCap);
+  const crowdRoles = prof.ambient.filter((r) => r !== 'guard' && r !== 'soldier').slice(0, visibleCrowdCap);
   const crowdRng = new RNG(port.id, `crowd-${prof.wealth}-${prof.defense}-${prof.owner}-${prof.atWar ? 'w' : 'p'}-${prof.ambientCount}-${prof.blockade ? 'b' : 'o'}`);
   for (let i = 0; i < crowdRoles.length; i++) {
     const role = crowdRoles[i];
@@ -1516,17 +1550,17 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
     const batch = crowdRoster.slice(b, b + 3).map((c, j) => ({ ...c, idx: b + j }));
     peopleTasks.push(() => {
       for (const cr of batch) {
-        const c = createCharacter(scene, { kind: cr.role, name: `${port.id}_${cr.role}${cr.idx}`, female: cr.female, color: cr.color, scale: cr.role === 'child' ? 1 : 0.96 + (cr.idx % 3) * 0.025, quality, minimalGear: true });
+        const c = createCharacter(scene, { kind: cr.role, name: `${port.id}_${cr.role}${cr.idx}`, female: cr.female, color: cr.color, scale: cr.role === 'child' ? 1 : 0.96 + (cr.idx % 3) * 0.025, quality, minimalGear: true, static: quality === 'low' });
         c.setPosition(cr.x, yAt(cr.x, cr.z), cr.z);
         c.setRotation(cr.rng2.float(0, 6.28));
         c.root.parent = root;
         if (cr.stationary) c.setBaseState?.(cr.state);
-        crowd.push({
+        crowd.push(collectGear({
           character: c, role: cr.role, kind: cr.role, x: cr.x, z: cr.z, homeX: cr.homeX, homeZ: cr.homeZ,
           zone: cr.zone, stationary: cr.stationary, range: cr.range, speed: cr.speed, moving: 0,
           tx: cr.x, tz: cr.z, pause: cr.rng2.float(0.2, 4), idle: cr.rng2.float(0, 10), state: cr.state,
           rng: cr.rng2, dressColor: cr.color,
-        });
+        }));
       }
     });
   }
@@ -1596,7 +1630,7 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
         people: { fixed: npcDefs.length, crowd: crowd.length, guards: guards.length, rosterFixed: fixedList.filter((d) => d[2]).length, rosterCrowd: crowdRoles.length, rosterGuards: guardRoster.length },
         crowdRoles: crowd.map((c) => c.role), guardRoles: guards.map((g) => g.role),
         fauna: fauna?.info || null, palms: palmsPlanted, bunting: pennantMeshes.length, banners: bannerMeshes.length,
-        warBarricades: prof.warVisual.barricades, mergedMeshes: mergedStatic.length, quality, crowdCap: quality === 'high' ? 28 : visibleCrowdCap, ready: peopleMade && peopleProgress >= peopleTotal,
+        warBarricades: prof.warVisual.barricades, mergedMeshes: mergedStatic.length, quality, crowdCap: visibleCrowdCap, guardCap: visibleGuardCap, lodDist, ready: peopleMade && peopleProgress >= peopleTotal,
       };
     },
     setNight(night) { applyNight(night); },
@@ -1604,6 +1638,23 @@ export function buildPortVisuals(scene, port, { quality = 'high', deferPeople = 
     update(dt, time, night) {
       t += dt;
       if (night != null && night !== lastNight) { lastNight = night; applyNight(night); }
+      // Gear LOD: distant townsfolk keep their rigged body (and dress colour)
+      // but drop small hat/coat/trim sub-meshes, keeping 1080p towns near 60 fps.
+      if (lodDist > 0 && camera && lodRecords.length) {
+        lodClock += dt;
+        if (lodClock >= 0.3) {
+          lodClock = 0;
+          const camX = camera.position.x - root.position.x, camZ = camera.position.z - root.position.z;
+          const maxD2 = lodDist * lodDist;
+          for (const rec of lodRecords) {
+            const dx = rec.x - camX, dz = rec.z - camZ;
+            const near = dx * dx + dz * dz <= maxD2;
+            for (const g of rec.gearNodes) {
+              if (g.on && !!g.m.isEnabled() !== near) g.m.setEnabled(near);
+            }
+          }
+        }
+      }
       // Ambient crowd.
       for (const person of crowd) {
         const c = person.character;
