@@ -338,6 +338,18 @@ export function applyNativeMaterialStyle(materials, { role = null, gender = null
   return materials;
 }
 
+// InstancedMesh.receiveShadows is a no-op (Babylon warns on every assignment);
+// propagate the flag to the source mesh instead and keep non-instanced meshes
+// receiving shadows normally.
+function enableReceiveShadows(m) {
+  if (!m) return;
+  if (m.getClassName?.() === 'InstancedMesh') {
+    if (m.sourceMesh) m.sourceMesh.receiveShadows = true;
+    return;
+  }
+  m.receiveShadows = true;
+}
+
 // Instantiate one native outfit recipe. Returns a TransformNode wrapper plus
 // mesh/skeleton handles; materials share role-styled textures from the pool.
 export function instantiateOutfit(scene, outfitName, { name = 'char', role = null, gender = null, cloneMaterials = true } = {}) {
@@ -359,7 +371,7 @@ export function instantiateOutfit(scene, outfitName, { name = 'char', role = nul
   for (const rn of inst.rootNodes || []) collect(rn);
   for (const m of meshes) {
     m.isPickable = false;
-    m.receiveShadows = true;
+    enableReceiveShadows(m);
     if (m.material) materials.add(m.material);
     if (m.skeleton) m.alwaysSelectAsActiveMesh = false;
   }
@@ -390,7 +402,7 @@ export function instantiateHair(scene, gender, style, { name = 'hair' } = {}) {
   }
   for (const m of meshes) {
     m.isPickable = false;
-    m.receiveShadows = true;
+    enableReceiveShadows(m);
     if (m.material) materials.add(m.material);
   }
   applyNativeMaterialStyle(materials, { gender });
@@ -417,7 +429,7 @@ export function instantiateFpArm(scene, { name = 'fpArm' } = {}) {
   }
   for (const m of meshes) {
     m.isPickable = false;
-    m.receiveShadows = true;
+    enableReceiveShadows(m);
     if (m.material) materials.add(m.material);
   }
   applyNativeMaterialStyle(materials, { role: 'captain', gender: 'male' });
@@ -460,7 +472,7 @@ export function instantiateModel(scene, key, { name = null, scale = 1, fit = nul
         } catch { /* keep the instance */ }
       }
     }
-    for (const m of meshes) { m.isPickable = false; if (m.getClassName?.() !== 'InstancedMesh') m.receiveShadows = true; }
+    for (const m of meshes) { m.isPickable = false; enableReceiveShadows(m); }
     const target = fit ?? meta.fit ?? 1;
     const scaleFactor = normalizeRoot(root, meshes, target, !!meta.length) * scale;
     root.rotation.y = yaw;
