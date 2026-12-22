@@ -7,14 +7,13 @@ production build at `http://127.0.0.1:5190/`.
 
 | Run | Command | PID | Log | Report | Status |
 | --- | --- | --- | --- | --- | --- |
-| 10-hour soak | `HOURS=10 npm run soak` | `263011` | `soak-10h.log` | `soak-10h.json` on completion | running |
-| 20-hour campaign | `HOURS=20 npm run campaign` | `263013` | `campaign-20h.log` | `campaign-20h.json` on completion | running |
+| 10-hour soak | `HOURS=10 npm run soak` | `263011` | `soak-10h.log` | `soak-10h.json` | **PASS** (10 h, 0 errors, heap +29.5 MB) |
+| 20-hour campaign | `HOURS=20 npm run campaign` | `263013` | `campaign-20h.log` | `campaign-20h.json` on completion | running (10 h, 210 careers, 0 errors) |
 
 Live heartbeats:
 
-* soak at 3 h: 60 fps, AMD gcn-4, heap 101→142 MB, 18 AI entities, no errors;
-  hourly screenshots `soak-hour-*.png`;
-* campaign at 3 h: 156 full careers, every cycle `mode=sail`, mid-duel save/load
+* soak: **PASS at 10 h** — 600 samples, 0 errors, heap 123.2→152.7 MB (+29.5 MB, peak 184.4), 30 entities max, min 60 fps, 10 save/loads; hourly screenshots;
+* campaign at 10 h: 210 full careers, every cycle `mode=sail`, mid-duel save/load
   `boardSave=true`, no errors.
 
 The campaign cycle covers new career → sail/dock → market → governor contract →
