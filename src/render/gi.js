@@ -19,29 +19,67 @@ export function createTownGI(scene, portVisual, { night = false } = {}) {
   probe.cubeTexture.gammaSpace = true;
   const materials = new Set();
   for (const mesh of probe.renderList) if (mesh.material) materials.add(mesh.material);
+  const originals = new Map();
   let applied = 0;
-  for (const m of materials) {
-    if (m.reflectionTexture == null || m.reflectionTexture === scene.environmentTexture) {
-      m.reflectionTexture = probe.cubeTexture;
-      if (m.environmentIntensity != null) m.environmentIntensity = night ? 0.55 : 0.8;
-      applied++;
+  let attached = false;
+  let disposed = false;
+  function attach() {
+    if (disposed || attached) return;
+    attached = true;
+    applied = 0;
+    for (const m of materials) {
+      try {
+        if (!originals.has(m)) originals.set(m, { reflection: m.reflectionTexture ?? null, env: m.environmentIntensity });
+        if (m.reflectionTexture == null || m.reflectionTexture === scene.environmentTexture || m.reflectionTexture === probe.cubeTexture) {
+          m.reflectionTexture = probe.cubeTexture;
+          if (m.environmentIntensity != null) m.environmentIntensity = night ? 0.55 : 0.8;
+          applied++;
+        }
+      } catch { /* ignore exotic materials */ }
     }
   }
-  let disposed = false;
+  function detach() {
+    if (!attached) return;
+    attached = false;
+    for (const m of materials) {
+      try {
+        const orig = originals.get(m);
+        if (orig && m.reflectionTexture === probe.cubeTexture) {
+          m.reflectionTexture = orig.reflection;
+          if (orig.env != null) m.environmentIntensity = orig.env;
+        }
+      } catch { /* ignore */ }
+    }
+  }
+  // During the probe's own six-face capture the town materials must sample
+  // their original IBL, never the probe target currently being rendered (a
+  // framebuffer/WebGPU usage feedback loop). Detach before each capture and
+  // reattach after the cube is complete; this is deterministic on both WebGL2
+  // and WebGPU regardless of first-frame pipeline compilation speed.
+  const onBeforeFace = probe.cubeTexture.onBeforeRenderObservable.add(() => { detach(); });
+  const onAfterCube = probe.cubeTexture.onAfterUnbindObservable.add(() => { attach(); });
+  attach();
   return {
-    probe, materials: applied, night,
+    probe,
+    get materials() { return applied; },
+    get night() { return night; },
     get disposed() { return disposed; },
     refresh(isNight = night) {
       if (disposed || !probe.cubeTexture) return;
-      this.night = isNight;
-      probe.clearColor = new Color4(isNight ? 0.028 : 0.58, isNight ? 0.045 : 0.64, isNight ? 0.085 : 0.68, 1);
-      for (const m of materials) if (m.environmentIntensity != null) m.environmentIntensity = isNight ? 0.55 : 0.8;
+      night = !!isNight;
+      detach();
+      probe.clearColor = new Color4(night ? 0.028 : 0.58, night ? 0.045 : 0.64, night ? 0.085 : 0.68, 1);
       probe.refreshRate = RenderTargetTexture.REFRESHRATE_RENDER_ONCE;
+      try { probe.cubeTexture.resetRefreshCounter(); } catch { /* ignore */ }
     },
     dispose() {
       if (disposed) return;
       disposed = true;
-      for (const m of materials) if (m.reflectionTexture === probe.cubeTexture) m.reflectionTexture = null;
+      try {
+        probe.cubeTexture.onBeforeRenderObservable.remove(onBeforeFace);
+        probe.cubeTexture.onAfterUnbindObservable.remove(onAfterCube);
+      } catch { /* ignore */ }
+      detach();
       probe.dispose();
     },
   };

@@ -1,0 +1,153 @@
+{
+  "generatedAt": "2026-12-20T14:45:02.283Z",
+  "screenshots": [
+    "docs/screenshots/gauntlet-foundry-hero-front.png",
+    "docs/screenshots/gauntlet-foundry-hero-back.png",
+    "docs/screenshots/gauntlet-foundry-hero-side.png",
+    "docs/screenshots/gauntlet-foundry-waistcoat-front.png",
+    "docs/screenshots/gauntlet-foundry-waistcoat-back.png",
+    "docs/screenshots/gauntlet-foundry-town-walk.png",
+    "docs/screenshots/gauntlet-foundry-town.png",
+    "docs/screenshots/gauntlet-foundry-duel.png"
+  ],
+  "studio": {
+    "hero": {
+      "outfit": "m_foundry_hero",
+      "foundryOutfit": true,
+      "foundryGarments": [
+        "shirt",
+        "breeches",
+        "belt",
+        "boots"
+      ],
+      "boneCount": 65,
+      "materials": [
+        "wmat_steel",
+        "wmat_brass",
+        "wmat_darkwood",
+        "wmat_darksteel",
+        "MI_Hair_1",
+        "dleather_captain_r1_foundry_hero",
+        "cgold_r1_foundry_hero",
+        "leather_captain_r1_foundry_hero",
+        "r1_foundry_hero_MI_Foundry_Shirt",
+        "r1_foundry_hero_MI_Hair_1",
+        "r1_foundry_hero_MI_Eyes",
+        "r1_foundry_hero_MI_Foundry_Breeches",
+        "r1_foundry_hero_MI_Foundry_Belt",
+        "r1_foundry_hero_MI_Foundry_Boots",
+        "r1_foundry_hero_MI_Superhero_Male"
+      ]
+    },
+    "waistcoat": {
+      "outfit": "m_foundry_waistcoat",
+      "foundryOutfit": true,
+      "foundryGarments": [
+        "shirt",
+        "breeches",
+        "boots",
+        "waistcoat"
+      ],
+      "boneCount": 65,
+      "materials": [
+        "wmat_steel",
+        "wmat_brass",
+        "wmat_darkwood",
+        "wmat_darksteel",
+        "MI_Hair_1",
+        "dleather_captain_r1_foundry_hero",
+        "cgold_r1_foundry_hero",
+        "leather_captain_r1_foundry_hero",
+        "r2_foundry_waistcoat_MI_Foundry_Shirt",
+        "r2_foundry_waistcoat_MI_Hair_1",
+        "r2_foundry_waistcoat_MI_Eyes",
+        "r2_foundry_waistcoat_MI_Foundry_Breeches",
+        "r2_foundry_waistcoat_MI_Foundry_Boots",
+        "r2_foundry_waistcoat_MI_Foundry_Waistcoat",
+        "r2_foundry_waistcoat_MI_Superhero_Male"
+      ]
+    }
+  },
+  "town": {
+    "walk": {
+      "view": "third",
+      "player": {
+        "rigged": true,
+        "mode": "ual-clips",
+        "outfit": "m_foundry_hero",
+        "recipe": "m_foundry_hero",
+        "nativeOutfit": false,
+        "foundryOutfit": true,
+        "foundryGarments": [
+          "shirt",
+          "breeches",
+          "belt",
+          "boots"
+        ],
+        "hair": "simple",
+        "beard": false,
+        "state": "walk",
+        "clip": "Walk_Loop",
+        "baseState": "idle",
+        "autoLocomotion": true,
+        "animating": true,
+        "frame": 0.7380922507153452,
+        "masterFrame": 0.7380922507153452,
+        "boneCount": 65,
+        "boneQuat": [
+          -0.06,
+          -0.6138,
+          0.664,
+          0.4228
+        ],
+        "groupCount": 2,
+        "weapon": null,
+        "weaponId": null,
+        "position": [
+          2724.2000000000003,
+          2.2,
+          1378.6266666666668
+        ],
+        "scale": 1,
+        "t": 1.26
+      },
+      "state": "walk",
+      "pos": {
+        "x": 1.2,
+        "z": 26.786666666666676
+      }
+    },
+    "portrait": {
+      "outfit": "m_foundry_hero",
+      "foundryOutfit": true,
+      "foundryGarments": [
+        "shirt",
+        "breeches",
+        "belt",
+        "boots"
+      ],
+      "state": "idle",
+      "clip": "Idle_Loop"
+    }
+  },
+  "duel": {
+    "player": {
+      "outfit": "m_foundry_hero",
+      "foundryOutfit": true,
+      "foundryGarments": [
+        "shirt",
+        "breeches",
+        "belt",
+        "boots"
+      ],
+      "state": "swordAttack",
+      "clip": "Sword_Regular_A",
+      "weapon": "sword"
+    },
+    "enemy": {
+      "outfit": "m_laborer",
+      "foundryOutfit": false,
+      "state": "swordIdle"
+    }
+  }
+}

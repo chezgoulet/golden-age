@@ -358,6 +358,15 @@ export class World {
     });
     w.ai = new AIDirector(w);
     w.quests.maps = w.quests.maps || [];
+    // Normalise arms/equipment on older saves (keeping legacy data usable).
+    if (w.player) {
+      if (!w.player.items || Array.isArray(w.player.items) || typeof w.player.items !== 'object') w.player.items = {};
+      w.player.equipped = { weapon: null, firearm: null, disguise: null, instrument: null, ...(w.player.equipped || {}) };
+      w.player.discoveredWeapons = Array.from(new Set([...(w.player.discoveredWeapons || []), ...Object.keys(w.player.items)]));
+      w.player.weaponsFound = w.player.weaponsFound || 0;
+      if (!w.player.equipped.weapon && w.player.items.cutlass) w.player.equipped.weapon = 'cutlass';
+      if (!w.player.equipped.firearm && w.player.items.flintlock_pistol) w.player.equipped.firearm = 'flintlock_pistol';
+    }
     // Rehydrate static references so ports keep their geography after mods/saves.
     for (const [id, p] of Object.entries(w.ports)) {
       const base = PORT_BY_ID.get(id);

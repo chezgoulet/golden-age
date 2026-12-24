@@ -1,0 +1,1798 @@
+{
+  "generatedBy": "tools/validate-foundry.py",
+  "static": {
+    "m_foundry_hero": {
+      "file": "public/assets/quaternius/characters/foundry/m_foundry_hero.glb",
+      "bytes": 960452,
+      "meshes": 1,
+      "skins": 1,
+      "joints": 65,
+      "images": 0,
+      "textures": 0,
+      "materials": [
+        "MI_Foundry_Shirt",
+        "MI_Hair_1",
+        "MI_Eyes",
+        "MI_Foundry_Breeches",
+        "MI_Foundry_Belt",
+        "MI_Foundry_Boots",
+        "MI_Superhero_Male"
+      ],
+      "jointsMatchUAL": true,
+      "missingFromUAL": [],
+      "extrasFoundry": true,
+      "garmentRecipes": [
+        "shirt",
+        "breeches",
+        "belt",
+        "boots"
+      ],
+      "tris": 27472,
+      "verts": 14701,
+      "primitives": [
+        {
+          "material": "MI_Foundry_Shirt",
+          "tris": 8768,
+          "verts": 4380
+        },
+        {
+          "material": "MI_Hair_1",
+          "tris": 984,
+          "verts": 646
+        },
+        {
+          "material": "MI_Eyes",
+          "tris": 768,
+          "verts": 556
+        },
+        {
+          "material": "MI_Foundry_Breeches",
+          "tris": 4060,
+          "verts": 2028
+        },
+        {
+          "material": "MI_Foundry_Belt",
+          "tris": 772,
+          "verts": 386
+        },
+        {
+          "material": "MI_Foundry_Boots",
+          "tris": 5224,
+          "verts": 2616
+        },
+        {
+          "material": "MI_Superhero_Male",
+          "tris": 6896,
+          "verts": 4089
+        }
+      ],
+      "unweightedVertices": 0,
+      "unnormalizedWeights": 0,
+      "over4Influences": 0,
+      "minY": -0.0055,
+      "maxY": 1.8101,
+      "maxAbsX": 0.9294,
+      "ok": true
+    },
+    "f_foundry_hero": {
+      "file": "public/assets/quaternius/characters/foundry/f_foundry_hero.glb",
+      "bytes": 983868,
+      "meshes": 1,
+      "skins": 1,
+      "joints": 65,
+      "images": 0,
+      "textures": 0,
+      "materials": [
+        "MI_Foundry_Shirt",
+        "MI_Hair_2",
+        "MI_Eyes",
+        "MI_Foundry_Breeches",
+        "MI_Foundry_Belt",
+        "MI_Foundry_Boots",
+        "MI_Superhero_Female"
+      ],
+      "jointsMatchUAL": true,
+      "missingFromUAL": [],
+      "extrasFoundry": true,
+      "garmentRecipes": [
+        "shirt",
+        "breeches",
+        "belt",
+        "boots"
+      ],
+      "tris": 28262,
+      "verts": 15060,
+      "primitives": [
+        {
+          "material": "MI_Foundry_Shirt",
+          "tris": 9584,
+          "verts": 4788
+        },
+        {
+          "material": "MI_Hair_2",
+          "tris": 1480,
+          "verts": 912
+        },
+        {
+          "material": "MI_Eyes",
+          "tris": 768,
+          "verts": 556
+        },
+        {
+          "material": "MI_Foundry_Breeches",
+          "tris": 3972,
+          "verts": 1984
+        },
+        {
+          "material": "MI_Foundry_Belt",
+          "tris": 716,
+          "verts": 358
+        },
+        {
+          "material": "MI_Foundry_Boots",
+          "tris": 5072,
+          "verts": 2540
+        },
+        {
+          "material": "MI_Superhero_Female",
+          "tris": 6670,
+          "verts": 3922
+        }
+      ],
+      "unweightedVertices": 0,
+      "unnormalizedWeights": 0,
+      "over4Influences": 0,
+      "minY": -0.0044,
+      "maxY": 1.7666,
+      "maxAbsX": 0.8344,
+      "ok": true
+    },
+    "m_foundry_waistcoat": {
+      "file": "public/assets/quaternius/characters/foundry/m_foundry_waistcoat.glb",
+      "bytes": 1059932,
+      "meshes": 1,
+      "skins": 1,
+      "joints": 65,
+      "images": 0,
+      "textures": 0,
+      "materials": [
+        "MI_Foundry_Shirt",
+        "MI_Hair_1",
+        "MI_Eyes",
+        "MI_Foundry_Breeches",
+        "MI_Foundry_Boots",
+        "MI_Foundry_Waistcoat",
+        "MI_Superhero_Male"
+      ],
+      "jointsMatchUAL": true,
+      "missingFromUAL": [],
+      "extrasFoundry": true,
+      "garmentRecipes": [
+        "shirt",
+        "breeches",
+        "boots",
+        "waistcoat"
+      ],
+      "tris": 30580,
+      "verts": 16255,
+      "primitives": [
+        {
+          "material": "MI_Foundry_Shirt",
+          "tris": 8768,
+          "verts": 4380
+        },
+        {
+          "material": "MI_Hair_1",
+          "tris": 984,
+          "verts": 646
+        },
+        {
+          "material": "MI_Eyes",
+          "tris": 768,
+          "verts": 556
+        },
+        {
+          "material": "MI_Foundry_Breeches",
+          "tris": 4060,
+          "verts": 2028
+        },
+        {
+          "material": "MI_Foundry_Boots",
+          "tris": 5224,
+          "verts": 2616
+        },
+        {
+          "material": "MI_Foundry_Waistcoat",
+          "tris": 3880,
+          "verts": 1940
+        },
+        {
+          "material": "MI_Superhero_Male",
+          "tris": 6896,
+          "verts": 4089
+        }
+      ],
+      "unweightedVertices": 0,
+      "unnormalizedWeights": 0,
+      "over4Influences": 0,
+      "minY": -0.0055,
+      "maxY": 1.8101,
+      "maxAbsX": 0.9294,
+      "ok": true
+    }
+  },
+  "poses": {
+    "m_foundry_hero": {
+      "garmentVertices": 9410,
+      "garmentEdges": 28236,
+      "clips": 20,
+      "framesSampled": 119,
+      "nanVertices": 0,
+      "maxEdgeStretch": 29.305,
+      "maxEdgeStretchClip": "Sword_Heavy_Combo",
+      "maxDeformedEdgeMetres": 0.411,
+      "lastClipBounds": {
+        "min": [
+          -0.691,
+          -0.267,
+          -0.143
+        ],
+        "max": [
+          0.661,
+          0.392,
+          1.572
+        ]
+      },
+      "perClip": {
+        "Idle_Loop": {
+          "frames": [
+            0,
+            12,
+            24,
+            36,
+            48,
+            60
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 7.484,
+          "maxDeformedEdgeMetres": 0.152,
+          "bounds": {
+            "min": [
+              -0.363,
+              -0.312,
+              -0.009
+            ],
+            "max": [
+              0.393,
+              0.404,
+              1.565
+            ]
+          }
+        },
+        "Walk_Loop": {
+          "frames": [
+            0,
+            6,
+            13,
+            19,
+            26,
+            32
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 8.377,
+          "maxDeformedEdgeMetres": 0.158,
+          "bounds": {
+            "min": [
+              -0.392,
+              -0.471,
+              -0.012
+            ],
+            "max": [
+              0.399,
+              0.532,
+              1.604
+            ]
+          }
+        },
+        "Jog_Fwd_Loop": {
+          "frames": [
+            0,
+            4,
+            9,
+            13,
+            18,
+            22
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 16.284,
+          "maxDeformedEdgeMetres": 0.292,
+          "bounds": {
+            "min": [
+              -0.486,
+              -0.687,
+              0.018
+            ],
+            "max": [
+              0.434,
+              0.906,
+              1.612
+            ]
+          }
+        },
+        "Sprint_Loop": {
+          "frames": [
+            0,
+            3,
+            6,
+            10,
+            13,
+            16
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 15.101,
+          "maxDeformedEdgeMetres": 0.273,
+          "bounds": {
+            "min": [
+              -0.472,
+              -0.659,
+              -0.003
+            ],
+            "max": [
+              0.455,
+              0.788,
+              1.564
+            ]
+          }
+        },
+        "Sword_Idle": {
+          "frames": [
+            0,
+            8,
+            16,
+            24,
+            32,
+            40
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 12.676,
+          "maxDeformedEdgeMetres": 0.229,
+          "bounds": {
+            "min": [
+              -0.444,
+              -0.386,
+              -0.006
+            ],
+            "max": [
+              0.423,
+              0.521,
+              1.438
+            ]
+          }
+        },
+        "Sword_Regular_A": {
+          "frames": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 19.431,
+          "maxDeformedEdgeMetres": 0.338,
+          "bounds": {
+            "min": [
+              -0.427,
+              -0.753,
+              -0.029
+            ],
+            "max": [
+              0.394,
+              0.74,
+              1.558
+            ]
+          }
+        },
+        "Sword_Regular_B": {
+          "frames": [
+            0,
+            3,
+            5,
+            8,
+            10,
+            13
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 21.501,
+          "maxDeformedEdgeMetres": 0.34,
+          "bounds": {
+            "min": [
+              -0.559,
+              -0.806,
+              -0.021
+            ],
+            "max": [
+              0.417,
+              0.873,
+              1.268
+            ]
+          }
+        },
+        "Sword_Regular_Combo": {
+          "frames": [
+            0,
+            14,
+            29,
+            43,
+            58,
+            72
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 20.548,
+          "maxDeformedEdgeMetres": 0.317,
+          "bounds": {
+            "min": [
+              -0.419,
+              -0.919,
+              -0.018
+            ],
+            "max": [
+              0.416,
+              0.93,
+              1.563
+            ]
+          }
+        },
+        "Sword_Heavy_Combo": {
+          "frames": [
+            0,
+            21,
+            42,
+            62,
+            83,
+            104
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 29.305,
+          "maxDeformedEdgeMetres": 0.411,
+          "bounds": {
+            "min": [
+              -0.521,
+              -1.074,
+              -0.012
+            ],
+            "max": [
+              0.492,
+              0.652,
+              1.564
+            ]
+          }
+        },
+        "Sword_Block": {
+          "frames": [
+            0,
+            6,
+            12,
+            18,
+            24,
+            30
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 11.192,
+          "maxDeformedEdgeMetres": 0.188,
+          "bounds": {
+            "min": [
+              -0.433,
+              -0.533,
+              -0.009
+            ],
+            "max": [
+              0.438,
+              0.507,
+              1.558
+            ]
+          }
+        },
+        "Pistol_Aim_Neutral": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 7.325,
+          "maxDeformedEdgeMetres": 0.146,
+          "bounds": {
+            "min": [
+              -0.363,
+              -0.37,
+              -0.01
+            ],
+            "max": [
+              0.311,
+              0.404,
+              1.575
+            ]
+          }
+        },
+        "Pistol_Shoot": {
+          "frames": [
+            0,
+            3,
+            6,
+            9,
+            12,
+            15
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 7.972,
+          "maxDeformedEdgeMetres": 0.146,
+          "bounds": {
+            "min": [
+              -0.363,
+              -0.37,
+              -0.01
+            ],
+            "max": [
+              0.311,
+              0.404,
+              1.575
+            ]
+          }
+        },
+        "Dance_Loop": {
+          "frames": [
+            0,
+            5,
+            10,
+            14,
+            19,
+            24
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 9.273,
+          "maxDeformedEdgeMetres": 0.128,
+          "bounds": {
+            "min": [
+              -0.428,
+              -0.244,
+              -0.008
+            ],
+            "max": [
+              0.434,
+              0.263,
+              1.578
+            ]
+          }
+        },
+        "Crouch_Idle_Loop": {
+          "frames": [
+            0,
+            14,
+            28,
+            42,
+            56,
+            70
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 11.632,
+          "maxDeformedEdgeMetres": 0.156,
+          "bounds": {
+            "min": [
+              -0.411,
+              -0.41,
+              0.04
+            ],
+            "max": [
+              0.487,
+              0.479,
+              1.03
+            ]
+          }
+        },
+        "Sitting_Idle_Loop": {
+          "frames": [
+            0,
+            8,
+            16,
+            24,
+            32,
+            40
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 9.185,
+          "maxDeformedEdgeMetres": 0.116,
+          "bounds": {
+            "min": [
+              -0.341,
+              -0.315,
+              0.03
+            ],
+            "max": [
+              0.329,
+              0.459,
+              1.237
+            ]
+          }
+        },
+        "Roll": {
+          "frames": [
+            0,
+            7,
+            14,
+            21,
+            28,
+            35
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 19.635,
+          "maxDeformedEdgeMetres": 0.313,
+          "bounds": {
+            "min": [
+              -0.534,
+              -0.876,
+              -0.018
+            ],
+            "max": [
+              0.396,
+              1.139,
+              1.562
+            ]
+          }
+        },
+        "Swim_Fwd_Loop": {
+          "frames": [
+            0,
+            6,
+            13,
+            19,
+            26,
+            32
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 23.029,
+          "maxDeformedEdgeMetres": 0.35,
+          "bounds": {
+            "min": [
+              -0.689,
+              -0.956,
+              -0.403
+            ],
+            "max": [
+              0.69,
+              1.196,
+              0.222
+            ]
+          }
+        },
+        "Hit_Chest": {
+          "frames": [
+            0,
+            2,
+            3,
+            5,
+            6,
+            8
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 8.072,
+          "maxDeformedEdgeMetres": 0.16,
+          "bounds": {
+            "min": [
+              -0.363,
+              -0.312,
+              -0.015
+            ],
+            "max": [
+              0.396,
+              0.406,
+              1.566
+            ]
+          }
+        },
+        "Death01": {
+          "frames": [
+            0,
+            12,
+            23,
+            35,
+            46,
+            58
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 14.218,
+          "maxDeformedEdgeMetres": 0.238,
+          "bounds": {
+            "min": [
+              -0.548,
+              -0.479,
+              -0.025
+            ],
+            "max": [
+              0.519,
+              1.592,
+              1.563
+            ]
+          }
+        },
+        "Jump_Loop": {
+          "frames": [
+            0,
+            12,
+            24,
+            36,
+            48,
+            60
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 15.262,
+          "maxDeformedEdgeMetres": 0.229,
+          "bounds": {
+            "min": [
+              -0.691,
+              -0.267,
+              -0.143
+            ],
+            "max": [
+              0.661,
+              0.392,
+              1.572
+            ]
+          }
+        }
+      },
+      "ok": true
+    },
+    "f_foundry_hero": {
+      "garmentVertices": 9670,
+      "garmentEdges": 29016,
+      "clips": 20,
+      "framesSampled": 119,
+      "nanVertices": 0,
+      "maxEdgeStretch": 37.875,
+      "maxEdgeStretchClip": "Sword_Regular_Combo",
+      "maxDeformedEdgeMetres": 0.385,
+      "lastClipBounds": {
+        "min": [
+          -0.636,
+          -0.246,
+          -0.147
+        ],
+        "max": [
+          0.598,
+          0.356,
+          1.523
+        ]
+      },
+      "perClip": {
+        "Idle_Loop": {
+          "frames": [
+            0,
+            12,
+            24,
+            36,
+            48,
+            60
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 11.754,
+          "maxDeformedEdgeMetres": 0.155,
+          "bounds": {
+            "min": [
+              -0.339,
+              -0.312,
+              -0.014
+            ],
+            "max": [
+              0.333,
+              0.389,
+              1.523
+            ]
+          }
+        },
+        "Walk_Loop": {
+          "frames": [
+            0,
+            6,
+            13,
+            19,
+            26,
+            32
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 12.214,
+          "maxDeformedEdgeMetres": 0.161,
+          "bounds": {
+            "min": [
+              -0.33,
+              -0.462,
+              -0.012
+            ],
+            "max": [
+              0.335,
+              0.509,
+              1.561
+            ]
+          }
+        },
+        "Jog_Fwd_Loop": {
+          "frames": [
+            0,
+            4,
+            9,
+            13,
+            18,
+            22
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 29.052,
+          "maxDeformedEdgeMetres": 0.284,
+          "bounds": {
+            "min": [
+              -0.432,
+              -0.672,
+              0.013
+            ],
+            "max": [
+              0.378,
+              0.88,
+              1.547
+            ]
+          }
+        },
+        "Sprint_Loop": {
+          "frames": [
+            0,
+            3,
+            6,
+            10,
+            13,
+            16
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 26.795,
+          "maxDeformedEdgeMetres": 0.268,
+          "bounds": {
+            "min": [
+              -0.412,
+              -0.637,
+              -0.009
+            ],
+            "max": [
+              0.391,
+              0.769,
+              1.487
+            ]
+          }
+        },
+        "Sword_Idle": {
+          "frames": [
+            0,
+            8,
+            16,
+            24,
+            32,
+            40
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 18.452,
+          "maxDeformedEdgeMetres": 0.224,
+          "bounds": {
+            "min": [
+              -0.404,
+              -0.342,
+              -0.015
+            ],
+            "max": [
+              0.355,
+              0.478,
+              1.391
+            ]
+          }
+        },
+        "Sword_Regular_A": {
+          "frames": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 32.508,
+          "maxDeformedEdgeMetres": 0.329,
+          "bounds": {
+            "min": [
+              -0.366,
+              -0.707,
+              -0.016
+            ],
+            "max": [
+              0.35,
+              0.692,
+              1.519
+            ]
+          }
+        },
+        "Sword_Regular_B": {
+          "frames": [
+            0,
+            3,
+            5,
+            8,
+            10,
+            13
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 31.898,
+          "maxDeformedEdgeMetres": 0.326,
+          "bounds": {
+            "min": [
+              -0.517,
+              -0.757,
+              -0.011
+            ],
+            "max": [
+              0.408,
+              0.838,
+              1.221
+            ]
+          }
+        },
+        "Sword_Regular_Combo": {
+          "frames": [
+            0,
+            14,
+            29,
+            43,
+            58,
+            72
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 37.875,
+          "maxDeformedEdgeMetres": 0.308,
+          "bounds": {
+            "min": [
+              -0.426,
+              -0.844,
+              -0.02
+            ],
+            "max": [
+              0.381,
+              0.891,
+              1.523
+            ]
+          }
+        },
+        "Sword_Heavy_Combo": {
+          "frames": [
+            0,
+            21,
+            42,
+            62,
+            83,
+            104
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 34.157,
+          "maxDeformedEdgeMetres": 0.385,
+          "bounds": {
+            "min": [
+              -0.537,
+              -1.012,
+              -0.013
+            ],
+            "max": [
+              0.414,
+              0.576,
+              1.527
+            ]
+          }
+        },
+        "Sword_Block": {
+          "frames": [
+            0,
+            6,
+            12,
+            18,
+            24,
+            30
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 17.404,
+          "maxDeformedEdgeMetres": 0.187,
+          "bounds": {
+            "min": [
+              -0.386,
+              -0.51,
+              -0.011
+            ],
+            "max": [
+              0.383,
+              0.462,
+              1.519
+            ]
+          }
+        },
+        "Pistol_Aim_Neutral": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 10.951,
+          "maxDeformedEdgeMetres": 0.146,
+          "bounds": {
+            "min": [
+              -0.339,
+              -0.385,
+              -0.014
+            ],
+            "max": [
+              0.312,
+              0.389,
+              1.531
+            ]
+          }
+        },
+        "Pistol_Shoot": {
+          "frames": [
+            0,
+            3,
+            6,
+            9,
+            12,
+            15
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 10.951,
+          "maxDeformedEdgeMetres": 0.146,
+          "bounds": {
+            "min": [
+              -0.339,
+              -0.385,
+              -0.014
+            ],
+            "max": [
+              0.312,
+              0.389,
+              1.532
+            ]
+          }
+        },
+        "Dance_Loop": {
+          "frames": [
+            0,
+            5,
+            10,
+            14,
+            19,
+            24
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 11.17,
+          "maxDeformedEdgeMetres": 0.125,
+          "bounds": {
+            "min": [
+              -0.369,
+              -0.258,
+              -0.008
+            ],
+            "max": [
+              0.374,
+              0.258,
+              1.533
+            ]
+          }
+        },
+        "Crouch_Idle_Loop": {
+          "frames": [
+            0,
+            14,
+            28,
+            42,
+            56,
+            70
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 24.278,
+          "maxDeformedEdgeMetres": 0.158,
+          "bounds": {
+            "min": [
+              -0.353,
+              -0.393,
+              0.033
+            ],
+            "max": [
+              0.417,
+              0.474,
+              0.949
+            ]
+          }
+        },
+        "Sitting_Idle_Loop": {
+          "frames": [
+            0,
+            8,
+            16,
+            24,
+            32,
+            40
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 18.866,
+          "maxDeformedEdgeMetres": 0.135,
+          "bounds": {
+            "min": [
+              -0.318,
+              -0.301,
+              0.021
+            ],
+            "max": [
+              0.28,
+              0.446,
+              1.18
+            ]
+          }
+        },
+        "Roll": {
+          "frames": [
+            0,
+            7,
+            14,
+            21,
+            28,
+            35
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 25.406,
+          "maxDeformedEdgeMetres": 0.301,
+          "bounds": {
+            "min": [
+              -0.502,
+              -0.833,
+              -0.022
+            ],
+            "max": [
+              0.343,
+              1.132,
+              1.521
+            ]
+          }
+        },
+        "Swim_Fwd_Loop": {
+          "frames": [
+            0,
+            6,
+            13,
+            19,
+            26,
+            32
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 22.167,
+          "maxDeformedEdgeMetres": 0.328,
+          "bounds": {
+            "min": [
+              -0.634,
+              -0.95,
+              -0.393
+            ],
+            "max": [
+              0.635,
+              1.138,
+              0.165
+            ]
+          }
+        },
+        "Hit_Chest": {
+          "frames": [
+            0,
+            2,
+            3,
+            5,
+            6,
+            8
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 13.254,
+          "maxDeformedEdgeMetres": 0.159,
+          "bounds": {
+            "min": [
+              -0.339,
+              -0.312,
+              -0.023
+            ],
+            "max": [
+              0.335,
+              0.389,
+              1.523
+            ]
+          }
+        },
+        "Death01": {
+          "frames": [
+            0,
+            12,
+            23,
+            35,
+            46,
+            58
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 18.297,
+          "maxDeformedEdgeMetres": 0.228,
+          "bounds": {
+            "min": [
+              -0.493,
+              -0.484,
+              -0.078
+            ],
+            "max": [
+              0.421,
+              1.493,
+              1.521
+            ]
+          }
+        },
+        "Jump_Loop": {
+          "frames": [
+            0,
+            12,
+            24,
+            36,
+            48,
+            60
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 17.259,
+          "maxDeformedEdgeMetres": 0.215,
+          "bounds": {
+            "min": [
+              -0.636,
+              -0.246,
+              -0.147
+            ],
+            "max": [
+              0.598,
+              0.356,
+              1.523
+            ]
+          }
+        }
+      },
+      "ok": true
+    },
+    "m_foundry_waistcoat": {
+      "garmentVertices": 10964,
+      "garmentEdges": 32898,
+      "clips": 20,
+      "framesSampled": 119,
+      "nanVertices": 0,
+      "maxEdgeStretch": 29.305,
+      "maxEdgeStretchClip": "Sword_Heavy_Combo",
+      "maxDeformedEdgeMetres": 0.411,
+      "lastClipBounds": {
+        "min": [
+          -0.691,
+          -0.267,
+          -0.143
+        ],
+        "max": [
+          0.661,
+          0.392,
+          1.572
+        ]
+      },
+      "perClip": {
+        "Idle_Loop": {
+          "frames": [
+            0,
+            12,
+            24,
+            36,
+            48,
+            60
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 7.484,
+          "maxDeformedEdgeMetres": 0.152,
+          "bounds": {
+            "min": [
+              -0.363,
+              -0.312,
+              -0.009
+            ],
+            "max": [
+              0.393,
+              0.404,
+              1.565
+            ]
+          }
+        },
+        "Walk_Loop": {
+          "frames": [
+            0,
+            6,
+            13,
+            19,
+            26,
+            32
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 8.377,
+          "maxDeformedEdgeMetres": 0.158,
+          "bounds": {
+            "min": [
+              -0.392,
+              -0.471,
+              -0.012
+            ],
+            "max": [
+              0.399,
+              0.532,
+              1.604
+            ]
+          }
+        },
+        "Jog_Fwd_Loop": {
+          "frames": [
+            0,
+            4,
+            9,
+            13,
+            18,
+            22
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 16.284,
+          "maxDeformedEdgeMetres": 0.292,
+          "bounds": {
+            "min": [
+              -0.486,
+              -0.687,
+              0.018
+            ],
+            "max": [
+              0.434,
+              0.906,
+              1.628
+            ]
+          }
+        },
+        "Sprint_Loop": {
+          "frames": [
+            0,
+            3,
+            6,
+            10,
+            13,
+            16
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 15.101,
+          "maxDeformedEdgeMetres": 0.273,
+          "bounds": {
+            "min": [
+              -0.472,
+              -0.659,
+              -0.003
+            ],
+            "max": [
+              0.455,
+              0.788,
+              1.584
+            ]
+          }
+        },
+        "Sword_Idle": {
+          "frames": [
+            0,
+            8,
+            16,
+            24,
+            32,
+            40
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 12.676,
+          "maxDeformedEdgeMetres": 0.229,
+          "bounds": {
+            "min": [
+              -0.444,
+              -0.386,
+              -0.006
+            ],
+            "max": [
+              0.423,
+              0.521,
+              1.438
+            ]
+          }
+        },
+        "Sword_Regular_A": {
+          "frames": [
+            0,
+            2,
+            4,
+            6,
+            8,
+            10
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 19.431,
+          "maxDeformedEdgeMetres": 0.338,
+          "bounds": {
+            "min": [
+              -0.428,
+              -0.753,
+              -0.029
+            ],
+            "max": [
+              0.394,
+              0.74,
+              1.558
+            ]
+          }
+        },
+        "Sword_Regular_B": {
+          "frames": [
+            0,
+            3,
+            5,
+            8,
+            10,
+            13
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 21.501,
+          "maxDeformedEdgeMetres": 0.34,
+          "bounds": {
+            "min": [
+              -0.559,
+              -0.806,
+              -0.021
+            ],
+            "max": [
+              0.417,
+              0.873,
+              1.268
+            ]
+          }
+        },
+        "Sword_Regular_Combo": {
+          "frames": [
+            0,
+            14,
+            29,
+            43,
+            58,
+            72
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 20.548,
+          "maxDeformedEdgeMetres": 0.317,
+          "bounds": {
+            "min": [
+              -0.419,
+              -0.919,
+              -0.018
+            ],
+            "max": [
+              0.416,
+              0.93,
+              1.563
+            ]
+          }
+        },
+        "Sword_Heavy_Combo": {
+          "frames": [
+            0,
+            21,
+            42,
+            62,
+            83,
+            104
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 29.305,
+          "maxDeformedEdgeMetres": 0.411,
+          "bounds": {
+            "min": [
+              -0.521,
+              -1.074,
+              -0.012
+            ],
+            "max": [
+              0.492,
+              0.652,
+              1.564
+            ]
+          }
+        },
+        "Sword_Block": {
+          "frames": [
+            0,
+            6,
+            12,
+            18,
+            24,
+            30
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 11.192,
+          "maxDeformedEdgeMetres": 0.188,
+          "bounds": {
+            "min": [
+              -0.433,
+              -0.533,
+              -0.009
+            ],
+            "max": [
+              0.438,
+              0.507,
+              1.558
+            ]
+          }
+        },
+        "Pistol_Aim_Neutral": {
+          "frames": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 7.325,
+          "maxDeformedEdgeMetres": 0.182,
+          "bounds": {
+            "min": [
+              -0.363,
+              -0.37,
+              -0.01
+            ],
+            "max": [
+              0.311,
+              0.404,
+              1.575
+            ]
+          }
+        },
+        "Pistol_Shoot": {
+          "frames": [
+            0,
+            3,
+            6,
+            9,
+            12,
+            15
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 7.972,
+          "maxDeformedEdgeMetres": 0.182,
+          "bounds": {
+            "min": [
+              -0.363,
+              -0.37,
+              -0.01
+            ],
+            "max": [
+              0.311,
+              0.404,
+              1.575
+            ]
+          }
+        },
+        "Dance_Loop": {
+          "frames": [
+            0,
+            5,
+            10,
+            14,
+            19,
+            24
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 9.273,
+          "maxDeformedEdgeMetres": 0.128,
+          "bounds": {
+            "min": [
+              -0.428,
+              -0.244,
+              -0.008
+            ],
+            "max": [
+              0.434,
+              0.263,
+              1.578
+            ]
+          }
+        },
+        "Crouch_Idle_Loop": {
+          "frames": [
+            0,
+            14,
+            28,
+            42,
+            56,
+            70
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 11.632,
+          "maxDeformedEdgeMetres": 0.198,
+          "bounds": {
+            "min": [
+              -0.411,
+              -0.41,
+              0.04
+            ],
+            "max": [
+              0.487,
+              0.479,
+              1.056
+            ]
+          }
+        },
+        "Sitting_Idle_Loop": {
+          "frames": [
+            0,
+            8,
+            16,
+            24,
+            32,
+            40
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 9.185,
+          "maxDeformedEdgeMetres": 0.18,
+          "bounds": {
+            "min": [
+              -0.341,
+              -0.315,
+              0.03
+            ],
+            "max": [
+              0.329,
+              0.48,
+              1.237
+            ]
+          }
+        },
+        "Roll": {
+          "frames": [
+            0,
+            7,
+            14,
+            21,
+            28,
+            35
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 19.635,
+          "maxDeformedEdgeMetres": 0.313,
+          "bounds": {
+            "min": [
+              -0.534,
+              -0.876,
+              -0.018
+            ],
+            "max": [
+              0.396,
+              1.139,
+              1.562
+            ]
+          }
+        },
+        "Swim_Fwd_Loop": {
+          "frames": [
+            0,
+            6,
+            13,
+            19,
+            26,
+            32
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 23.029,
+          "maxDeformedEdgeMetres": 0.35,
+          "bounds": {
+            "min": [
+              -0.689,
+              -0.956,
+              -0.403
+            ],
+            "max": [
+              0.69,
+              1.196,
+              0.222
+            ]
+          }
+        },
+        "Hit_Chest": {
+          "frames": [
+            0,
+            2,
+            3,
+            5,
+            6,
+            8
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 8.072,
+          "maxDeformedEdgeMetres": 0.16,
+          "bounds": {
+            "min": [
+              -0.363,
+              -0.312,
+              -0.015
+            ],
+            "max": [
+              0.396,
+              0.406,
+              1.566
+            ]
+          }
+        },
+        "Death01": {
+          "frames": [
+            0,
+            12,
+            23,
+            35,
+            46,
+            58
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 14.218,
+          "maxDeformedEdgeMetres": 0.238,
+          "bounds": {
+            "min": [
+              -0.548,
+              -0.479,
+              -0.047
+            ],
+            "max": [
+              0.519,
+              1.592,
+              1.563
+            ]
+          }
+        },
+        "Jump_Loop": {
+          "frames": [
+            0,
+            12,
+            24,
+            36,
+            48,
+            60
+          ],
+          "nan": 0,
+          "maxEdgeStretch": 15.262,
+          "maxDeformedEdgeMetres": 0.229,
+          "bounds": {
+            "min": [
+              -0.691,
+              -0.267,
+              -0.143
+            ],
+            "max": [
+              0.661,
+              0.392,
+              1.572
+            ]
+          }
+        }
+      },
+      "ok": true
+    }
+  }
+}

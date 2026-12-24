@@ -154,6 +154,8 @@ export class SkySystem {
     this.hemi = renderer?.hemi;
     this.stars = null;
     this.flash = 0;
+    this._lightClock = 1;
+    this._lastFogDensity = -1;
     this._rain = null;
     this._spray = null;
     this.state = { night: 0, sunDir: new Vector3(0, 1, 0), fogColor: new Color3(0.6, 0.7, 0.8), skyColor: new Color3(0.6, 0.7, 0.8) };
@@ -262,14 +264,26 @@ export class SkySystem {
     this.state.fogColor = fogColor;
     this.state.skyColor = fogColor.clone();
 
+    // Light property setters mark every PBR sub-mesh dirty in Babylon; the sun
+    // moves slowly, so refresh light colour/direction on a 0.2 s cadence (or
+    // immediately during lightning) while still tracking the camera each frame
+    // so the shadow frustum stays centred.
+    this._lightClock += dt;
+    const refreshLights = this._lightClock >= 0.2 || w.lightning > 0.05;
+    if (refreshLights) this._lightClock = 0;
     if (this.sunLight) {
-      this.sunLight.direction = dir.scale(-1);
-      const sunPower = 0.16 + Math.pow(Math.max(0, elevation), 0.62) * 1.72;
-      this.sunLight.intensity = sunPower * stormDim;
-      this.sunLight.diffuse = mixC3(sunColor.scale(0.95), new Color3(0.62, 0.72, 1.0), night * 0.55);
-      this.sunLight.position = camera.position.add(dir.scale(300));
+      if (refreshLights) {
+        this.sunLight.direction = dir.scale(-1);
+        const sunPower = 0.16 + Math.pow(Math.max(0, elevation), 0.62) * 1.72;
+        this.sunLight.intensity = sunPower * stormDim;
+        this.sunLight.diffuse = mixC3(sunColor.scale(0.95), new Color3(0.62, 0.72, 1.0), night * 0.55);
+      }
+      this.sunLight.position.copyFrom(camera.position);
+      this.sunLight.position.x += dir.x * 300;
+      this.sunLight.position.y += dir.y * 300;
+      this.sunLight.position.z += dir.z * 300;
     }
-    if (this.hemi) {
+    if (this.hemi && refreshLights) {
       // Cool sky fill + warm sand/sea bounce so shadow sides aren't flat grey.
       const fill = 0.34 + Math.pow(Math.max(0, elevation), 0.7) * 0.72;
       this.hemi.intensity = (fill * stormDim + 0.10) * (1 - night * 0.35);
@@ -277,18 +291,10 @@ export class SkySystem {
       this.hemi.diffuse = mixC3(skyFill, new Color3(0.36, 0.45, 0.7), night * 0.7).scale(0.7 + Math.max(0, elevation) * 0.45);
       this.hemi.groundColor = mixC3(new Color3(0.30, 0.25, 0.18), new Color3(0.06, 0.09, 0.13), night * 0.85);
     }
-    // Time-of-day grade on PBR materials (custom sky/ocean shaders grade
-    // themselves). Only touch ImageProcessingConfiguration on coarse bucket
-    // changes: updating it marks every PBR material dirty.
-    const ip = this.scene.imageProcessingConfiguration;
-    if (ip) {
-      const bucket = Math.round(night * 4) * 10 + Math.round(lowSun * 4);
-      if (bucket !== this._gradeBucket) {
-        this._gradeBucket = bucket;
-        ip.exposure = 1.14 + lowSun * 0.04 - night * 0.26;
-        ip.contrast = 1.12 - night * 0.05;
-      }
-    }
+    // Image-processing exposure/contrast stay at the scene's golden-hour grade
+    // (1.14 / 1.12). Mutating them at runtime marks every PBR sub-mesh dirty in
+    // Babylon and caused a 150 ms hitch at each dusk/night bucket boundary;
+    // the sky, ocean, fog and light intensities already convey dusk and night.
     // Lightning.
     if (w.lightning > 0.05) {
       this.flash = Math.max(this.flash, w.lightning);
@@ -301,7 +307,11 @@ export class SkySystem {
     if (this.scene.fogColor) this.scene.fogColor.copyFrom(this.state.fogColor);
     const quality = this.renderer?.quality;
     const baseFog = quality === 'low' ? 0.00024 : 0.00011;
-    this.scene.fogDensity = baseFog + w.storm * 0.00030;
+    const fogDensity = baseFog + w.storm * 0.00030;
+    if (Math.abs(fogDensity - this._lastFogDensity) > 1e-6) {
+      this._lastFogDensity = fogDensity;
+      this.scene.fogDensity = fogDensity;
+    }
     this.dome.position.copyFrom(camera.position);
 
     // Rain.

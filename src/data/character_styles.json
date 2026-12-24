@@ -1,0 +1,1015 @@
+{
+  "recipes": {
+    "m_peasant": {
+      "gender": "male",
+      "parts": [
+        "Male_Peasant_Body",
+        "Male_Peasant_Arms",
+        "Male_Peasant_Legs",
+        "Male_Peasant_Feet"
+      ],
+      "skinArms": true
+    },
+    "m_tunic_boots": {
+      "gender": "male",
+      "parts": [
+        "Male_Peasant_Body",
+        "Male_Peasant_Arms",
+        "Male_Ranger_Legs",
+        "Male_Ranger_Feet_Boots",
+        "Male_Ranger_Body_Belts"
+      ],
+      "skinArms": true
+    },
+    "m_laborer": {
+      "gender": "male",
+      "parts": [
+        "Male_Ranger_Body",
+        "Male_Peasant_Arms",
+        "Male_Ranger_Legs",
+        "Male_Ranger_Feet_Boots",
+        "Male_Ranger_Body_Belts"
+      ],
+      "skinArms": true
+    },
+    "m_sleeved": {
+      "gender": "male",
+      "parts": [
+        "Male_Peasant_Body",
+        "Male_Ranger_Arms",
+        "Male_Ranger_Arms_Bracer",
+        "Male_Ranger_Legs",
+        "Male_Ranger_Feet_Boots",
+        "Male_Ranger_Body_Belts"
+      ],
+      "skinArms": false
+    },
+    "m_officer": {
+      "gender": "male",
+      "parts": [
+        "Male_Peasant_Body",
+        "Male_Ranger_Arms",
+        "Male_Ranger_Arms_Bracer",
+        "Male_Ranger_Legs",
+        "Male_Ranger_Feet_Boots",
+        "Male_Ranger_Feet_KneePads",
+        "Male_Ranger_Body_Belts",
+        "Male_Ranger_Acc_Pauldron"
+      ],
+      "skinArms": false
+    },
+    "m_ranger_light": {
+      "gender": "male",
+      "parts": [
+        "Male_Ranger_Body",
+        "Male_Ranger_Arms",
+        "Male_Ranger_Legs",
+        "Male_Ranger_Feet_Boots",
+        "Male_Ranger_Body_Belts"
+      ],
+      "skinArms": false
+    },
+    "m_ranger_full": {
+      "gender": "male",
+      "parts": [
+        "Male_Ranger_Body",
+        "Male_Ranger_Arms",
+        "Male_Ranger_Arms_Bracer",
+        "Male_Ranger_Legs",
+        "Male_Ranger_Feet_Boots",
+        "Male_Ranger_Feet_KneePads",
+        "Male_Ranger_Body_Belts",
+        "Male_Ranger_Acc_Pauldron"
+      ],
+      "skinArms": false
+    },
+    "m_hooded": {
+      "gender": "male",
+      "parts": [
+        "Male_Ranger_Body",
+        "Male_Ranger_Arms",
+        "Male_Ranger_Arms_Bracer",
+        "Male_Ranger_Legs",
+        "Male_Ranger_Feet_Boots",
+        "Male_Ranger_Body_Belts",
+        "Male_Ranger_Head_Hood"
+      ],
+      "skinArms": false
+    },
+    "f_peasant": {
+      "gender": "female",
+      "parts": [
+        "Female_Peasant_Body",
+        "Female_Peasant_Arms",
+        "Female_Peasant_Legs",
+        "Female_Peasant_Feet"
+      ],
+      "skinArms": false
+    },
+    "f_peasant_ranger": {
+      "gender": "female",
+      "parts": [
+        "Female_Peasant_Body",
+        "Female_Peasant_Arms",
+        "Female_Ranger_Legs",
+        "Female_Ranger_Feet_Boots",
+        "Female_Ranger_Body_Belts"
+      ],
+      "skinArms": false
+    },
+    "f_sleeved": {
+      "gender": "female",
+      "parts": [
+        "Female_Peasant_Body",
+        "Female_Ranger_Arms",
+        "Female_Ranger_Arms_Bracer",
+        "Female_Ranger_Legs",
+        "Female_Ranger_Feet_Boots",
+        "Female_Ranger_Body_Belts"
+      ],
+      "skinArms": false
+    },
+    "f_laborer": {
+      "gender": "female",
+      "parts": [
+        "Female_Ranger_Body",
+        "Female_Peasant_Arms",
+        "Female_Ranger_Legs",
+        "Female_Ranger_Feet_Boots",
+        "Female_Ranger_Body_Belts"
+      ],
+      "skinArms": false
+    },
+    "f_ranger_full": {
+      "gender": "female",
+      "parts": [
+        "Female_Ranger_Body",
+        "Female_Ranger_Arms",
+        "Female_Ranger_Arms_Bracer",
+        "Female_Ranger_Legs",
+        "Female_Ranger_Feet_Boots",
+        "Female_Ranger_Feet_Kneepads",
+        "Female_Ranger_Body_Belts",
+        "Female_Ranger_Acc_Pauldrons"
+      ],
+      "skinArms": false
+    },
+    "f_hooded": {
+      "gender": "female",
+      "parts": [
+        "Female_Ranger_Body",
+        "Female_Ranger_Arms",
+        "Female_Ranger_Arms_Bracer",
+        "Female_Ranger_Legs",
+        "Female_Ranger_Feet_Boots",
+        "Female_Ranger_Body_Belts",
+        "Female_Ranger_Head_Hood"
+      ],
+      "skinArms": false
+    }
+  },
+  "hairStyles": {
+    "male": {
+      "simple": {
+        "source": "Hair_SimpleParted",
+        "material": "MI_Hair_1"
+      },
+      "buzzed": {
+        "source": "Hair_Buzzed",
+        "material": "MI_Hair_1"
+      },
+      "beard": {
+        "source": "Hair_Beard",
+        "material": "MI_Hair_1"
+      }
+    },
+    "female": {
+      "long": {
+        "source": "Hair_Long",
+        "material": "MI_Hair_2"
+      },
+      "buns": {
+        "source": "Hair_Buns",
+        "material": "MI_Hair_2"
+      },
+      "buzzed": {
+        "source": "Hair_BuzzedFemale",
+        "material": "MI_Hair_1"
+      }
+    }
+  },
+  "roles": {
+    "captain": {
+      "palette": {
+        "coat": "#e8e1d2",
+        "trim": "#7d7462",
+        "leather": "#5a3b24",
+        "skin": "#c98f6a",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.14
+      },
+      "recipe": "m_peasant",
+      "recipeF": "f_peasant",
+      "hair": "simple",
+      "hairF": "long",
+      "beard": false,
+      "gear": [
+        "scabbard",
+        "pouch"
+      ],
+      "foundryRecipe": "m_foundry_hero",
+      "foundryRecipeF": "f_foundry_hero"
+    },
+    "governor": {
+      "palette": {
+        "coat": "#74283c",
+        "trim": "#f0ca6a",
+        "leather": "#5a3a24",
+        "skin": "#d0a17c",
+        "hat": null,
+        "pattern": "damask",
+        "pattern_amount": 0.16,
+        "wear": 0.05
+      },
+      "recipe": "m_officer",
+      "recipeF": "f_sleeved",
+      "hair": "simple",
+      "hairF": "buns",
+      "beard": true,
+      "gear": [
+        "scabbard"
+      ]
+    },
+    "noble": {
+      "palette": {
+        "coat": "#3e2452",
+        "trim": "#f0d99b",
+        "leather": "#3e2838",
+        "skin": "#dab090",
+        "hat": null,
+        "pattern": "damask",
+        "pattern_amount": 0.18,
+        "wear": 0.05
+      },
+      "recipe": "m_sleeved",
+      "recipeF": "f_sleeved",
+      "hair": "simple",
+      "hairF": "buns",
+      "beard": false,
+      "gear": [
+        "scabbard"
+      ]
+    },
+    "patrician": {
+      "palette": {
+        "coat": "#2f5a46",
+        "trim": "#f0d99b",
+        "leather": "#3e2a20",
+        "skin": "#dab090",
+        "hat": null,
+        "pattern": "damask",
+        "pattern_amount": 0.15,
+        "wear": 0.06
+      },
+      "recipe": "m_ranger_light",
+      "recipeF": "f_sleeved",
+      "hair": "simple",
+      "hairF": "long",
+      "beard": false,
+      "gear": [
+        "scabbard"
+      ]
+    },
+    "courtier": {
+      "palette": {
+        "coat": "#1f6a78",
+        "trim": "#f2d27c",
+        "leather": "#2e5a54",
+        "skin": "#deb696",
+        "hat": null,
+        "pattern": "damask",
+        "pattern_amount": 0.16,
+        "wear": 0.05
+      },
+      "female": true,
+      "recipe": "m_sleeved",
+      "recipeF": "f_peasant_ranger",
+      "hair": "simple",
+      "hairF": "buns",
+      "gear": []
+    },
+    "daughter": {
+      "palette": {
+        "coat": "#a8436a",
+        "trim": "#f2dfc0",
+        "leather": "#5c2f38",
+        "skin": "#e0b48f",
+        "hat": null,
+        "pattern": "damask",
+        "pattern_amount": 0.14,
+        "wear": 0.05
+      },
+      "female": true,
+      "recipe": "m_sleeved",
+      "recipeF": "f_peasant",
+      "hair": "simple",
+      "hairF": "long",
+      "gear": []
+    },
+    "guard": {
+      "palette": {
+        "coat": "#a63434",
+        "trim": "#e6bf4c",
+        "leather": "#3e2719",
+        "skin": "#c08a62",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.12
+      },
+      "recipe": "m_officer",
+      "recipeF": "f_ranger_full",
+      "hair": "buzzed",
+      "hairF": "buzzed",
+      "beard": false,
+      "gear": [
+        "scabbard",
+        "musket_sling"
+      ]
+    },
+    "soldier": {
+      "palette": {
+        "coat": "#7e2d2b",
+        "trim": "#b3b9b2",
+        "leather": "#463022",
+        "skin": "#c08a62",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.25
+      },
+      "recipe": "m_ranger_full",
+      "recipeF": "f_ranger_full",
+      "hair": "buzzed",
+      "hairF": "buzzed",
+      "beard": false,
+      "gear": [
+        "scabbard",
+        "musket_sling"
+      ]
+    },
+    "pirate": {
+      "palette": {
+        "coat": "#4a2526",
+        "trim": "#c95b3c",
+        "leather": "#2f201a",
+        "skin": "#b07a52",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.35
+      },
+      "recipe": "m_laborer",
+      "recipeF": "f_laborer",
+      "hair": "simple",
+      "hairF": "long",
+      "beard": true,
+      "gear": [
+        "scabbard",
+        "holster"
+      ]
+    },
+    "scoundrel": {
+      "palette": {
+        "coat": "#422f31",
+        "trim": "#a44c3e",
+        "leather": "#332a28",
+        "skin": "#b88058",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.4
+      },
+      "recipe": "m_hooded",
+      "recipeF": "f_hooded",
+      "hair": "buzzed",
+      "hairF": "buzzed",
+      "beard": true,
+      "gear": [
+        "scabbard",
+        "holster"
+      ]
+    },
+    "smuggler": {
+      "palette": {
+        "coat": "#344a3a",
+        "trim": "#9a7d4a",
+        "leather": "#2c2a22",
+        "skin": "#b07a52",
+        "hat": null,
+        "pattern": "weave",
+        "pattern_amount": 0.06,
+        "wear": 0.4
+      },
+      "recipe": "m_ranger_full",
+      "recipeF": "f_laborer",
+      "hair": "buzzed",
+      "hairF": "buzzed",
+      "beard": true,
+      "gear": [
+        "holster",
+        "pouch"
+      ]
+    },
+    "pickpocket": {
+      "palette": {
+        "coat": "#495249",
+        "trim": "#9a906a",
+        "leather": "#33302a",
+        "skin": "#c48d65",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.35
+      },
+      "recipe": "m_tunic_boots",
+      "recipeF": "f_peasant_ranger",
+      "hair": "buzzed",
+      "hairF": "buzzed",
+      "beard": false,
+      "gear": [
+        "pouch"
+      ]
+    },
+    "sailor": {
+      "palette": {
+        "coat": "#3a4d68",
+        "trim": "#d8c9a4",
+        "leather": "#7a5c3c",
+        "skin": "#bd855f",
+        "hat": null,
+        "pattern": "stripe",
+        "pattern_amount": 0.1,
+        "wear": 0.35
+      },
+      "recipe": "m_laborer",
+      "recipeF": "f_laborer",
+      "hair": "buzzed",
+      "hairF": "buns",
+      "beard": true,
+      "gear": [
+        "scabbard"
+      ]
+    },
+    "crew": {
+      "palette": {
+        "coat": "#5a4a3c",
+        "trim": "#c8b586",
+        "leather": "#5c4634",
+        "skin": "#bd855f",
+        "hat": null,
+        "pattern": "stripe",
+        "pattern_amount": 0.08,
+        "wear": 0.45
+      },
+      "recipe": "m_laborer",
+      "recipeF": "f_peasant_ranger",
+      "hair": "buzzed",
+      "hairF": "buzzed",
+      "beard": false,
+      "gear": []
+    },
+    "dockworker": {
+      "palette": {
+        "coat": "#55606b",
+        "trim": "#b9a382",
+        "leather": "#6a4f36",
+        "skin": "#b98158",
+        "hat": null,
+        "pattern": "weave",
+        "pattern_amount": 0.06,
+        "wear": 0.4
+      },
+      "recipe": "m_laborer",
+      "recipeF": "f_laborer",
+      "hair": "buzzed",
+      "hairF": "buzzed",
+      "beard": false,
+      "gear": [
+        "pouch"
+      ]
+    },
+    "tavern": {
+      "palette": {
+        "coat": "#7a5330",
+        "trim": "#d8c090",
+        "leather": "#5c3c26",
+        "skin": "#c9916a",
+        "hat": null,
+        "pattern": "weave",
+        "pattern_amount": 0.05,
+        "wear": 0.25
+      },
+      "recipe": "m_tunic_boots",
+      "recipeF": "f_peasant_ranger",
+      "hair": "simple",
+      "hairF": "buns",
+      "beard": false,
+      "gear": [
+        "tankard"
+      ]
+    },
+    "merchant": {
+      "palette": {
+        "coat": "#6b3f2a",
+        "trim": "#e0c070",
+        "leather": "#4a2f1e",
+        "skin": "#c9906a",
+        "hat": null,
+        "pattern": "damask",
+        "pattern_amount": 0.1,
+        "wear": 0.08
+      },
+      "recipe": "m_ranger_light",
+      "recipeF": "f_sleeved",
+      "hair": "simple",
+      "hairF": "buns",
+      "beard": true,
+      "gear": [
+        "pouch"
+      ]
+    },
+    "vendor": {
+      "palette": {
+        "coat": "#a86b2e",
+        "trim": "#e6c784",
+        "leather": "#6a4426",
+        "skin": "#c98f6a",
+        "hat": null,
+        "pattern": "weave",
+        "pattern_amount": 0.08,
+        "wear": 0.25
+      },
+      "recipe": "m_peasant",
+      "recipeF": "f_peasant",
+      "hair": "simple",
+      "hairF": "buns",
+      "beard": false,
+      "gear": []
+    },
+    "musician": {
+      "palette": {
+        "coat": "#4c3a6c",
+        "trim": "#d8b870",
+        "leather": "#3a2a3a",
+        "skin": "#c9916a",
+        "hat": null,
+        "pattern": "damask",
+        "pattern_amount": 0.12,
+        "wear": 0.12
+      },
+      "recipe": "m_sleeved",
+      "recipeF": "f_sleeved",
+      "hair": "simple",
+      "hairF": "long",
+      "beard": false,
+      "gear": []
+    },
+    "shipwright": {
+      "palette": {
+        "coat": "#4e3e2c",
+        "trim": "#b08c54",
+        "leather": "#3e2e20",
+        "skin": "#c08058",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.45
+      },
+      "recipe": "m_laborer",
+      "recipeF": "f_laborer",
+      "hair": "buzzed",
+      "hairF": "buzzed",
+      "beard": true,
+      "gear": [
+        "hammer"
+      ]
+    },
+    "carpenter": {
+      "palette": {
+        "coat": "#8a6b46",
+        "trim": "#d0b888",
+        "leather": "#5c4028",
+        "skin": "#c9906a",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.4
+      },
+      "recipe": "m_laborer",
+      "recipeF": "f_laborer",
+      "hair": "simple",
+      "hairF": "buns",
+      "beard": false,
+      "gear": [
+        "hammer"
+      ]
+    },
+    "blacksmith": {
+      "palette": {
+        "coat": "#3d3632",
+        "trim": "#b26a3c",
+        "leather": "#3a2e28",
+        "skin": "#b07a52",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.55
+      },
+      "recipe": "m_laborer",
+      "recipeF": "f_laborer",
+      "hair": "buzzed",
+      "hairF": "buzzed",
+      "beard": true,
+      "gear": [
+        "hammer"
+      ]
+    },
+    "priest": {
+      "palette": {
+        "coat": "#2c2e36",
+        "trim": "#d8cfb8",
+        "leather": "#33323a",
+        "skin": "#d0a17c",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.12
+      },
+      "recipe": "m_hooded",
+      "recipeF": "f_hooded",
+      "hair": "simple",
+      "hairF": "long",
+      "beard": false,
+      "gear": [
+        "cross"
+      ]
+    },
+    "native": {
+      "palette": {
+        "coat": "#8a6a3a",
+        "trim": "#c8a85a",
+        "leather": "#6e4c2c",
+        "skin": "#a06a42",
+        "hat": null,
+        "pattern": "weave",
+        "pattern_amount": 0.1,
+        "wear": 0.3
+      },
+      "recipe": "m_peasant",
+      "recipeF": "f_peasant",
+      "hair": "simple",
+      "hairF": "long",
+      "beard": false,
+      "gear": []
+    },
+    "beggar": {
+      "palette": {
+        "coat": "#6a5e4a",
+        "trim": "#8f8166",
+        "leather": "#574836",
+        "skin": "#b07a52",
+        "hat": null,
+        "pattern": "patch",
+        "pattern_amount": 0.1,
+        "wear": 0.68
+      },
+      "recipe": "m_peasant",
+      "recipeF": "f_peasant",
+      "hair": "buzzed",
+      "hairF": "buzzed",
+      "beard": true,
+      "gear": []
+    },
+    "drunk": {
+      "palette": {
+        "coat": "#5a3e3a",
+        "trim": "#b79672",
+        "leather": "#4a3a30",
+        "skin": "#c18462",
+        "hat": null,
+        "pattern": "weave",
+        "pattern_amount": 0.05,
+        "wear": 0.5
+      },
+      "recipe": "m_tunic_boots",
+      "recipeF": "f_peasant_ranger",
+      "hair": "simple",
+      "hairF": "long",
+      "beard": true,
+      "gear": [
+        "bottle"
+      ]
+    },
+    "refugee": {
+      "palette": {
+        "coat": "#6a665b",
+        "trim": "#a29a84",
+        "leather": "#5a4e40",
+        "skin": "#c5916a",
+        "hat": null,
+        "pattern": "weave",
+        "pattern_amount": 0.1,
+        "wear": 0.65
+      },
+      "recipe": "m_hooded",
+      "recipeF": "f_hooded",
+      "hair": "simple",
+      "hairF": "long",
+      "beard": false,
+      "gear": []
+    },
+    "child": {
+      "palette": {
+        "coat": "#b9a26f",
+        "trim": "#7a5a36",
+        "leather": "#5a4028",
+        "skin": "#d0a17c",
+        "hat": null,
+        "pattern": "plain",
+        "pattern_amount": 0.0,
+        "wear": 0.15
+      },
+      "recipe": "m_peasant",
+      "recipeF": "f_peasant",
+      "hair": "simple",
+      "hairF": "buns",
+      "beard": false,
+      "gear": [],
+      "scale": 0.68
+    },
+    "guardian": {
+      "palette": {
+        "coat": "#3c5c42",
+        "trim": "#b8c468",
+        "leather": "#3a2a1c",
+        "skin": "#7a6a4a",
+        "hat": null,
+        "pattern": "damask",
+        "pattern_amount": 0.08,
+        "wear": 0.15
+      },
+      "recipe": "m_ranger_full",
+      "recipeF": "f_ranger_full",
+      "hair": "simple",
+      "hairF": "long",
+      "beard": false,
+      "gear": [],
+      "scale": 1.25
+    }
+  },
+  "overrides": {
+    "#a1292b": {
+      "coat": "#a1292b",
+      "trim": "#e8c56a",
+      "leather": "#3e2719",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "plain",
+      "pattern_amount": 0.0,
+      "wear": 0.15
+    },
+    "#244a8c": {
+      "coat": "#244a8c",
+      "trim": "#f0e4c8",
+      "leather": "#463022",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "plain",
+      "pattern_amount": 0.0,
+      "wear": 0.15
+    },
+    "#d3a734": {
+      "coat": "#d3a734",
+      "trim": "#9e2626",
+      "leather": "#4a3018",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "plain",
+      "pattern_amount": 0.0,
+      "wear": 0.18
+    },
+    "#d06c26": {
+      "coat": "#d06c26",
+      "trim": "#f1e7cf",
+      "leather": "#4a3020",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "plain",
+      "pattern_amount": 0.0,
+      "wear": 0.2
+    },
+    "#3d2c24": {
+      "coat": "#3d2c24",
+      "trim": "#b44a3a",
+      "leather": "#2e221a",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "plain",
+      "pattern_amount": 0.0,
+      "wear": 0.4
+    },
+    "#8a6a3a": {
+      "coat": "#8a6a3a",
+      "trim": "#c8a85a",
+      "leather": "#6e4c2c",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "plain",
+      "pattern_amount": 0.0,
+      "wear": 0.28
+    },
+    "#5b5042": {
+      "coat": "#5b5042",
+      "trim": "#8e7c5e",
+      "leather": "#463a2c",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "weave",
+      "pattern_amount": 0.08,
+      "wear": 0.72
+    },
+    "#6b5c48": {
+      "coat": "#6b5c48",
+      "trim": "#8e7c5e",
+      "leather": "#463a2c",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "weave",
+      "pattern_amount": 0.08,
+      "wear": 0.72
+    },
+    "#4b443a": {
+      "coat": "#4b443a",
+      "trim": "#8e7c5e",
+      "leather": "#463a2c",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "weave",
+      "pattern_amount": 0.08,
+      "wear": 0.72
+    },
+    "#75664f": {
+      "coat": "#75664f",
+      "trim": "#8e7c5e",
+      "leather": "#463a2c",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "weave",
+      "pattern_amount": 0.08,
+      "wear": 0.72
+    },
+    "#6e5a3d": {
+      "coat": "#6e5a3d",
+      "trim": "#b7a17a",
+      "leather": "#56412c",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "weave",
+      "pattern_amount": 0.05,
+      "wear": 0.4
+    },
+    "#5a4c3a": {
+      "coat": "#5a4c3a",
+      "trim": "#b7a17a",
+      "leather": "#56412c",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "weave",
+      "pattern_amount": 0.05,
+      "wear": 0.4
+    },
+    "#7b6548": {
+      "coat": "#7b6548",
+      "trim": "#b7a17a",
+      "leather": "#56412c",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "weave",
+      "pattern_amount": 0.05,
+      "wear": 0.4
+    },
+    "#4e5a55": {
+      "coat": "#4e5a55",
+      "trim": "#b7a17a",
+      "leather": "#56412c",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "weave",
+      "pattern_amount": 0.05,
+      "wear": 0.4
+    },
+    "#2d4f73": {
+      "coat": "#2d4f73",
+      "trim": "#d8bd78",
+      "leather": "#4e3424",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "damask",
+      "pattern_amount": 0.06,
+      "wear": 0.2
+    },
+    "#6d3d46": {
+      "coat": "#6d3d46",
+      "trim": "#d8bd78",
+      "leather": "#4e3424",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "damask",
+      "pattern_amount": 0.06,
+      "wear": 0.2
+    },
+    "#3d644a": {
+      "coat": "#3d644a",
+      "trim": "#d8bd78",
+      "leather": "#4e3424",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "damask",
+      "pattern_amount": 0.06,
+      "wear": 0.2
+    },
+    "#755a2c": {
+      "coat": "#755a2c",
+      "trim": "#d8bd78",
+      "leather": "#4e3424",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "damask",
+      "pattern_amount": 0.06,
+      "wear": 0.2
+    },
+    "#2c3e70": {
+      "coat": "#2c3e70",
+      "trim": "#f0d48c",
+      "leather": "#3e2a22",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "damask",
+      "pattern_amount": 0.13,
+      "wear": 0.08
+    },
+    "#7e2b4b": {
+      "coat": "#7e2b4b",
+      "trim": "#f0d48c",
+      "leather": "#3e2a22",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "damask",
+      "pattern_amount": 0.13,
+      "wear": 0.08
+    },
+    "#2f6660": {
+      "coat": "#2f6660",
+      "trim": "#f0d48c",
+      "leather": "#3e2a22",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "damask",
+      "pattern_amount": 0.13,
+      "wear": 0.08
+    },
+    "#5a3572": {
+      "coat": "#5a3572",
+      "trim": "#f0d48c",
+      "leather": "#3e2a22",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "damask",
+      "pattern_amount": 0.13,
+      "wear": 0.08
+    },
+    "#8d6a2e": {
+      "coat": "#8d6a2e",
+      "trim": "#f0d48c",
+      "leather": "#3e2a22",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "damask",
+      "pattern_amount": 0.13,
+      "wear": 0.08
+    },
+    "#3a4a3a": {
+      "coat": "#3a4a3a",
+      "trim": "#b8c468",
+      "leather": "#3a2a1c",
+      "skin": "#c9906a",
+      "hat": null,
+      "pattern": "damask",
+      "pattern_amount": 0.08,
+      "wear": 0.15
+    }
+  }
+}

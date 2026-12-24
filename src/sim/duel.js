@@ -8,7 +8,7 @@ export const STANCES = ['high', 'mid', 'low', 'left', 'right'];
 export class DuelState {
   constructor({
     player = {}, enemy = {}, rng = Math.random,
-    difficulty = 1, weapon = null, pistolShots = 0, crateAvailable = true,
+    difficulty = 1, weapon = null, loadout = null, pistolShots = 0, crateAvailable = true,
   } = {}) {
     this.rng = typeof rng === 'function' ? { next: rng, float: (a, b) => a + rng() * (b - a) } : rng;
     this.active = true;
@@ -17,16 +17,22 @@ export class DuelState {
     this.events = [];
     this.difficulty = difficulty;
     const playerMax = 100 + (player.stamina || 0) * 100;
+    const sword = loadout?.sword || (weapon && weapon.damage != null ? weapon : null);
+    const firearm = loadout?.firearm || null;
+    const shots = pistolShots || player.pistolShots || firearm?.shots || 0;
+    this.loadout = loadout ? JSON.parse(JSON.stringify(loadout)) : null;
     this.player = {
       hp: player.hp ?? 100, maxHp: player.hp ?? 100,
       stamina: playerMax, maxStamina: playerMax,
       stance: 'mid', guard: 'mid',
       skill: player.skill ?? 5,
-      pistolShots: pistolShots || player.pistolShots || 0,
+      pistolShots: shots,
       pistolLoaded: true,
       parryTimer: 0, dodgeTimer: 0, stagger: 0, guardBroken: 0,
       combo: 0, hits: 0, parries: 0, damageDealt: 0,
-      weapon: weapon || null,
+      weapon: weapon || sword || null,
+      sword: sword || null,
+      firearm: firearm || null,
       crate: crateAvailable,
       exhaustFlash: 0,
     };
@@ -164,7 +170,9 @@ export class DuelState {
 
   attack(stance = this.player.stance) {
     if (!this.active || this.player.stagger > 0) return null;
-    if (!this.spendStamina(14)) return null;
+    const sw = this.player.sword || this.player.weapon || {};
+    const speed = clamp(1 + (sw.attackSpeed || 0), 0.65, 1.6);
+    if (!this.spendStamina(Math.max(8, 14 / speed))) return null;
     this.player.stance = stance;
     const e = this.enemy;
     const blocked = e.guard === stance && e.guardBroken <= 0 && e.stagger <= 0 && e.attackQueued === false;
@@ -172,16 +180,21 @@ export class DuelState {
     let result;
     if (blocked) {
       result = 'blocked';
-      e.stamina = Math.max(0, e.stamina - 10);
+      // Heavy weapons rattle a guard even when parried.
+      const guardChip = 10 + (sw.stagger || 0) * 8;
+      e.stamina = Math.max(0, e.stamina - guardChip);
+      if ((sw.stagger || 0) > 0 && e.stamina <= 0) e.guardBroken = 0.8;
       this.emit('enemyBlocked', { stance });
     } else {
       result = 'hit';
       const skillBonus = 1 + (this.player.skill - 5) * 0.05;
-      damage = Math.round((11 + this.player.skill * 0.8) * skillBonus * (0.85 + this.rng.next() * 0.35) * (e.stagger > 0 ? 1.6 : 1));
+      const weaponBonus = 1 + (sw.damage || 0);
+      damage = Math.round((11 + this.player.skill * 0.8) * skillBonus * weaponBonus * (0.85 + this.rng.next() * 0.35) * (e.stagger > 0 ? 1.6 : 1));
       e.hp = Math.max(0, e.hp - damage);
       this.player.hits++;
       this.player.combo++;
       this.player.damageDealt += damage;
+      if ((sw.stagger || 0) > 0 && this.rng.next() < Math.min(0.75, 0.25 + sw.stagger)) e.stagger = Math.max(e.stagger, 0.35 + sw.stagger * 0.6);
       this.emit('enemyHit', { damage, stance, hp: e.hp, combo: this.player.combo });
       if (e.stagger > 0) e.stagger = Math.max(0, e.stagger - 0.4);
     }
@@ -193,8 +206,10 @@ export class DuelState {
   parry() {
     if (!this.active || this.player.stagger > 0) return false;
     if (!this.spendStamina(8)) return false;
-    this.player.parryTimer = 0.42;
-    this.emit('parryWindow', { duration: 0.42 });
+    const sw = this.player.sword || this.player.weapon || {};
+    const window = clamp(0.42 + (sw.parryWindow || 0), 0.35, 0.9);
+    this.player.parryTimer = window;
+    this.emit('parryWindow', { duration: window });
     return true;
   }
 
@@ -250,9 +265,11 @@ export class DuelState {
     }
     p.pistolShots--;
     p.pistolLoaded = false;
-    const dmg = Math.round(26 + this.rng.next() * 12);
+    const fa = p.firearm || {};
+    const dmg = Math.round((26 + this.rng.next() * 12) * (1 + (fa.damage || 0)));
     this.enemy.hp = Math.max(0, this.enemy.hp - dmg);
-    this.emit('pistol', { fired: true, damage: dmg });
+    if ((fa.stagger || 0) > 0) this.enemy.stagger = Math.max(this.enemy.stagger, 0.5 + fa.stagger * 0.5);
+    this.emit('pistol', { fired: true, damage: dmg, stagger: fa.stagger || 0 });
     if (this.enemy.hp <= 0) this.finish('win');
     return true;
   }
@@ -261,6 +278,19 @@ export class DuelState {
     const p = this.player;
     if (p.pistolShots <= 0) return false;
     p.pistolLoaded = true;
+    this.emit('reload', { shots: p.pistolShots });
+    return true;
+  }
+
+  // Refill the piece between exchanges (kept separate from the single reload
+  // so old duel scripts remain deterministic).
+  reloadFirearm() {
+    const p = this.player;
+    const fa = p.firearm || {};
+    if (!p.firearm) return false;
+    p.pistolShots = Math.max(p.pistolShots, (fa.shots || 1) - (p.pistolLoaded ? 0 : 0));
+    if (!p.pistolLoaded) { p.pistolShots = Math.max(0, p.pistolShots - 1); p.pistolLoaded = true; }
+    this.emit('reload', { shots: p.pistolShots });
     return true;
   }
 
@@ -288,6 +318,7 @@ export class DuelState {
   serialize() {
     return {
       active: this.active, outcome: this.outcome, time: this.time, difficulty: this.difficulty,
+      loadout: this.loadout ? JSON.parse(JSON.stringify(this.loadout)) : null,
       player: JSON.parse(JSON.stringify(this.player)),
       enemy: JSON.parse(JSON.stringify(this.enemy)),
       history: JSON.parse(JSON.stringify(this.history)),
@@ -304,6 +335,7 @@ export class DuelState {
     });
     Object.assign(d.player, data.player || {});
     Object.assign(d.enemy, data.enemy || {});
+    if (data.loadout) d.loadout = JSON.parse(JSON.stringify(data.loadout));
     d.active = !!data.active;
     d.outcome = data.outcome || null;
     d.time = data.time || 0;

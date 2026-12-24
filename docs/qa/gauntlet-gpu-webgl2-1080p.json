@@ -1,0 +1,182 @@
+{
+  "requestedBackend": "webgl2",
+  "viewport": "1920x1080",
+  "timestamp": "2026-12-20T04:54:51.124Z",
+  "samples": {
+    "seaHigh": {
+      "samples": 210,
+      "avgMs": 16.67,
+      "p50Ms": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.8,
+      "maxMs": 23.2,
+      "fps": 60,
+      "rq": "high",
+      "controller": "high",
+      "scale": 1,
+      "rw": 1920,
+      "rh": 1080,
+      "passed": true
+    },
+    "portHigh": {
+      "samples": 300,
+      "avgMs": 16.67,
+      "p50Ms": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.9,
+      "maxMs": 22,
+      "fps": 60,
+      "rq": "high",
+      "controller": "high",
+      "scale": 1,
+      "rw": 1920,
+      "rh": 1080,
+      "passed": true
+    },
+    "firstPersonHigh": {
+      "samples": 270,
+      "avgMs": 16.67,
+      "p50Ms": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.9,
+      "maxMs": 26.6,
+      "fps": 60,
+      "rq": "high",
+      "controller": "high",
+      "scale": 1,
+      "rw": 1920,
+      "rh": 1080,
+      "passed": true
+    },
+    "portMedium": {
+      "samples": 300,
+      "avgMs": 16.67,
+      "p50Ms": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.8,
+      "maxMs": 24.7,
+      "fps": 60,
+      "rq": "medium",
+      "controller": "medium",
+      "scale": 0.8,
+      "rw": 1536,
+      "rh": 864,
+      "passed": true
+    },
+    "portLow": {
+      "samples": 301,
+      "avgMs": 16.67,
+      "p50Ms": 16.7,
+      "p95Ms": 16.9,
+      "p99Ms": 19.7,
+      "maxMs": 27,
+      "fps": 60,
+      "rq": "low",
+      "controller": "low",
+      "scale": 0.6,
+      "rw": 1152,
+      "rh": 648,
+      "passed": true
+    },
+    "seaMedium": {
+      "samples": 210,
+      "avgMs": 16.67,
+      "p50Ms": 16.7,
+      "p95Ms": 16.8,
+      "p99Ms": 16.9,
+      "maxMs": 28.6,
+      "fps": 60,
+      "rq": "medium",
+      "controller": "medium",
+      "scale": 0.8,
+      "rw": 1536,
+      "rh": 864,
+      "passed": true
+    }
+  },
+  "errors": [],
+  "gpu": {
+    "backend": "webgl2",
+    "engine": "WebGL",
+    "webgpuAdapter": null,
+    "webglRenderer": "ANGLE (AMD, Vulkan 1.4.318 (AMD Radeon RX 590 Series (RADV POLARIS10) (0x000067DF)), radv)"
+  },
+  "backend": "webgl2",
+  "portInfo": {
+    "people": {
+      "fixed": 7,
+      "crowd": 10,
+      "guards": 4,
+      "rosterFixed": 7,
+      "rosterCrowd": 10,
+      "rosterGuards": 4
+    },
+    "crowdCap": 10,
+    "guardCap": 4,
+    "merged": 29,
+    "fauna": [
+      "chicken",
+      "dog",
+      "cat",
+      "iguana",
+      "crab",
+      "gull",
+      "pigeon",
+      "dolphin",
+      "manta",
+      "shark",
+      "whale"
+    ],
+    "gi": {
+      "probe": true,
+      "materials": 92,
+      "godRays": true,
+      "engine": "WebGL"
+    },
+    "lodDist": 7,
+    "crowdRoles": [
+      "refugee",
+      "merchant",
+      "vendor",
+      "vendor",
+      "beggar",
+      "sailor",
+      "vendor",
+      "pickpocket",
+      "child",
+      "child"
+    ]
+  },
+  "portInfo_medium": {
+    "people": {
+      "fixed": 7,
+      "crowd": 8,
+      "guards": 3,
+      "rosterFixed": 7,
+      "rosterCrowd": 8,
+      "rosterGuards": 3
+    },
+    "crowdCap": 8,
+    "guardCap": 3,
+    "merged": 29,
+    "fauna": 10,
+    "rq": "medium"
+  },
+  "portInfo_low": {
+    "people": {
+      "fixed": 7,
+      "crowd": 6,
+      "guards": 2,
+      "rosterFixed": 7,
+      "rosterCrowd": 6,
+      "rosterGuards": 2
+    },
+    "crowdCap": 6,
+    "guardCap": 2,
+    "merged": 18,
+    "fauna": 10,
+    "rq": "low"
+  },
+  "failedSamples": [],
+  "pass": true
+}
